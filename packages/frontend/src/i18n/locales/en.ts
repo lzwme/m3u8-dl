@@ -189,7 +189,8 @@ export default {
     maxDownloadsHint: 'Maximum number of concurrent download tasks, default is 3',
     maxFailedRatio: 'Failed segment ratio allowed for partial merge',
     maxFailedRatioPlaceholder: 'Enter a ratio between 0 and 1 (default 0)',
-    maxFailedRatioHint: '0 requires all segments; above 0 produces a .partial file and keeps cache for retry when failures stay within the ratio',
+    maxFailedRatioHint:
+      '0 requires all segments; above 0 produces a .partial file and keeps cache for retry when failures stay within the ratio',
     saveDir: 'Video save directory',
     saveDirPlaceholder: 'Enter save directory path',
     saveDirHint: 'Default is downloads folder in current directory',
