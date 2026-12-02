@@ -159,10 +159,12 @@ export const tsMerger: Merger = {
     writeFileSync(ffconcatFile, `ffconcat version 1.0\n${filesAllArr.join('\n')}`);
 
     // ffmpeg -i nz.ts -c copy -map 0:v -map 0:a -bsf:a aac_adtstoasc nz.mp4
-    const r = await execFfmpeg(
-      `"${ffmpegBin}" -y -f concat -safe 0 -i "${ffconcatFile}" -c:v copy -c:a copy -movflags +faststart -fflags +genpts -bsf:a aac_adtstoasc "${filepath}"`,
-      ffmpegBin
-    );
+    const ffmpegArgs = [
+      `-async 1 -y -f concat -safe 0 -i "${ffconcatFile}"`,
+      '-c:v copy -c:a copy -movflags +faststart -fflags +genpts -bsf:a aac_adtstoasc',
+      `"${filepath}"`,
+    ].join(' ');
+    const r = await execFfmpeg(`"${ffmpegBin}" ${ffmpegArgs}`, ffmpegBin);
 
     if (!r.error) unlinkSync(ffconcatFile);
 

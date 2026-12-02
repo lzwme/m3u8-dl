@@ -1,4 +1,4 @@
-import { existsSync, promises as fsPromises, writeFileSync } from 'node:fs';
+import { existsSync, promises as fsPromises, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { assign, concurrency, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils';
@@ -141,6 +141,8 @@ export class DLServer {
     await this.loadCache();
     await this.createApp();
     this.initRouters();
+    // 重启后 pending 任务无人触发：主动调度一次，后续由完成回调接力（issue #47）
+    this.startNextPending();
     logger.debug('Server initialized', 'cacheSize:', this.dlCache.size, this.options, this.cfg.dlOptions);
 
     // 初始化 global-agent 代理
@@ -278,8 +280,10 @@ export class DLServer {
     if (!this.cacheDirty) return;
     try {
       const cacheFile = resolve(this.options.cacheDir, 'cache.json');
+      const tmpFile = `${cacheFile}.${process.pid}.tmp`;
       mkdirp(dirname(cacheFile));
-      writeFileSync(cacheFile, JSON.stringify(this.dlCacheClone()));
+      writeFileSync(tmpFile, JSON.stringify(this.dlCacheClone()));
+      renameSync(tmpFile, cacheFile);
       this.cacheDirty = false;
       this.cacheLastSavedAt = Date.now();
     } catch (error) {
@@ -478,8 +482,8 @@ export class DLServer {
     // pending 优先级靠后
     if (cacheItem.status === 'pending' && this.dlCache.has(url)) this.dlCache.delete(url);
     this.dlCache.set(url, cacheItem);
-    // pending 任务也必须落盘：否则重启后队列里未启动的任务全部丢失（issue #47）
-    this.saveCache();
+    // pending 任务也必须立即落盘：否则重启后队列里未启动的任务全部丢失（issue #47）
+    this.saveCache(true);
     this.wsSend('progress', url);
 
     if (cacheItem.status === 'pending') return;

@@ -1,5 +1,5 @@
 import { URL } from 'node:url';
-import { VIDEO_EXT_RE } from '../lib/container';
+import { VIDEO_EXT_RE } from '../lib/container.js';
 import { dashDownload } from '../lib/dash-download';
 import { fileDownload } from '../lib/file-download';
 import { formatHeaders, logger } from '../lib/utils';
