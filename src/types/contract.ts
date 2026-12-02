@@ -97,6 +97,8 @@ export interface ServerConfig {
   saveDir: string;
   delCache: boolean;
   convert: boolean;
+  /** 允许合并已有分片的失败比例（0-1），0 表示必须全部分片成功才合并 */
+  maxFailedRatio?: number;
   showPreview: boolean;
   showLocalPlay: boolean;
   maxDownloads: number;

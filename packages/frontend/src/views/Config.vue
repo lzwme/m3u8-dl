@@ -23,6 +23,13 @@
               </div>
 
               <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.maxFailedRatio') }}</label>
+                <input v-model.number="configStore.config.maxFailedRatio" type="number" min="0" max="1" step="0.05"
+                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.maxFailedRatioPlaceholder')" />
+                <p class="mt-1 text-sm text-gray-500">{{ $t('config.maxFailedRatioHint') }}</p>
+              </div>
+
+              <div>
                 <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.saveDir') }}</label>
                 <div class="flex">
                   <input v-model="configStore.config.saveDir" type="text"

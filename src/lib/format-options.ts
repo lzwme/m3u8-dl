@@ -109,6 +109,10 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   if (options.headers) options.headers = formatHeaders(options.headers);
   if (!options.threadNum || +options.threadNum <= 0) options.threadNum = Math.min(cpus().length * 2, 8);
 
+  // CLI 传入的是字符串；非法值一律回退为 0（必须全部分片成功才合并）
+  const maxFailedRatio = Number(options.maxFailedRatio);
+  options.maxFailedRatio = Number.isFinite(maxFailedRatio) && maxFailedRatio > 0 && maxFailedRatio <= 1 ? maxFailedRatio : 0;
+
   if (options.debug) {
     logger.updateOptions({ levelType: 'debug' });
     logger.debug('[m3u8-DL]options', options, url);

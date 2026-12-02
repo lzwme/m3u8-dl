@@ -173,6 +173,12 @@ export interface M3u8DLOptions {
   ignoreSegments?: string;
   /** 下载成功后是否删除临时文件。默认为 true。保存临时文件可以在重复下载时识别缓存 */
   delCache?: boolean;
+  /**
+   * 允许合并已有分片的失败比例（0-1），0 表示必须全部分片成功才合并。
+   * 大于 0 时，失败率不超过该值会产出 `.partial` 文件并保留缓存，便于重试补齐分片。
+   * 默认为 0
+   */
+  maxFailedRatio?: number;
   /** 文件已存在时是否仍强制下载和生成。默认为 false，文件已存在则跳过 */
   force?: boolean;
   /** 下载 m3u8、ts 等文件时自定义请求 headers */

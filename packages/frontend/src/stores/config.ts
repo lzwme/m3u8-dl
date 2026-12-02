@@ -13,6 +13,7 @@ export const useConfigStore = defineStore('config', () => {
     showPreview: true,
     showLocalPlay: true,
     maxDownloads: 3,
+    maxFailedRatio: 0,
     ffmpegPath: '',
     // 全局默认请求头，新建任务时自动带上
     headers: '',

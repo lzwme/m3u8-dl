@@ -22,6 +22,7 @@ export default {
       filename: '指定下载文件的保存名称。默认取 url md5 值。若指定了多个 url 地址，则会在末尾增加序号',
       threadNum: '并发下载线程数。默认为 cpu * 2。可设置不同数值观察下载效果',
       force: '启用强制执行模式。文件已存在时，是否仍继续下载和生成',
+      maxFailedRatio: '允许合并已有分片的失败比例（0-1）。默认 0，即必须全部分片成功才合并',
       noProgress: '是否不打印进度信息',
       play: '是否边下边看',
       cacheDir: '临时文件保存目录。默认为 cache',

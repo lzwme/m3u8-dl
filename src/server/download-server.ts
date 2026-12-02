@@ -95,6 +95,8 @@ export class DLServer {
       debug: process.env.DS_DEBUG === '1',
       saveDir: process.env.DS_SAVE_DIR || './downloads',
       threadNum: 4,
+      // 0：必须全部分片成功才合并；大于 0 时允许按失败率产出 .partial 文件
+      maxFailedRatio: 0,
       ffmpegPath: process.env.DS_FFMPEG_PATH || undefined,
       // 代理配置改为字符串模式：'custom', 'system', 'disabled'
       proxyMode: process.env.DS_PROXY_MODE || 'system',

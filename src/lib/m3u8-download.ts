@@ -389,13 +389,16 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     workPoll.close();
 
     const partial = stats.tsFailed > 0;
+    const failedRatio = stats.tsFailed / (stats.tsCount || 1);
+    // 默认必须全部分片成功；仅显式设置阈值且失败率未超阈值时才合并已有分片
+    const allowPartial = partial && failedRatio <= (options.maxFailedRatio ?? 0);
     if (partial) {
       result.filepath = '';
       result.errmsg = t('download.status.segmentsFailed', lang, { count: stats.tsFailed });
       logger.warn(result.errmsg);
     }
 
-    if (options.convert !== false && stats.tsSuccess > 0) {
+    if (options.convert !== false && stats.tsSuccess > 0 && (!partial || allowPartial)) {
       stats.errmsg = t('download.status.mergingVideo', lang);
       if (options.onProgress) options.onProgress(stats.tsCount, m3u8Info.tsCount, null, stats);
       let mergeOptions = options;
@@ -419,7 +422,8 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
           result.errmsg = t('download.status.partialVideoSaved', lang, { count: stats.tsFailed });
           logger.warn(result.errmsg);
         }
-        if (options.delCache) rmrfAsync(dirname(m3u8Info.data[0].tsOut));
+        // 部分合并时保留缓存，重试只补下失败分片
+        if (options.delCache && !partial) rmrfAsync(dirname(m3u8Info.data[0].tsOut));
       } else {
         const mergeError = t('download.status.mergeFailed', lang);
         result.errmsg = partial ? `${result.errmsg} ${mergeError}` : mergeError;

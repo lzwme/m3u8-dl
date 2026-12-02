@@ -37,6 +37,7 @@ program
   .option('-f, --filename <name>', t('cli.option.filename', initialLang))
   .option('-n, --thread-num <number>', t('cli.option.threadNum', initialLang))
   .option('-F, --force', t('cli.option.force', initialLang))
+  .option('--max-failed-ratio <ratio>', t('cli.option.maxFailedRatio', initialLang))
   .option('--no-progress', t('cli.option.noProgress', initialLang))
   .option('-p, --play', t('cli.option.play', initialLang))
   .option('-C, --cache-dir <dirpath>', t('cli.option.cacheDir', initialLang))
