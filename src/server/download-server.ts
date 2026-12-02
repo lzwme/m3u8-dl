@@ -1,4 +1,4 @@
-import { existsSync, promises as fsPromises } from 'node:fs';
+import { existsSync, promises as fsPromises, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { assign, concurrency, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils';
@@ -41,6 +41,8 @@ interface CacheItem extends Omit<TaskItem, 'options' | 'dlOptions'> {
 }
 
 const rootDir = resolve(__dirname, '../..');
+/** 队列落盘最小间隔：批量任务/分片进度会高频触发变更，窗口内合并为一次写 */
+const CACHE_SAVE_INTERVAL = 1000;
 
 let processGuardInstalled = false;
 
@@ -113,6 +115,15 @@ export class DLServer {
 
     if (opts.token) opts.token = md5(opts.token.trim()).slice(0, 8);
     installProcessGuard();
+    process.on('exit', () => this.flushCacheSync());
+    process.once('SIGINT', () => {
+      this.flushCacheSync();
+      process.exit(0);
+    });
+    process.once('SIGTERM', () => {
+      this.flushCacheSync();
+      process.exit(0);
+    });
     this.init();
   }
   private async init() {
@@ -136,13 +147,21 @@ export class DLServer {
   private async loadCache() {
     const cacheFile = resolve(this.options.cacheDir, 'cache.json');
 
-    if (await checkFileExists(cacheFile)) {
-      (JSON.parse(await fsPromises.readFile(cacheFile, 'utf8')) as [string, CacheItem][]).forEach(([url, item]) => {
+    if (!(await checkFileExists(cacheFile))) return;
+
+    try {
+      const content = await fsPromises.readFile(cacheFile, 'utf8');
+      if (!content.trim()) return;
+      (JSON.parse(content) as [string, CacheItem][]).forEach(([url, item]) => {
         if (item.status === 'resume') item.status = 'pause';
         this.dlCache.set(url, item);
       });
-      this.checkDLFileIsExists();
+    } catch (error) {
+      logger.error('Load cache failed, backup and start with empty queue:', error);
+      await fsPromises.rename(cacheFile, `${cacheFile}.broken-${Date.now()}`).catch((): void => void 0);
+      return;
     }
+    this.checkDLFileIsExists();
   }
   private checkDLFileLaest = 0;
   private checkDLFileTimer: NodeJS.Timeout = null;
@@ -193,14 +212,77 @@ export class DLServer {
     return info;
   }
   private cacheSaveTimer: NodeJS.Timeout = null;
-  public saveCache() {
-    clearTimeout(this.cacheSaveTimer);
-    this.cacheSaveTimer = setTimeout(() => {
-      const cacheFile = resolve(this.options.cacheDir, 'cache.json');
+  private cacheLastSavedAt = 0;
+  private cacheSaving = false;
+  private cacheDirty = false;
 
+  /**
+   * 标记队列已变更并调度落盘：首次立即写，窗口内后续变更合并为一次写。
+   * immediate 用于新增/暂停/清空等离散操作，跳过等待窗口；进度回调仍走合并写。
+   */
+  public saveCache(immediate = false) {
+    this.cacheDirty = true;
+    if (immediate) {
+      if (this.cacheSaveTimer) {
+        clearTimeout(this.cacheSaveTimer);
+        this.cacheSaveTimer = null;
+      }
+      void this.flushCache();
+      return;
+    }
+    if (this.cacheSaving || this.cacheSaveTimer) return;
+
+    const elapsed = Date.now() - this.cacheLastSavedAt;
+    if (elapsed >= CACHE_SAVE_INTERVAL) {
+      void this.flushCache();
+      return;
+    }
+    this.cacheSaveTimer = setTimeout(() => {
+      this.cacheSaveTimer = null;
+      void this.flushCache();
+    }, CACHE_SAVE_INTERVAL - elapsed);
+  }
+
+  private async flushCache() {
+    if (this.cacheSaving) return;
+    this.cacheSaving = true;
+    try {
+      do {
+        this.cacheDirty = false;
+        const cacheFile = resolve(this.options.cacheDir, 'cache.json');
+        const tmpFile = `${cacheFile}.${process.pid}.tmp`;
+        mkdirp(dirname(cacheFile));
+        await fsPromises.writeFile(tmpFile, JSON.stringify(this.dlCacheClone()));
+        await fsPromises.rename(tmpFile, cacheFile);
+        this.cacheLastSavedAt = Date.now();
+      } while (this.cacheDirty);
+    } catch (error) {
+      logger.error('Save cache failed:', error);
+      if (!this.cacheSaveTimer) {
+        this.cacheSaveTimer = setTimeout(() => {
+          this.cacheSaveTimer = null;
+          void this.flushCache();
+        }, 5000);
+      }
+    } finally {
+      this.cacheSaving = false;
+    }
+  }
+
+  /** 正常退出前同步落盘（覆盖 CLI 的 process.exit() 与 SIGTERM/SIGINT） */
+  private flushCacheSync() {
+    clearTimeout(this.cacheSaveTimer);
+    this.cacheSaveTimer = null;
+    if (!this.cacheDirty) return;
+    try {
+      const cacheFile = resolve(this.options.cacheDir, 'cache.json');
       mkdirp(dirname(cacheFile));
-      fsPromises.writeFile(cacheFile, JSON.stringify(this.dlCacheClone()));
-    }, 1000);
+      writeFileSync(cacheFile, JSON.stringify(this.dlCacheClone()));
+      this.cacheDirty = false;
+      this.cacheLastSavedAt = Date.now();
+    } catch (error) {
+      logger.error('Flush cache on exit failed:', error);
+    }
   }
   private async loadConfig(configPath?: string) {
     try {
@@ -394,6 +476,8 @@ export class DLServer {
     // pending 优先级靠后
     if (cacheItem.status === 'pending' && this.dlCache.has(url)) this.dlCache.delete(url);
     this.dlCache.set(url, cacheItem);
+    // pending 任务也必须落盘：否则重启后队列里未启动的任务全部丢失（issue #47）
+    this.saveCache();
     this.wsSend('progress', url);
 
     if (cacheItem.status === 'pending') return;
@@ -434,7 +518,7 @@ export class DLServer {
 
       this.dlCache.set(url, item);
       this.wsSend('progress', url);
-      this.saveCache();
+      this.saveCache(true);
       this.startNextPending();
     };
 
@@ -576,7 +660,10 @@ export class DLServer {
         }
       }
 
-      if (count) this.wsSend('tasks');
+      if (count) {
+        this.saveCache(true);
+        this.wsSend('tasks');
+      }
       const lang = this.getLangFromRequest(req);
       res.json({ message: t('api.success.queueCleared', lang, { count }), code: 0 });
     });
@@ -678,6 +765,7 @@ export class DLServer {
       }
 
       if (list.length) {
+        this.saveCache(true);
         this.wsSend('progress', list);
         this.startNextPending();
       }
@@ -700,7 +788,10 @@ export class DLServer {
         } else console.log(item?.status, url);
       }
 
-      if (list.length) this.wsSend('progress', list);
+      if (list.length) {
+        this.saveCache(true);
+        this.wsSend('progress', list);
+      }
       const lang = this.getLangFromRequest(req);
       res.json({
         message: list.length ? t('api.success.resumed', lang, { count: list.length }) : t('api.success.noResumableTasks', lang),
@@ -792,7 +883,7 @@ export class DLServer {
 
       if (list.length) {
         this.wsSend('delete', list);
-        this.saveCache();
+        this.saveCache(true);
         this.startNextPending();
       }
       const lang = this.getLangFromRequest(req);
@@ -858,7 +949,7 @@ export class DLServer {
         if (item.dlOptions) item.dlOptions.filename = item.filename;
 
         this.dlCache.set(url, item);
-        this.saveCache();
+        this.saveCache(true);
         this.wsSend('progress', url);
 
         res.json({ message: t('api.success.renamed', lang), code: 0 });
