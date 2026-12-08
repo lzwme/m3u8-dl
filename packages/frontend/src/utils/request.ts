@@ -1,7 +1,15 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: any is used for compatibility
 
 import { detectBrowserLanguage, i18n } from '@/i18n';
-import type { ApiResponse, FfmpegSource, FfmpegStatus, M3u8UrlsResponse, OperationResponse, QueueStatus } from '@/types/api';
+import type {
+  ApiResponse,
+  FfmpegLatestRelease,
+  FfmpegSource,
+  FfmpegStatus,
+  M3u8UrlsResponse,
+  OperationResponse,
+  QueueStatus,
+} from '@/types/api';
 import type { DownloadConfig } from '@/types/config';
 import type { DownloadTask } from '@/types/task';
 
@@ -214,8 +222,8 @@ export async function cancelFfmpegDownload(): Promise<OperationResponse> {
   return post<never>('/api/ffmpeg/cancel', {}) as Promise<OperationResponse>;
 }
 
-/** 查询 ffmpeg-static 最新版本 tag */
-export async function fetchLatestFfmpegRelease(): Promise<string> {
-  const result = await get<{ release: string }>('/api/ffmpeg/latest');
-  return result.data?.release || '';
+/** 查询 ffmpeg-static 最新版本 tag（含在线查询是否成功） */
+export async function fetchLatestFfmpegRelease(): Promise<FfmpegLatestRelease | null> {
+  const result = await get<FfmpegLatestRelease>('/api/ffmpeg/latest');
+  return result.code === 0 && result.data?.release ? result.data : null;
 }

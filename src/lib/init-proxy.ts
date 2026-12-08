@@ -2,10 +2,7 @@ import type { M3u8DLOptions } from '../types';
 import { logger } from './utils';
 
 /**
- * global-agent 运行时挂载到 globalThis.GLOBAL_AGENT 上的代理控制器结构。
- *
- * global-agent v4 自带类型定义，但其包入口只导出 bootstrap / createGlobalProxyAgent，
- * 不导出代理控制器类型（v3 时代由 @types/global-agent 提供），因此这里自行声明，避免依赖包内部类型。
+ * global-agent 运行时挂载到 globalThis.GLOBAL_AGENT 上的代理控制器结构
  */
 interface ProxyAgentController {
   HTTP_PROXY: string | null | undefined;

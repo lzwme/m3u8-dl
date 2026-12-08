@@ -27,6 +27,8 @@ export const useFfmpegStore = defineStore('ffmpeg', () => {
   const progress = ref<FfmpegProgress | null>(null);
   const checking = ref(false);
   const latestRelease = ref('');
+  const latestCheckState = ref<'idle' | 'ok' | 'failed'>('idle');
+  const checkingLatest = ref(false);
   const downloading = computed(() => !!progress.value && ['downloading', 'decompressing'].includes(progress.value.status));
 
   async function loadStatus() {
@@ -65,9 +67,19 @@ export const useFfmpegStore = defineStore('ffmpeg', () => {
   }
 
   async function checkLatest() {
-    const release = await fetchLatestFfmpegRelease();
-    if (release) latestRelease.value = release;
-    return latestRelease.value;
+    checkingLatest.value = true;
+    try {
+      const result = await fetchLatestFfmpegRelease();
+      if (result) {
+        latestRelease.value = result.release;
+        latestCheckState.value = result.online ? 'ok' : 'failed';
+      } else {
+        latestCheckState.value = 'failed';
+      }
+      return latestRelease.value;
+    } finally {
+      checkingLatest.value = false;
+    }
   }
 
   function applyProgress(data: FfmpegProgress) {
@@ -88,6 +100,8 @@ export const useFfmpegStore = defineStore('ffmpeg', () => {
     progress,
     checking,
     latestRelease,
+    latestCheckState,
+    checkingLatest,
     downloading,
     loadStatus,
     loadSources,

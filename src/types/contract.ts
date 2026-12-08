@@ -121,6 +121,14 @@ export interface FfmpegSource {
   url: string;
 }
 
+/** ffmpeg 最新版本查询结果 */
+export interface FfmpegLatestRelease {
+  /** 最新 release tag；查询失败时为内置兜底版本 */
+  release: string;
+  /** 是否成功从远端查询到最新版本 */
+  online: boolean;
+}
+
 /** ffmpeg 检测状态 */
 export interface FfmpegStatus {
   available: boolean;

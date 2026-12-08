@@ -170,12 +170,11 @@
             <div>
               <span class="text-gray-500">{{ $t('config.ffmpeg.version') }}：</span>
               <span class="font-mono">{{ ffmpegStore.status.version || '-' }}</span>
-              <button type="button" class="ml-2 text-blue-500 hover:underline" @click="checkFfmpegLatest">
-                {{ $t('config.ffmpeg.checkUpdate') }}
+              <button type="button" class="ml-2 text-blue-500 hover:underline disabled:opacity-60"
+                :disabled="ffmpegStore.checkingLatest" @click="checkFfmpegLatest">
+                {{ ffmpegStore.checkingLatest ? $t('config.ffmpeg.checkingLatest') : $t('config.ffmpeg.checkUpdate') }}
               </button>
-              <span v-if="latestVersion" class="ml-2" :class="hasUpdate ? 'text-orange-500' : 'text-green-600'">
-                {{ hasUpdate ? $t('config.ffmpeg.updateAvailable', { version: latestVersion }) : $t('config.ffmpeg.upToDate') }}
-              </span>
+              <span v-if="updateHint" class="ml-2" :class="updateHintClass">{{ updateHint }}</span>
             </div>
           </div>
 
@@ -243,7 +242,7 @@
 
             <div v-if="ffmpegStore.status.available" class="mt-3">
               <button type="button" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-60"
-                :disabled="ffmpegStore.downloading" @click="startFfmpegDownload(false)">
+                :disabled="ffmpegStore.downloading" @click="requestManagedInstall">
                 {{ ffmpegStore.status.source === 'managed' ? $t('config.ffmpeg.reinstallManaged') : $t('config.ffmpeg.installManaged') }}
               </button>
             </div>
@@ -294,6 +293,13 @@
         </div>
       </div>
     </div>
+    <ConfirmDialog
+      :visible="showFfmpegInstallConfirm"
+      :title="installConfirmTitle"
+      :message="installConfirmMessage"
+      @close="showFfmpegInstallConfirm = false"
+      @confirm="confirmManagedInstall"
+    />
   </Layout>
 </template>
 
@@ -301,6 +307,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket } from '@/composables/useWebSocket';
@@ -321,7 +328,20 @@ const manualPath = ref('');
 const sourceId = ref('gh-proxy');
 const customUrl = ref('');
 const sourceInitialized = ref(false);
+const showFfmpegInstallConfirm = ref(false);
 const latestVersion = computed(() => ffmpegStore.latestRelease.replace(/^b/, ''));
+/** 版本比较：a 比 b 新返回 1，相同返回 0，更旧返回 -1；无法比较返回 null */
+function compareVersions(a: string, b: string): -1 | 0 | 1 | null {
+  const left = (a.match(/\d+/g) || []).map(Number);
+  const right = (b.match(/\d+/g) || []).map(Number);
+  if (!left.length || !right.length) return null;
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] || 0) - (right[i] || 0);
+    if (diff) return diff > 0 ? 1 : -1;
+  }
+  return 0;
+}
+const versionCompare = computed(() => compareVersions(latestVersion.value, ffmpegStore.status.version));
 const customPrefixPreview = computed(() => ffmpegStore.sources.find(source => source.id === 'custom-prefix')?.url || '');
 const statusBadgeLabel = computed(() =>
   ffmpegStore.status.available
@@ -347,20 +367,35 @@ const primaryActionLabel = computed(() => {
   return t('config.ffmpeg.download');
 });
 
-/** 粗略版本比较：按数字段逐位比较，忽略 gyan.dev 等非数字后缀 */
-function isNewerVersion(a: string, b: string) {
-  const left = (a.match(/\d+/g) || []).map(Number);
-  const right = (b.match(/\d+/g) || []).map(Number);
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    const diff = (left[i] || 0) - (right[i] || 0);
-    if (diff) return diff > 0;
-  }
-  return false;
-}
-
-const hasUpdate = computed(
-  () => !!latestVersion.value && !!ffmpegStore.status.version && isNewerVersion(latestVersion.value, ffmpegStore.status.version)
+const hasUpdate = computed(() => versionCompare.value === 1);
+const updateHint = computed(() => {
+  if (ffmpegStore.latestCheckState === 'failed') return t('config.ffmpeg.checkFailed');
+  if (versionCompare.value === null) return t('config.ffmpeg.noLocalVersion');
+  if (versionCompare.value === 1) return t('config.ffmpeg.updateAvailable', { version: latestVersion.value });
+  if (versionCompare.value === -1) return t('config.ffmpeg.localNewer', { version: ffmpegStore.status.version });
+  return t('config.ffmpeg.upToDate');
+});
+const updateHintClass = computed(() => {
+  if (ffmpegStore.latestCheckState === 'failed') return 'text-orange-500';
+  if (versionCompare.value === null) return 'text-gray-500';
+  return hasUpdate.value ? 'text-orange-500' : 'text-green-600';
+});
+const installConfirmTitle = computed(() =>
+  ffmpegStore.status.source === 'managed' ? t('config.ffmpeg.reinstallManaged') : t('config.ffmpeg.installManaged')
 );
+const shouldConfirmManagedInstall = computed(() => {
+  if (!ffmpegStore.status.available) return false;
+  if (ffmpegStore.status.source !== 'managed') return true;
+  return versionCompare.value !== 1;
+});
+const installConfirmMessage = computed(() => {
+  if (ffmpegStore.status.source !== 'managed') return t('config.ffmpeg.installManagedConfirm');
+  if (versionCompare.value === -1) return t('config.ffmpeg.reinstallDowngradeConfirm', { version: latestVersion.value });
+  if (versionCompare.value === 0 && ffmpegStore.latestCheckState === 'ok') {
+    return t('config.ffmpeg.reinstallSameVersionConfirm', { version: latestVersion.value });
+  }
+  return t('config.ffmpeg.reinstallConfirm');
+});
 const progressLabel = computed(() => {
   const status = ffmpegStore.progress?.status;
   if (status === 'decompressing') return t('config.ffmpeg.decompressing');
@@ -396,11 +431,25 @@ async function checkManualPath() {
 }
 
 async function checkFfmpegLatest() {
+  await ffmpegStore.loadStatus();
   await ffmpegStore.checkLatest();
 }
 
 async function refreshFfmpegSources() {
   await ffmpegStore.loadSources();
+}
+
+function requestManagedInstall() {
+  if (shouldConfirmManagedInstall.value) {
+    showFfmpegInstallConfirm.value = true;
+    return;
+  }
+  void startFfmpegDownload(false);
+}
+
+function confirmManagedInstall() {
+  showFfmpegInstallConfirm.value = false;
+  void startFfmpegDownload(false);
 }
 
 async function startFfmpegDownload(useLatest: boolean) {

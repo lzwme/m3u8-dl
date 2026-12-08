@@ -19,7 +19,7 @@ const T = {
 
     const distPkg = assign({
       dependencies: {
-        "global-agent": "^4.1.7",
+        "global-agent": "^4.1.8",
         ...rootPkg.dependencies,
       },
     }, appPkg);
@@ -69,6 +69,9 @@ const T = {
 
     const platform = (argv.mac || process.platform === 'darwin') ? Platform.MAC : (argv.win || process.platform === 'win32') ? Platform.WINDOWS : (argv.linux ? Platform.LINUX : Platform.WINDOWS);
     const r = await build({
+      // electron-builder 会以 projectDir 的 package.json 作为依赖收集的根，
+      // 必须指向 prepare() 生成的临时目录，否则从根包补齐的依赖（如 @lzwme/fe-utils）会被当作非生产依赖裁掉。
+      projectDir: appBuildDir,
       targets: platform.createTarget(),
       // 发布动作统一交给 GitHub Actions(.github/workflows/release.yml) 中的 ncipollo/release-action（draft）处理。
       // 禁用 electron-builder 自身的发布：避免 git tag 场景下触发隐式发布，与 workflow 的草稿发布冲突
@@ -91,16 +94,16 @@ const T = {
             (isCI ? undefined : 'https://npmmirror.com/mirrors/electron/'),
         },
         directories: {
-          app: appBuildDir,
-          output: 'dist/app',
+          output: path.resolve(baseDir, 'dist/app'),
+          buildResources: path.resolve(baseDir, 'build'),
         },
         files: [
           '**\/*',
-          '!**/*.md',
-          '!**/*.d.ts',
-          '!**/*/{LICENSE,LICENSE.txt,license,tsconfig.json}',
-          '!**/{example,test,.github,esm,es,.idea}/**',
+           '!**/*.[mM][dD]',
+          '!**/*.map',
           '!**/*/tsconfig*.json',
+          '!**/{LICENSE,LICENSE.txt,license,tsconfig.json}',
+          '!**/{example,test,.github,esm,es,.idea}/**',
           '!**/vhs-utils/src/**',
           '!**/*/.{eslintrc,prettierrc,editorconfig,nycrc,jshintrc,npmignore,travis.yml}',
           {
@@ -110,6 +113,7 @@ const T = {
           {
             from: path.resolve(rootDir, 'cjs'),
             to: 'cjs',
+            filter: ['**/*', '!**/*.map', '!**/*.d.ts'],
           },
         ],
         // extraResources: [],
@@ -126,7 +130,7 @@ const T = {
           ],
           // extraResources: ['../../cjs', '../../client'],
           // icon: path.resolve(rootDir, 'client/logo.png'),
-          icon: 'build/icon/logo.ico',
+          icon: path.resolve(baseDir, 'build/icon/logo.ico'),
           verifyUpdateCodeSignature: false,
         },
         dmg: {
@@ -167,15 +171,15 @@ const T = {
               arch: ['x64', 'arm64'], // 'universal' -- ffmpeg-static 不兼容
             },
           ].filter(Boolean),
-          icon: 'build/icon/logo.icns',
+          icon: path.resolve(baseDir, 'build/icon/logo.icns'),
         },
         nsis: {
           perMachine: true,
           oneClick: false,
           allowToChangeInstallationDirectory: true,
-          installerIcon: 'build/icon/logo.ico',
-          uninstallerIcon: 'build/icon/logo.ico',
-          installerHeaderIcon: 'build/icon/logo.ico',
+          installerIcon: path.resolve(baseDir, 'build/icon/logo.ico'),
+          uninstallerIcon: path.resolve(baseDir, 'build/icon/logo.ico'),
+          installerHeaderIcon: path.resolve(baseDir, 'build/icon/logo.ico'),
           shortcutName: 'M3U8-DL',
           allowElevation: true,
           createDesktopShortcut: true,

@@ -6,7 +6,7 @@ import { basename, dirname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { mkdirp } from '@lzwme/fe-utils';
-import type { FfmpegProgress, FfmpegSource, FfmpegStatus } from '../types/contract.js';
+import type { FfmpegLatestRelease, FfmpegProgress, FfmpegSource, FfmpegStatus } from '../types/contract.js';
 import { isOkStatus, logger, request } from './utils.js';
 
 /** ffmpeg-static 的发布版本。与官方 release tag 保持一致。 */
@@ -363,8 +363,8 @@ export async function downloadFfmpeg(options: DownloadFfmpegOptions): Promise<st
   }
 }
 
-/** 查询 ffmpeg-static 最新 release tag；失败时回退到内置版本 */
-export async function getLatestFfmpegRelease(): Promise<string> {
+/** 查询 ffmpeg-static 最新 release tag；失败时回退到内置版本并标记 online=false */
+export async function getLatestFfmpegRelease(): Promise<FfmpegLatestRelease> {
   try {
     const r = await request.request<{ tag_name?: string }>(
       'GET',
@@ -380,9 +380,10 @@ export async function getLatestFfmpegRelease(): Promise<string> {
       false
     );
     const tag = typeof r.data === 'object' && r.data ? r.data.tag_name : '';
-    return tag && /^b?[\d.]+$/.test(tag) ? tag : FFMPEG_RELEASE;
+    if (tag && /^b?[\d.]+$/.test(tag)) return { release: tag, online: true };
+    return { release: FFMPEG_RELEASE, online: false };
   } catch (error) {
     logger.debug('[ffmpeg] 查询最新版本失败，使用内置版本:', (error as Error).message);
-    return FFMPEG_RELEASE;
+    return { release: FFMPEG_RELEASE, online: false };
   }
 }

@@ -248,11 +248,22 @@ export default {
       redownload: 'Re-download',
       installManaged: 'Install managed version',
       reinstallManaged: 'Reinstall managed version',
+      installManagedConfirm:
+        'The current FFmpeg is from your system or a custom path. Installing the managed version will set ffmpegPath as the default. Continue?',
+      reinstallConfirm: 'Reinstalling will overwrite the current managed FFmpeg. Continue?',
+      reinstallSameVersionConfirm:
+        'You are already on the latest version {version}. Reinstalling will overwrite the existing file. Continue?',
+      reinstallDowngradeConfirm:
+        'Your local version is newer than the installable version {version}. Reinstalling may downgrade it. Continue?',
       downloadNewVersion: 'Update to {version}',
       retry: 'Retry download',
       checkUpdate: 'Check latest',
+      checkingLatest: 'Checking...',
+      checkFailed: 'Version check failed; showing the built-in version',
+      noLocalVersion: 'Local FFmpeg not detected; version comparison unavailable',
       upToDate: 'Up to date',
       updateAvailable: 'New version {version} available',
+      localNewer: 'Local version is newer; no download needed [{version}]',
       downloadStarted: 'FFmpeg download started',
       downloadSuccess: 'Installation complete',
       downloadFailed: 'Download failed: {message}',

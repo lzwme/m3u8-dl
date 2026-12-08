@@ -68,7 +68,9 @@ function resolveFfmpegSources(
 ): Array<{ id: string; label: string; url: string }> {
   const custom = getCustomMirrorSource(mirrorPrefix);
   const all = [...(custom ? [custom] : []), ...FFMPEG_SOURCES];
-  const ordered = selectedId ? [all.find(source => source.id === selectedId), ...all.filter(source => source.id !== selectedId)].filter(Boolean) : all;
+  const ordered = selectedId
+    ? [all.find(source => source.id === selectedId), ...all.filter(source => source.id !== selectedId)].filter(Boolean)
+    : all;
   return ordered.map(source => ({ ...source, url: buildSourceUrl(source, release) }));
 }
 
@@ -695,7 +697,7 @@ export class DLServer {
     });
 
     app.get('/api/ffmpeg/latest', async (_req, res) => {
-      res.json({ code: 0, data: { release: await getLatestFfmpegRelease() } });
+      res.json({ code: 0, data: await getLatestFfmpegRelease() });
     });
 
     app.post('/api/ffmpeg/check', async (req, res) => {
