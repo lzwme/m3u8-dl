@@ -38,13 +38,6 @@
                 <p class="mt-1 text-sm text-gray-500">{{ $t('config.saveDirHint') }}</p>
               </div>
 
-              <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpegPath') }}</label>
-                <input v-model="configStore.config.ffmpegPath" type="text"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.ffmpegPathPlaceholder')" />
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.ffmpegPathHint') }}</p>
-              </div>
-
               <!-- 全局默认请求头 -->
               <div class="md:col-span-2">
                 <div class="flex items-center justify-between mb-1">
@@ -149,90 +142,48 @@
 
         <!-- ffmpeg 按需安装 -->
         <div class="bg-white rounded-lg shadow p-6">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xl font-semibold">{{ $t('config.ffmpeg.title') }}</h2>
-            <span class="px-2 py-1 rounded text-xs"
-              :class="ffmpegStore.status.available ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'">
-              {{ ffmpegStore.status.available ? $t('config.ffmpeg.statusAvailable') : $t('config.ffmpeg.statusMissing') }}
-            </span>
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <h2 class="text-xl font-semibold shrink-0">{{ $t('config.ffmpeg.title') }}</h2>
+              <span class="px-2 py-1 rounded text-xs shrink-0"
+                :class="ffmpegStore.status.available ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'">
+                {{ statusBadgeLabel }}
+              </span>
+            </div>
+            <button type="button" class="text-sm text-blue-500 hover:underline shrink-0"
+              :disabled="ffmpegStore.checking" @click="loadFfmpegStatus">
+              {{ ffmpegStore.checking ? $t('config.ffmpeg.detecting') : $t('config.ffmpeg.refresh') }}
+            </button>
           </div>
 
           <p class="text-sm text-gray-600 mb-4">{{ $t('config.ffmpeg.desc') }}</p>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 text-sm">
+          <div class="space-y-1.5 text-sm mb-4">
+            <div>
+              <span class="text-gray-500">{{ $t('config.ffmpeg.statusSource') }}：</span>
+              <span>{{ statusSourceLabel }}</span>
+            </div>
+            <div v-if="ffmpegStore.status.path" class="break-all">
+              <span class="text-gray-500">{{ $t('config.ffmpeg.path') }}：</span>
+              <span class="font-mono">{{ ffmpegStore.status.path }}</span>
+            </div>
             <div>
               <span class="text-gray-500">{{ $t('config.ffmpeg.version') }}：</span>
               <span class="font-mono">{{ ffmpegStore.status.version || '-' }}</span>
               <button type="button" class="ml-2 text-blue-500 hover:underline" @click="checkFfmpegLatest">
                 {{ $t('config.ffmpeg.checkUpdate') }}
               </button>
-              <span v-if="latestVersion" class="ml-2"
-                :class="hasUpdate ? 'text-orange-500' : 'text-green-600'">
+              <span v-if="latestVersion" class="ml-2" :class="hasUpdate ? 'text-orange-500' : 'text-green-600'">
                 {{ hasUpdate ? $t('config.ffmpeg.updateAvailable', { version: latestVersion }) : $t('config.ffmpeg.upToDate') }}
               </span>
             </div>
-            <div class="break-all">
-              <span class="text-gray-500">{{ $t('config.ffmpeg.path') }}：</span>
-              <span class="font-mono">{{ ffmpegStore.status.path || '-' }}</span>
-            </div>
           </div>
 
-          <div class="flex flex-wrap gap-2 mb-4">
-            <button type="button" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-              :disabled="ffmpegStore.checking" @click="loadFfmpegStatus">
-              {{ ffmpegStore.checking ? $t('config.ffmpeg.detecting') : $t('config.ffmpeg.detect') }}
-            </button>
-            <button v-if="ffmpegStore.status.available" type="button"
-              class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50" @click="startFfmpegDownload(false)">
-              {{ $t('config.ffmpeg.redownload') }}
-            </button>
-            <button v-if="hasUpdate" type="button" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg"
-              @click="startFfmpegDownload(true)">
-              {{ $t('config.ffmpeg.downloadNewVersion') }}
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.detectPath') }}</label>
-              <div class="flex gap-2">
-                <input v-model="manualPath" type="text"
-                  class="flex-1 p-2 border rounded-lg focus:ring-blue-500"
-                  :placeholder="manualPathPlaceholder" />
-                <button type="button" class="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-                  :disabled="ffmpegStore.checking || !manualPath.trim()" @click="checkManualPath">
-                  {{ $t('config.ffmpeg.detect') }}
-                </button>
-              </div>
-              <p class="mt-1 text-sm text-gray-500">{{ $t('config.ffmpeg.pathHint') }}</p>
-            </div>
-
-            <div>
-              <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.source') }}</label>
-              <select v-model="sourceId" class="w-full p-2 border rounded-lg focus:ring-blue-500">
-                <option v-for="source in ffmpegStore.sources" :key="source.id" :value="source.id">
-                  {{ source.label }}
-                </option>
-              </select>
-              <input v-model="customUrl" type="text"
-                class="w-full mt-2 p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
-                :placeholder="$t('config.ffmpeg.customUrlPlaceholder')" />
-              <label class="block text-sm font-bold text-gray-700 mt-3 mb-1">{{ $t('config.ffmpeg.customPrefix') }}</label>
-              <input v-model="configStore.config.ffmpegMirrorPrefix" type="text" @change="refreshFfmpegSources"
-                class="w-full p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
-                :placeholder="$t('config.ffmpeg.customPrefixPlaceholder')" />
-              <p v-if="customPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
-                {{ $t('config.ffmpeg.customPrefixPreview', { url: customPrefixPreview }) }}
-              </p>
-              <p v-else class="mt-1 text-sm text-gray-500">{{ $t('config.ffmpeg.customPrefixHint') }}</p>
-              <p class="mt-1 text-sm text-gray-500">{{ $t('config.ffmpeg.downloadHint') }}</p>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-3">
-            <button type="button" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg"
-              :disabled="ffmpegStore.downloading" @click="startFfmpegDownload(false)">
-              {{ ffmpegStore.downloading ? $t('config.ffmpeg.downloading') : $t('config.ffmpeg.download') }}
+          <div v-if="primaryAction || ffmpegStore.downloading" class="flex flex-wrap items-center gap-3">
+            <button v-if="primaryAction" type="button"
+              class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg disabled:opacity-60"
+              :disabled="ffmpegStore.downloading" @click="startFfmpegDownload(hasUpdate)">
+              {{ primaryActionLabel }}
             </button>
             <button v-if="ffmpegStore.downloading" type="button"
               class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50" @click="cancelFfmpegDownload">
@@ -240,7 +191,7 @@
             </button>
           </div>
 
-          <div v-if="ffmpegStore.progress" class="mt-4">
+          <div v-if="ffmpegStore.progress && ffmpegStore.progress.status !== 'error'" class="mt-4">
             <div class="flex justify-between text-xs text-gray-600 mb-1">
               <span>{{ progressLabel }}</span>
               <span>{{ ffmpegStore.progress.percent >= 0 ? `${ffmpegStore.progress.percent}%` : '' }}</span>
@@ -249,10 +200,75 @@
               <div class="bg-blue-500 h-2 rounded-full transition-all"
                 :style="{ width: `${Math.max(0, ffmpegStore.progress.percent)}%` }"></div>
             </div>
-            <p v-if="ffmpegStore.progress.message" class="mt-1 text-xs text-red-500 break-all">
-              {{ ffmpegStore.progress.message }}
-            </p>
           </div>
+
+          <div v-if="ffmpegStore.progress?.status === 'error'" class="mt-4 text-sm text-red-500">
+            <span class="break-all">{{ ffmpegStore.progress.message || $t('config.ffmpeg.downloadFailedShort') }}</span>
+            <button type="button" class="ml-2 text-blue-500 hover:underline" @click="startFfmpegDownload(false)">
+              {{ $t('config.ffmpeg.retry') }}
+            </button>
+          </div>
+
+          <details class="mt-4 border-t border-gray-100 pt-4">
+            <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ffmpeg.advanced') }}</summary>
+            <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.source') }}</label>
+                <select v-model="sourceId" class="w-full p-2 border rounded-lg focus:ring-blue-500">
+                  <option v-for="source in ffmpegStore.sources" :key="source.id" :value="source.id">
+                    {{ source.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.customPrefix') }}</label>
+                <input v-model="configStore.config.ffmpegMirrorPrefix" type="text" @change="refreshFfmpegSources"
+                  class="w-full p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
+                  :placeholder="$t('config.ffmpeg.customPrefixPlaceholder')" />
+                <p v-if="customPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
+                  {{ $t('config.ffmpeg.customPrefixPreview', { url: customPrefixPreview }) }}
+                </p>
+                <p v-else class="mt-1 text-xs text-gray-500">{{ $t('config.ffmpeg.customPrefixHint') }}</p>
+              </div>
+
+              <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.customUrl') }}</label>
+                <input v-model="customUrl" type="text"
+                  class="w-full p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
+                  :placeholder="$t('config.ffmpeg.customUrlPlaceholder')" />
+                <p class="mt-1 text-xs text-gray-500">{{ $t('config.ffmpeg.downloadHint') }}</p>
+              </div>
+            </div>
+
+            <div v-if="ffmpegStore.status.available" class="mt-3">
+              <button type="button" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-60"
+                :disabled="ffmpegStore.downloading" @click="startFfmpegDownload(false)">
+                {{ ffmpegStore.status.source === 'managed' ? $t('config.ffmpeg.reinstallManaged') : $t('config.ffmpeg.installManaged') }}
+              </button>
+            </div>
+          </details>
+
+          <details class="mt-4 border-t border-gray-100 pt-4">
+            <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ffmpeg.useExisting') }}</summary>
+            <div class="mt-3">
+              <p v-if="detectedSystemPath" class="text-sm text-gray-500 mb-2 break-all">
+                {{ $t('config.ffmpeg.detectedSystem', { path: detectedSystemPath }) }}
+                <button type="button" class="ml-1 text-blue-500 hover:underline" @click="fillDetectedPath">
+                  {{ $t('config.ffmpeg.fill') }}
+                </button>
+              </p>
+              <div class="flex gap-2">
+                <input v-model="manualPath" type="text" class="flex-1 p-2 border rounded-lg focus:ring-blue-500"
+                  :placeholder="manualPathPlaceholder" />
+                <button type="button" class="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-60"
+                  :disabled="ffmpegStore.checking || !manualPath.trim()" @click="checkManualPath">
+                  {{ $t('config.ffmpeg.detectSave') }}
+                </button>
+              </div>
+              <p class="mt-1 text-sm text-gray-500">{{ $t('config.ffmpeg.pathHint') }}</p>
+            </div>
+          </details>
         </div>
 
         <div class="bg-white rounded-lg shadow p-6">
@@ -304,12 +320,32 @@ const quickHeaders = computed(() => getHeaderTemplates(t));
 const manualPath = ref('');
 const sourceId = ref('gh-proxy');
 const customUrl = ref('');
+const sourceInitialized = ref(false);
 const latestVersion = computed(() => ffmpegStore.latestRelease.replace(/^b/, ''));
 const customPrefixPreview = computed(() => ffmpegStore.sources.find(source => source.id === 'custom-prefix')?.url || '');
-// 探测到系统 PATH 中的 ffmpeg 时，直接把其路径作为手动输入框的 placeholder
-const manualPathPlaceholder = computed(() =>
-  ffmpegStore.status.source === 'system' && ffmpegStore.status.path ? ffmpegStore.status.path : t('config.ffmpeg.pathPlaceholder')
+const statusBadgeLabel = computed(() =>
+  ffmpegStore.status.available
+    ? `${t('config.ffmpeg.statusAvailable')} · ${ffmpegStore.status.version}`
+    : t('config.ffmpeg.statusMissing')
 );
+const statusSourceLabel = computed(() => {
+  const keyMap = {
+    configured: 'sourceConfigured',
+    managed: 'sourceManaged',
+    system: 'sourceSystem',
+    none: 'sourceNone',
+  };
+  return t(`config.ffmpeg.${keyMap[ffmpegStore.status.source] || 'sourceNone'}`);
+});
+const detectedSystemPath = computed(() => (ffmpegStore.status.source === 'system' ? ffmpegStore.status.path : ''));
+// 探测到系统 PATH 中的 ffmpeg 时，直接把其路径作为手动输入框的 placeholder
+const manualPathPlaceholder = computed(() => detectedSystemPath.value || t('config.ffmpeg.pathPlaceholder'));
+const primaryAction = computed(() => !ffmpegStore.status.available || hasUpdate.value);
+const primaryActionLabel = computed(() => {
+  if (ffmpegStore.downloading) return t('config.ffmpeg.downloading');
+  if (hasUpdate.value) return t('config.ffmpeg.downloadNewVersion', { version: latestVersion.value });
+  return t('config.ffmpeg.download');
+});
 
 /** 粗略版本比较：按数字段逐位比较，忽略 gyan.dev 等非数字后缀 */
 function isNewerVersion(a: string, b: string) {
@@ -335,7 +371,12 @@ const progressLabel = computed(() => {
 
 async function loadFfmpegStatus() {
   await ffmpegStore.loadStatus();
-  manualPath.value = ffmpegStore.status.path || configStore.config.ffmpegPath || '';
+  // 输入框只回填用户显式配置的路径；系统 PATH 检测结果通过 placeholder / 「填入」展示
+  manualPath.value = configStore.config.ffmpegPath || '';
+}
+
+function fillDetectedPath() {
+  manualPath.value = detectedSystemPath.value;
 }
 
 async function checkManualPath() {
@@ -345,7 +386,12 @@ async function checkManualPath() {
     return;
   }
   configStore.config.ffmpegPath = manualPath.value.trim();
-  await configStore.updateConfig();
+  const saved = await configStore.updateConfig();
+  if (saved.code) {
+    toast({ text: saved.message || t('config.ffmpeg.pathInvalid'), type: 'error' });
+    return;
+  }
+  void refreshFfmpegSources();
   toast({ text: t('config.ffmpeg.pathVerified'), type: 'success' });
 }
 
@@ -393,7 +439,14 @@ onMounted(async () => {
 
   void loadFfmpegStatus();
   void ffmpegStore.loadSources().then(list => {
-    if (list.length && !list.some(item => item.id === sourceId.value)) sourceId.value = list[0].id;
+    if (!list.length) return;
+    // 首次加载优先选第一个源（配置了自定义前缀时它就是 custom-prefix）
+    if (!sourceInitialized.value) {
+      sourceId.value = list[0].id;
+      sourceInitialized.value = true;
+    } else if (!list.some(item => item.id === sourceId.value)) {
+      sourceId.value = list[0].id;
+    }
   });
 });
 
