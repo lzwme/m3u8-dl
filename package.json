@@ -60,30 +60,30 @@
     "registry": "https://registry.npmjs.org"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
+    "@biomejs/biome": "2.6.10",
     "@lzwme/fed-lint-helper": "^2.6.6",
     "@types/express": "^5.0.6",
     "@types/m3u8-parser": "^7.2.6",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/ws": "^8.18.2",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "express": "^5.3.0",
     "fast-glob": "^3.3.3",
     "husky": "^9.1.7",
     "minimist": "^1.2.8",
     "nodemon": "^3.1.14",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "standard-version": "^9.5.0",
     "typedoc": "^0.28.20",
-    "typescript": "^6.0.3",
-    "ws": "^8.23.0"
+    "typescript": "^6",
+    "ws": "^8.23.1"
   },
   "dependencies": {
-    "@lzwme/fe-utils": "^1.9.2",
+    "@lzwme/fe-utils": "^1.10.1",
     "commander": "^14.0.3",
     "console-log-colors": "^0.5.0",
     "enquirer": "^2.4.1",
-    "global-agent": "^4.1.7",
+    "global-agent": "^4.1.8",
     "m3u8-parser": "^7.2.1"
   },
   "files": [

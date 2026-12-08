@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { createWriteStream, existsSync, promises as fsPromises, renameSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream, existsSync, promises as fsPromises, renameSync } from 'node:fs';
 import { arch as osArch, platform as osPlatform } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -185,11 +186,29 @@ export interface DownloadFfmpegOptions {
   onProgress?: (progress: FfmpegProgress) => void;
 }
 
+interface FfmpegPartMeta {
+  etag?: string;
+  lastModified?: string;
+}
+
+async function readPartMeta(metaPath: string): Promise<FfmpegPartMeta> {
+  try {
+    const data = JSON.parse(await fsPromises.readFile(metaPath, 'utf8')) as FfmpegPartMeta;
+    return { etag: data.etag, lastModified: data.lastModified };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * 流式下载并解压 ffmpeg 到目标路径。
  *
  * 不使用 fe-utils 的 download()：它会先发 HEAD 请求，而 gh-proxy 等镜像对 HEAD 返回 404，
  * 但 GET 正常。这里直接用 GET 流式写盘，内存占用低且兼容镜像。
+ *
+ * 原始字节先写入按源地址命名的 `.part` 文件，失败或取消时保留；再次下载同一源时通过
+ * `Range` 续传，并用 `If-Range` 校验资源未变化。源不支持 Range 时自动降级为整文件重下。
+ * `.gz` 在下载完成后再解压，避免续传破坏 gzip 流。
  */
 export async function downloadFfmpeg(options: DownloadFfmpegOptions): Promise<string> {
   const { url, targetPath, signal, onProgress } = options;
@@ -198,7 +217,10 @@ export async function downloadFfmpeg(options: DownloadFfmpegOptions): Promise<st
   const needGunzip = /\.gz$/i.test(parsedUrl.pathname);
 
   mkdirp(dirname(targetPath));
-  const tmpOut = resolve(dirname(targetPath), `${basename(targetPath)}.tmp`);
+  const sourceHash = createHash('md5').update(url).digest('hex').slice(0, 10);
+  const partPath = resolve(dirname(targetPath), `${basename(targetPath)}.${sourceHash}.part`);
+  const metaPath = `${partPath}.meta`;
+  const tmpOut = resolve(dirname(targetPath), `${basename(targetPath)}.${sourceHash}.tmp`);
 
   const report = (status: FfmpegProgress['status'], downloaded: number, size: number, message = '') => {
     onProgress?.({
@@ -211,50 +233,133 @@ export async function downloadFfmpeg(options: DownloadFfmpegOptions): Promise<st
     });
   };
 
+  let partInvalid = false;
+  let abortHandler: (() => void) | undefined;
+
   try {
-    const { res } = await request.req(
-      url,
-      null,
-      { method: 'GET', headers: { 'user-agent': 'm3u8-dl/ffmpeg-installer', accept: '*/*' } },
-      true
+    let existingSize = await fsPromises.stat(partPath).then(
+      stat => stat.size,
+      () => 0
     );
-    const statusCode = res.statusCode || 0;
-    if (!isOkStatus(statusCode)) {
-      res.resume();
-      throw new Error(`下载源返回 HTTP ${statusCode}`);
+    const meta = await readPartMeta(metaPath);
+    let res: Awaited<ReturnType<typeof request.req>>['res'] | undefined;
+    let total = 0;
+    let downloaded = 0;
+    let append = false;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const useRange = attempt === 0 && existingSize > 0;
+      const headers: Record<string, string> = {
+        'user-agent': 'm3u8-dl/ffmpeg-installer',
+        accept: '*/*',
+        'accept-encoding': 'identity',
+      };
+      if (useRange) {
+        headers.range = `bytes=${existingSize}-`;
+        const ifRange = meta.etag && !/^W\//i.test(meta.etag) ? meta.etag : meta.lastModified;
+        if (ifRange) headers['if-range'] = ifRange;
+      }
+
+      const current = await request.req(url, null, { method: 'GET', headers, signal }, true);
+      const statusCode = current.res.statusCode || 0;
+
+      if (useRange && statusCode === 206) {
+        const contentRange = String(current.res.headers['content-range'] || '').trim();
+        const start = Number(/bytes\s+(\d+)-/i.exec(contentRange)?.[1] ?? -1);
+        const rangeTotal = Number(/\/(\d+|\*)$/.exec(contentRange)?.[1] || 0);
+        if (start === existingSize && (!rangeTotal || existingSize <= rangeTotal)) {
+          res = current.res;
+          downloaded = existingSize;
+          total = rangeTotal || Number(current.res.headers['content-length'] || 0) + existingSize;
+          append = true;
+          break;
+        }
+        current.res.resume();
+        existingSize = 0;
+        continue;
+      }
+
+      if (useRange && (statusCode === 416 || isOkStatus(statusCode))) {
+        // 源忽略了 Range，或续传位置已失效，丢弃旧数据从头重下
+        current.res.resume();
+        existingSize = 0;
+        continue;
+      }
+
+      if (!isOkStatus(statusCode)) {
+        current.res.resume();
+        throw new Error(`下载源返回 HTTP ${statusCode}`);
+      }
+
+      res = current.res;
+      total = Number(res.headers['content-length']) || 0;
+      await fsPromises
+        .writeFile(metaPath, JSON.stringify({ etag: res.headers.etag, lastModified: res.headers['last-modified'] }), 'utf8')
+        .catch((): void => void 0);
+      break;
     }
 
-    const total = Number(res.headers['content-length']) || 0;
-    let downloaded = 0;
+    if (!res) throw new Error('下载源未返回可下载内容');
+
+    abortHandler = () => res?.destroy();
+    if (signal.aborted) abortHandler();
+    else signal.addEventListener('abort', abortHandler, { once: true });
+
+    if (append) report('downloading', downloaded, total);
     res.on('data', (chunk: Buffer) => {
       downloaded += chunk.byteLength;
       report('downloading', downloaded, total);
     });
     res.on('end', () => report('decompressing', downloaded, total || downloaded));
 
-    const dest = createWriteStream(tmpOut);
-    if (needGunzip) await pipeline(res, createGunzip(), dest, { signal });
-    else await pipeline(res, dest, { signal });
+    const dest = createWriteStream(partPath, { flags: append ? 'a' : 'w' });
+    await pipeline(res, dest, { signal });
 
-    const stat = await fsPromises.stat(tmpOut);
-    if (stat.size < 100_000) throw new Error('下载内容异常（文件过小），请更换下载源重试');
+    const candidatePath = needGunzip ? tmpOut : partPath;
+    if (needGunzip) {
+      try {
+        await pipeline(createReadStream(partPath), createGunzip(), createWriteStream(tmpOut), { signal });
+      } catch (error) {
+        partInvalid = true;
+        throw error;
+      }
+    }
 
-    await fsPromises.chmod(tmpOut, 0o755).catch((): void => void 0);
+    const stat = await fsPromises.stat(candidatePath);
+    if (stat.size < 100_000) {
+      partInvalid = true;
+      throw new Error('下载内容异常（文件过小），请更换下载源重试');
+    }
+
+    await fsPromises.chmod(candidatePath, 0o755).catch((): void => void 0);
+
+    const version = getFfmpegVersion(candidatePath);
+    if (!version) {
+      partInvalid = true;
+      throw new Error('下载的文件无法执行，请更换下载源重试');
+    }
+
     if (existsSync(targetPath)) await fsPromises.unlink(targetPath);
-    renameSync(tmpOut, targetPath);
-
-    const version = getFfmpegVersion(targetPath);
-    if (!version) throw new Error('下载的文件无法执行，请更换下载源重试');
+    renameSync(candidatePath, targetPath);
+    await fsPromises.rm(partPath, { force: true }).catch((): void => void 0);
+    await fsPromises.rm(metaPath, { force: true }).catch((): void => void 0);
+    await fsPromises.rm(tmpOut, { force: true }).catch((): void => void 0);
 
     report('done', downloaded, total || downloaded);
     logger.info(`[ffmpeg] 已安装 ${version}: ${targetPath}`);
     return version;
   } catch (error) {
     await fsPromises.rm(tmpOut, { force: true }).catch((): void => void 0);
+    if (partInvalid) {
+      await fsPromises.rm(partPath, { force: true }).catch((): void => void 0);
+      await fsPromises.rm(metaPath, { force: true }).catch((): void => void 0);
+    }
     const message = (error as Error).message || String(error);
     // 取消由服务端统一广播本地化提示，避免先闪一条英文 "The operation was aborted"
     if (!signal.aborted) report('error', 0, 0, message);
     throw error;
+  } finally {
+    if (abortHandler) signal.removeEventListener('abort', abortHandler);
   }
 }
 
