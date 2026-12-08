@@ -7,6 +7,17 @@ on:
         description: 'Release tag (e.g. v1.0.0)'
         required: true
         default: 'v1.10.0'
+      macos_runner:
+        description: 'macOS runner label (e.g. macos-15-intel, macos-15, macos-latest)'
+        required: false
+        default: 'macos-15-intel'
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-26-intel
+          - macos-15
+          - macos-26
+          - macos-latest
   push:
     tags:
       - v*.*.*
@@ -26,10 +37,15 @@ env:
 jobs:
   release:
     runs-on: ${{ matrix.os }}
+    # macOS 托管 runner 偶发无法分配；失败不阻塞其他平台产物发布
+    continue-on-error: ${{ startsWith(matrix.os, 'macos') }}
 
     strategy:
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os:
+          - ${{ inputs.macos_runner || 'macos-15-intel' }}
+          - windows-latest
+          - ubuntu-latest
       fail-fast: false
 
     steps:
@@ -76,7 +92,7 @@ jobs:
             ${{ runner.os }}-electron-cache-
 
       - name: Cache electron & electron-builder downloads (macOS)
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         uses: actions/cache@v6
         with:
           path: |
@@ -150,7 +166,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=12288
 
       - name: Build Mac
-        if: matrix.os == 'macos-latest'
+        if: startsWith(matrix.os, 'macos')
         run: |
           cd packages/m3u8dl-app
           pnpm install --no-frozen-lockfile --ignore-scripts=false
