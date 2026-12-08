@@ -1,41 +1,40 @@
 <template>
   <Layout>
-    <div class="p-1 md:p-2">
-      <CompletedList
-        @show-detail="showTaskDetail"
-        @local-play="handleLocalPlay"
-        @resume="handleResume"
-        @delete="handleDelete"
-      />
-      <TaskDetailModal
-        :visible="showDetailModal"
-        :task="selectedTask"
-        @close="showDetailModal = false"
-      />
-      <DeleteConfirmDialog
-        :visible="showDeleteDialog"
-        :count="deleteUrls.length"
-        @close="showDeleteDialog = false"
-        @confirm="handleDeleteConfirm"
-      />
-      <ConfirmDialog
-        :visible="showPlayConfirmDialog"
-        :title="$t('confirm.play')"
-        @close="showPlayConfirmDialog = false"
-        @confirm="handlePlayConfirm"
-      >
-        <template #default>
-          <p v-if="playErrorText" class="text-red-600 font-medium mb-2 whitespace-pre-line">{{ playErrorText }}</p>
-          <p class="text-gray-600 whitespace-pre-line">{{ playConfirmMessage }}</p>
-        </template>
-      </ConfirmDialog>
-      <VideoPlayer
-        :visible="showVideoPlayer"
-        :initial-url="playUrl"
-        :initial-task="playTask"
-        @close="showVideoPlayer = false"
-      />
-    </div>
+    <PageHeader :title="$t('completedList.title')" :description="$t('completedList.subtitle')" />
+    <CompletedList
+      @show-detail="showTaskDetail"
+      @local-play="handleLocalPlay"
+      @resume="handleResume"
+      @delete="handleDelete"
+    />
+    <TaskDetailModal
+      :visible="showDetailModal"
+      :task="selectedTask"
+      @close="showDetailModal = false"
+    />
+    <DeleteConfirmDialog
+      :visible="showDeleteDialog"
+      :count="deleteUrls.length"
+      @close="showDeleteDialog = false"
+      @confirm="handleDeleteConfirm"
+    />
+    <ConfirmDialog
+      :visible="showPlayConfirmDialog"
+      :title="$t('confirm.play')"
+      @close="showPlayConfirmDialog = false"
+      @confirm="handlePlayConfirm"
+    >
+      <template #default>
+        <p v-if="playErrorText" class="text-red-600 font-medium mb-2 whitespace-pre-line">{{ playErrorText }}</p>
+        <p class="text-gray-600 whitespace-pre-line">{{ playConfirmMessage }}</p>
+      </template>
+    </ConfirmDialog>
+    <VideoPlayer
+      :visible="showVideoPlayer"
+      :initial-url="playUrl"
+      :initial-task="playTask"
+      @close="showVideoPlayer = false"
+    />
   </Layout>
 </template>
 
@@ -43,6 +42,7 @@
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import CompletedList from '@/components/CompletedList.vue';
 import TaskDetailModal from '@/components/TaskDetailModal.vue';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog.vue';

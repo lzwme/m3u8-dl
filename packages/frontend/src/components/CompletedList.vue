@@ -1,24 +1,11 @@
 <template>
-  <div class="bg-white rounded-lg shadow">
-    <div class="p-4">
-      <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">{{ $t('completedList.title') }}</h2>
-        <div class="flex items-center space-x-2">
-          <span class="text-sm text-gray-600">{{ $t('completedList.total', { count: completedTasks.length }) }}</span>
-        </div>
-      </div>
-    </div>
-
+  <div class="card overflow-hidden">
     <!-- 排序控制 -->
-    <div class="px-2 sm:px-4 pb-2 border-b">
-      <div class="flex flex-wrap items-center gap-2 sm:gap-4">
-        <div class="flex items-center space-x-2 flex-shrink-0">
-          <label class="text-sm text-gray-600 hidden sm:inline">{{ $t('completedList.sortBy') }}</label>
-          <select
-            v-model="sortField"
-            @change="handleSortChange"
-            class="px-2 sm:px-3 py-1 text-sm border rounded-lg focus:ring-blue-500 focus:border-blue-500"
-          >
+    <div class="toolbar">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <label class="text-xs text-gray-500 hidden sm:inline whitespace-nowrap">{{ $t('completedList.sortBy') }}</label>
+          <select v-model="sortField" class="field field-sm" @change="handleSortChange">
             <option value="startTime">{{ $t('completedList.sortStartTime') }}</option>
             <option value="endTime">{{ $t('completedList.sortEndTime') }}</option>
             <option value="name">{{ $t('completedList.sortName') }}</option>
@@ -26,61 +13,53 @@
             <option value="saveDir">{{ $t('completedList.sortSaveDir') }}</option>
           </select>
         </div>
-        <div class="flex items-center space-x-2 flex-shrink-0">
-          <button
-            @click="toggleSortOrder"
-            class="px-2 sm:px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center"
-            :title="sortOrder === 'asc' ? $t('completedList.ascending') : $t('completedList.descending')"
-          >
-            <AppIcon :icon="sortOrder === 'asc' ? 'fa-sort-up' : 'fa-sort-down'" />
-            <span class="ml-1 hidden sm:inline">{{ sortOrder === 'asc' ? $t('completedList.ascending') : $t('completedList.descending') }}</span>
-          </button>
-        </div>
-        <div class="flex-1 hidden sm:block"></div>
-        <div class="flex items-center space-x-2 flex-shrink-0">
-          <button
-            @click="toggleFavoriteFilter"
-            class="px-2 sm:px-3 py-1 text-sm rounded-lg flex items-center transition-colors"
-            :class="showFavoritesOnly ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-gray-100 hover:bg-gray-200'"
-            :title="$t('completedList.showFavorites')"
-          >
-            <AppIcon :icon="showFavoritesOnly ? 'fa-star' : 'far fa-star'" />
-            <span class="ml-1 hidden sm:inline">{{ $t('completedList.favorites') }}</span>
-          </button>
-        </div>
-        <div class="flex items-center space-x-2 flex-1 min-w-0 sm:flex-initial sm:min-w-[200px]">
+        <button
+          class="btn btn-secondary btn-sm"
+          @click="toggleSortOrder"
+          :title="sortOrder === 'asc' ? $t('completedList.ascending') : $t('completedList.descending')"
+        >
+          <AppIcon :icon="sortOrder === 'asc' ? 'fa-sort-up' : 'fa-sort-down'" />
+          <span class="hidden sm:inline">{{ sortOrder === 'asc' ? $t('completedList.ascending') : $t('completedList.descending') }}</span>
+        </button>
+        <button
+          @click="toggleFavoriteFilter"
+          class="btn btn-sm"
+          :class="showFavoritesOnly ? 'btn-primary' : 'btn-secondary'"
+          :title="$t('completedList.showFavorites')"
+        >
+          <AppIcon :icon="showFavoritesOnly ? 'fa-star' : 'far fa-star'" />
+          <span class="hidden sm:inline">{{ $t('completedList.favorites') }}</span>
+        </button>
+      </div>
+      <div class="flex items-center gap-3 flex-1 justify-end min-w-0">
+        <span class="text-xs text-gray-500 whitespace-nowrap tnum hidden sm:inline">
+          {{ $t('completedList.total', { count: completedTasks.length }) }}
+        </span>
+        <div class="search">
+          <AppIcon icon="fa-search" class="search-icon" />
           <input
             type="text"
             v-model="searchInput"
-            class="flex-1 px-2 sm:px-3 py-1 text-sm border rounded-lg focus:ring-blue-500 focus:border-blue-500 min-w-0"
+            class="field search-input"
             :placeholder="$t('completedList.searchPlaceholder')"
             @input="handleSearch"
           />
-          <AppIcon icon="fa-search" class="text-gray-400 flex-shrink-0" />
         </div>
       </div>
     </div>
 
     <!-- 批量操作栏 -->
-    <div
-      v-if="selectedTasks.length > 0"
-      class="px-4 py-3 bg-blue-50 border-t flex items-center justify-between"
-    >
-      <div class="flex items-center space-x-2">
-        <button
-          @click="handleBatchDelete"
-          class="px-3 py-1 text-sm bg-red-500 hover:bg-red-600 text-white rounded inline-flex items-center"
-        >
-          <AppIcon icon="fa-trash" class="mr-1" />{{ $t('completedList.deleteSelected') }}
-        </button>
-      </div>
-      <span class="text-sm text-gray-700">{{ $t('completedList.selected', { count: selectedTasks.length }) }}</span>
+    <div v-if="selectedTasks.length > 0" class="bulk-bar">
+      <span class="bulk-count">{{ $t('completedList.selected', { count: selectedTasks.length }) }}</span>
+      <button @click="handleBatchDelete" class="btn btn-sm btn-danger-solid">
+        <AppIcon icon="fa-trash" />{{ $t('completedList.deleteSelected') }}
+      </button>
     </div>
 
     <!-- 表格头部 -->
     <div class="overflow-x-auto">
       <table class="w-full">
-        <thead class="bg-gray-50 border-b">
+        <thead class="table-head">
           <tr>
             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-12">
               <input
@@ -88,7 +67,6 @@
                 :checked="isAllSelected"
                 :indeterminate="isIndeterminate"
                 @change="toggleSelectAll"
-                class="form-checkbox h-4 w-4 text-blue-500 rounded focus:ring-blue-500"
               />
             </th>
             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -108,7 +86,7 @@
             </th>
           </tr>
         </thead>
-        <tbody class="bg-white divide-y divide-gray-200">
+        <tbody class="divide-y divide-gray-200">
           <tr
             v-for="task in paginatedTasks"
             :key="task.url"
@@ -119,7 +97,6 @@
                 type="checkbox"
                 :checked="selectedTasks.includes(task.url)"
                 @change="toggleTaskSelection(task.url)"
-                class="form-checkbox h-4 w-4 text-blue-500 rounded focus:ring-blue-500"
               />
             </td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">
@@ -127,7 +104,7 @@
                 <button
                   v-if="task.localVideo"
                   @click="localPlay(task)"
-                  class="text-green-600 hover:text-green-800 inline-flex items-center"
+                  class="btn btn-icon text-green-600"
                   :title="$t('completedList.play')"
                 >
                   <AppIcon icon="fa-play-circle" />
@@ -135,14 +112,14 @@
                 <button
                   v-if="task.status === 'error'"
                   @click="emit('resume', task.url)"
-                  class="text-green-600 hover:text-green-800 inline-flex items-center"
+                  class="btn btn-icon text-green-600"
                   :title="$t('taskItem.resume')"
                 >
                   <AppIcon icon="fa-redo" />
                 </button>
                 <button
                   @click="toggleTaskFavorite(task.url)"
-                  class="transition-colors inline-flex items-center"
+                  class="btn btn-icon"
                   :class="isTaskFavorite(task.url) ? 'text-yellow-500 hover:text-yellow-600' : 'text-gray-400 hover:text-yellow-500'"
                   :title="isTaskFavorite(task.url) ? $t('completedList.removeFavorite') : $t('completedList.addFavorite')"
                 >
@@ -150,7 +127,7 @@
                 </button>
                 <button
                   @click="showTaskDetail(task)"
-                  class="text-blue-600 hover:text-blue-800 inline-flex items-center"
+                  class="btn btn-icon text-blue-600"
                   :title="$t('completedList.viewDetail')"
                 >
                   <AppIcon icon="fa-info-circle" />
@@ -158,14 +135,14 @@
                 <button
                   v-if="task.status === 'done' && !task.errmsg"
                   @click="showRenameDialog(task)"
-                  class="text-purple-600 hover:text-purple-800 inline-flex items-center"
+                  class="btn btn-icon text-purple-600"
                   :title="$t('completedList.rename')"
                 >
                   <AppIcon icon="fa-edit" />
                 </button>
                 <button
                   @click="deleteTask(task.url)"
-                  class="text-red-600 hover:text-red-800 inline-flex items-center"
+                  class="btn btn-icon text-red-600"
                   :title="$t('completedList.delete')"
                 >
                   <AppIcon icon="fa-trash" />
@@ -175,10 +152,10 @@
             <td class="px-4 py-3">
               <div class="flex items-center">
                 <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-gray-900 truncate max-w-[calc(35vw)]" :title="task.showName">
+                  <p class="text-sm font-medium text-gray-900 truncate max-w-[360px]" :title="task.showName">
                     {{ task.showName }}
                   </p>
-                  <p class="text-xs text-gray-500 truncate max-w-[calc(35vw)]" :title="task.url">
+                  <p class="text-xs text-gray-500 truncate max-w-[360px]" :title="task.url">
                     {{ task.url }}
                   </p>
                   <p v-if="task.status === 'error' && task.errmsg" class="text-xs text-red-600">{{ task.errmsg }}</p>
@@ -210,32 +187,32 @@
     <!-- 分页控件 -->
     <div
       v-if="sortedTasks.length > 0"
-      class="px-4 py-3 border-t bg-gray-50 flex items-center justify-between flex-wrap gap-2"
+      class="pager"
     >
       <div class="flex items-center space-x-2">
-        <label class="text-sm text-gray-600">{{ $t('completedList.pageSize') }}</label>
+        <label class="text-sm text-gray-600 whitespace-nowrap">{{ $t('completedList.pageSize') }}</label>
         <select
           v-model.number="pageSize"
           @change="handlePageSizeChange"
-          class="px-2 py-1 text-sm border rounded-lg focus:ring-blue-500 focus:border-blue-500"
+          class="field field-sm"
         >
           <option :value="10">10</option>
           <option :value="20">20</option>
           <option :value="50">50</option>
           <option :value="100">100</option>
         </select>
-        <span class="text-sm text-gray-600">{{ $t('completedList.itemsPerPage') }}</span>
+        <span class="text-sm text-gray-600 whitespace-nowrap">{{ $t('completedList.itemsPerPage') }}</span>
       </div>
 
       <div class="flex items-center space-x-2">
-        <span class="text-sm text-gray-600">
+        <span class="text-sm text-gray-600 whitespace-nowrap">
           {{ $t('completedList.pageInfo', { current: currentPage, total: totalPages }) }}
         </span>
         <div class="flex items-center space-x-1">
           <button
             @click="goToFirstPage"
             :disabled="currentPage === 1"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
+            class="btn btn-secondary btn-sm"
             :title="$t('completedList.firstPage')"
           >
             <AppIcon icon="fa-angle-double-left" />
@@ -243,7 +220,7 @@
           <button
             @click="goToPreviousPage"
             :disabled="currentPage === 1"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
+            class="btn btn-secondary btn-sm"
             :title="$t('completedList.previousPage')"
           >
             <AppIcon icon="fa-angle-left" />
@@ -255,12 +232,12 @@
               @keyup.enter="handleGoToPageInput"
               :min="1"
               :max="totalPages"
-              class="w-16 px-2 py-1 text-sm border rounded-lg focus:ring-blue-500 focus:border-blue-500 text-center"
+              class="field field-sm text-center w-16"
               :placeholder="String(currentPage)"
             />
             <button
               @click="handleGoToPageInput"
-              class="px-2 py-1 text-sm bg-blue-500 hover:bg-blue-600 text-white rounded"
+              class="btn btn-primary btn-sm"
             >
               {{ $t('completedList.goToPage') }}
             </button>
@@ -268,7 +245,7 @@
           <button
             @click="goToNextPage"
             :disabled="currentPage === totalPages"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
+            class="btn btn-secondary btn-sm"
             :title="$t('completedList.nextPage')"
           >
             <AppIcon icon="fa-angle-right" />
@@ -276,7 +253,7 @@
           <button
             @click="goToLastPage"
             :disabled="currentPage === totalPages"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
+            class="btn btn-secondary btn-sm"
             :title="$t('completedList.lastPage')"
           >
             <AppIcon icon="fa-angle-double-right" />
@@ -599,3 +576,88 @@ defineExpose({
   closeRenameDialog,
 });
 </script>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.search {
+  position: relative;
+  width: 220px;
+  max-width: 100%;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.search-input {
+  padding-left: 30px;
+  height: 2rem;
+  background-color: var(--surface-2);
+  border-color: transparent;
+}
+
+.search-input:focus {
+  background-color: var(--surface);
+}
+
+:deep(.field-sm) {
+  height: 2rem;
+  font-size: 12px;
+}
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background-color: var(--brand-soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.bulk-count {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--brand);
+}
+
+.table-head {
+  background-color: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    padding: 10px 12px;
+  }
+
+  .search {
+    width: 100%;
+  }
+}
+</style>

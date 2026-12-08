@@ -1,37 +1,23 @@
 <template>
-  <div
-    v-if="visible"
-    class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4"
-    @click.self="close"
-  >
-    <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+  <div v-if="visible" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4" @click.self="close">
+    <div ref="panelRef" tabindex="-1" role="dialog" aria-modal="true" class="modal-panel max-w-md w-full outline-none">
       <div class="p-6">
-        <div class="flex items-center mb-4">
-          <div class="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center mr-3">
+        <div class="flex items-start gap-3">
+          <div class="flex-shrink-0 w-9 h-9 rounded-xl bg-yellow-100 flex items-center justify-center">
             <AppIcon icon="fa-exclamation-triangle" class="text-yellow-600" />
           </div>
-          <div>
-            <h2 class="text-xl font-semibold text-gray-900">{{ title }}</h2>
+          <div class="flex-1 min-w-0">
+            <h2 class="text-base font-semibold text-gray-900">{{ title }}</h2>
+            <div class="mt-2 text-sm text-gray-600 whitespace-pre-line">
+              <slot>
+                {{ message }}
+              </slot>
+            </div>
           </div>
         </div>
-        <div class="mb-6">
-          <slot>
-            <p class="text-gray-600 whitespace-pre-line">{{ message }}</p>
-          </slot>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button
-            @click="close"
-            class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            {{ $t('common.cancel') }}
-          </button>
-          <button
-            @click="handleConfirm"
-            class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors"
-          >
-            {{ $t('common.confirm') }}
-          </button>
+        <div class="flex justify-end gap-2 mt-6">
+          <button class="btn btn-secondary" @click="close">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" @click="handleConfirm">{{ $t('common.confirm') }}</button>
         </div>
       </div>
     </div>
@@ -39,11 +25,10 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n';
+import { ref } from 'vue';
+import { useModalClose } from '@/composables/useModal';
 
-const { t } = useI18n();
-
-defineProps<{
+const props = defineProps<{
   visible: boolean;
   title?: string;
   message?: string;
@@ -54,6 +39,8 @@ const emit = defineEmits<{
   (e: 'confirm'): void;
 }>();
 
+const panelRef = ref<HTMLElement | null>(null);
+
 function close() {
   emit('close');
 }
@@ -62,4 +49,10 @@ function handleConfirm() {
   emit('confirm');
   close();
 }
+
+useModalClose(
+  () => props.visible,
+  close,
+  panelRef,
+);
 </script>

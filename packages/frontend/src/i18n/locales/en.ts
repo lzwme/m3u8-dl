@@ -18,6 +18,8 @@ export default {
     back: 'Back',
     forward: 'Forward',
     refresh: 'Refresh',
+    undo: 'Undo',
+    clear: 'Clear',
   },
   layout: {
     title: 'M3U8 Downloader',
@@ -28,6 +30,11 @@ export default {
     config: 'Config Settings',
     about: 'About',
     ariang: 'Ariang',
+    toDark: 'Switch to dark mode',
+    toLight: 'Switch to light mode',
+    menu: 'Open menu',
+    collapseSidebar: 'Collapse sidebar',
+    expandSidebar: 'Expand sidebar',
   },
   download: {
     status: {
@@ -56,6 +63,8 @@ export default {
     subUrlRegexHint:
       'Used to accurately identify playback addresses from video list pages. Example: play/845-1-. Supports * wildcard (converted to .+)',
     videoLinks: 'Video Links (one per line, supports m3u8 addresses and Douyin, Weibo, Pipixia, Bilibili video share links)',
+    videoLinksLabel: 'Video links',
+    detectedCount: '{count} link(s) detected',
     videoLinksPlaceholder: "Format: URL {'|'} Name(optional), Name {'|'} URL",
     videoLinksDesc: 'Paste download links directly, supports multiple formats',
     coreFeature: 'Core Feature',
@@ -136,6 +145,7 @@ export default {
   },
   taskList: {
     title: 'Download Tasks',
+    subtitle: 'Supports m3u8 / HLS and video share links, multi-threaded downloads with resume',
     new: 'New',
     pauseSelected: 'Pause Selected',
     resumeSelected: 'Resume Selected',
@@ -157,9 +167,11 @@ export default {
     },
     selectAll: 'Select All/Toggle',
     selected: 'Selected',
+    selectedCount: '{count} selected',
     total: 'Total',
     pending: 'Pending',
     downloading: 'Downloading',
+    speed: 'Total speed',
   },
   taskItem: {
     episode: 'Episode {index}',
@@ -180,6 +192,7 @@ export default {
   },
   config: {
     title: 'Config Settings',
+    subtitle: 'Global settings for downloads, proxy and the ffmpeg component',
     downloadSettings: 'Download Settings',
     threadNum: 'Concurrent download threads per task',
     threadNumPlaceholder: 'Enter thread count (1-16)',
@@ -305,6 +318,7 @@ export default {
   },
   about: {
     title: 'About',
+    subtitle: 'Version, features and deployment options',
     projectInfo: 'Project Info',
     license: 'License',
     author: 'Author',
@@ -432,10 +446,17 @@ export default {
     copyFailed: 'Copy failed',
     renameSuccess: 'Renamed successfully',
     renameFailed: 'Rename failed',
+    deletedCount: '{count} task(s) deleted',
+    restored: 'Tasks restored',
   },
   emptyState: {
     noTasks: 'No download tasks',
     addTask: 'Add Download Task',
+    desc: 'Paste an m3u8 or video share link and let it handle the rest.',
+    hint: 'M3U8 / HLS / MP4 · Douyin · Weibo · Bilibili',
+    noMatch: 'No matching tasks',
+    noMatchDesc: 'Try another keyword, or clear the current status filter.',
+    clearFilter: 'Clear filters',
   },
   taskDetail: {
     title: 'Task Detail',
@@ -463,6 +484,7 @@ export default {
   },
   completedList: {
     title: 'Completed Tasks',
+    subtitle: 'Sort by time, size or name; supports favorites and batch actions',
     total: 'Total {count} items',
     sortBy: 'Sort by:',
     sortStartTime: 'Start Time',

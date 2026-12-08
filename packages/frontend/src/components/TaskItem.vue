@@ -1,101 +1,95 @@
 <template>
-  <div class="download-item p-4 hover:bg-gray-50 relative">
-    <div class="flex items-center justify-between mb-2">
-      <div class="flex-1">
-        <div class="flex items-center">
-          <input
-            type="checkbox"
-            :checked="isSelected"
-            @change="$emit('toggle-select')"
-            class="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-blue-500 mr-2"
-            :title="$t('taskItem.selectTask', { name: task.showName })"
-          />
-          <h3 class="font-bold text-green-600 truncate max-w-[calc(100vw-100px)]" :title="task.url">
-            {{ task.showName }}
-          </h3>
-          <div class="absolute right-1 top-1 text-xs rounded overflow-hidden">
-            <span v-if="task.status === 'pending'" class="px-2 py-0.5 bg-yellow-100 text-yellow-800">{{ $t('download.status.pending') }}</span>
-            <span v-else-if="task.status === 'resume'" class="px-2 py-0.5 bg-green-100 text-green-800">{{ $t('download.status.resume') }}</span>
-            <span v-else-if="task.status === 'pause'" class="px-2 py-0.5 bg-gray-100 text-gray-800">{{ $t('download.status.pause') }}</span>
-            <span v-else-if="task.status === 'done'" class="px-2 py-0.5 bg-blue-100 text-blue-800">{{ $t('download.status.done') }}</span>
-            <span v-else-if="task.status === 'error'" class="px-2 py-0.5 bg-red-100 text-red-600" :title="task.errmsg">
-              {{ task.errmsg || $t('download.status.error') }} <AppIcon icon="fa-info-circle" />
-            </span>
-          </div>
-        </div>
-        <div class="flex items-center text-sm text-gray-500 mt-1 flex-wrap gap-2">
-          <span class="cursor-pointer text-blue-600 hover:text-blue-800" @click="$emit('show-detail')">
-            <AppIcon icon="fa-info-circle" class="mr-1" />
-            <span>{{ $t('taskItem.detail') }}</span>
-          </span>
-          <span v-if="config?.showPreview" class="text-blue-500 hover:text-blue-600 cursor-pointer" @click="$emit('preview')">
-            <AppIcon icon="fa-eye" class="mr-1" />{{ $t('taskItem.preview') }}
-          </span>
-          <span v-if="config?.showLocalPlay" class="text-green-500 hover:text-green-600 cursor-pointer" @click="$emit('local-play')">
-            <AppIcon icon="fa-play-circle" class="mr-1" />{{ task.localVideo ? $t('taskItem.play') : $t('taskItem.localPlay') }}
-          </span>
-          <span v-if="task.duration" class="flex items-center">
-            <AppIcon icon="fa-clock" class="mr-1" />
-            <span>{{ $t('taskItem.duration') }}: {{ formatTimeCost(task.duration * 1000) }}</span>
-          </span>
-          <span class="flex items-center">
-            <AppIcon icon="fa-file-video" class="mr-1" />
-            <span>{{ $t('taskItem.size') }}: {{ formatSize(task.downloadedSize || 0) }}</span>
-          </span>
-          <span v-if="task.tsCount" class="flex items-center">
-            <AppIcon icon="fa-file-alt" class="mr-1" />
-            <span>{{ $t('taskItem.segments') }}: {{ (task.tsSuccess || 0) + (task.tsFailed || 0) }}/{{ task.tsCount }}</span>
-          </span>
-          <span v-if="task.status === 'resume'" class="flex items-center">
-            <AppIcon icon="fa-hourglass-half" class="mr-1" />
-            <span>{{ $t('taskItem.remaining') }}: {{ formatTimeCost(task.remainingTime || 0) }}</span>
+  <div class="task-item" :class="{ 'is-selected': isSelected, 'is-error': task.status === 'error' }">
+    <label class="item-check" :title="$t('taskItem.selectTask', { name: task.showName })">
+      <input
+        type="checkbox"
+        :checked="isSelected"
+        :aria-label="$t('taskItem.selectTask', { name: task.showName })"
+        @change="$emit('toggle-select')"
+      />
+    </label>
+
+    <div class="item-body">
+      <div class="item-head">
+        <div class="title-wrap">
+          <span class="item-title" :title="task.url">{{ task.showName }}</span>
+          <span class="badge" :class="statusBadgeClass">
+            <span v-if="task.status === 'resume'" class="live-dot" />
+            {{ statusText }}
           </span>
         </div>
-      </div>
-      <div class="flex space-x-2">
-        <button
-          v-if="task.status === 'resume' || task.status === 'pending'"
-          @click="$emit('pause')"
-          class="p-2 text-yellow-500 hover:bg-yellow-50 rounded inline-flex items-center"
-          :title="$t('taskItem.pause')"
-        >
-          <AppIcon icon="fa-pause" />
-        </button>
-        <button
-          v-if="task.status === 'pause' || task.status === 'error'"
-          @click="$emit('resume')"
-          class="p-2 text-green-500 hover:bg-green-50 rounded inline-flex items-center"
-          :title="$t('taskItem.resume')"
-        >
-          <AppIcon icon="fa-play" />
-        </button>
-        <button
-          @click="$emit('delete')"
-          class="p-2 text-red-500 hover:bg-red-50 rounded inline-flex items-center"
-          :title="$t('taskItem.delete')"
-        >
-          <AppIcon icon="fa-trash" />
-        </button>
-      </div>
-    </div>
-    <div class="relative pt-1">
-      <div class="flex mb-2 items-center justify-between">
-        <div class="flex items-center">
-          <span class="text-xs font-semibold inline-block text-blue-600">
-            {{ task.progress || 0 }}%
-          </span>
-        </div>
-        <div>
-          <span class="text-xs font-semibold inline-block py-1 px-2 rounded text-green-600">
-            {{ task.speedDesc }}
-          </span>
+
+        <div class="item-actions">
+          <button class="btn btn-icon" :title="$t('taskItem.detail')" :aria-label="$t('taskItem.detail')" @click="$emit('show-detail')">
+            <AppIcon icon="fa-info-circle" />
+          </button>
+          <button
+            v-if="task.status === 'resume' || task.status === 'pending'"
+            class="btn btn-icon"
+            :title="$t('taskItem.pause')"
+            :aria-label="$t('taskItem.pause')"
+            @click="$emit('pause')"
+          >
+            <AppIcon icon="fa-pause" />
+          </button>
+          <button
+            v-if="task.status === 'pause' || task.status === 'error'"
+            class="btn btn-icon"
+            :title="$t('taskItem.resume')"
+            :aria-label="$t('taskItem.resume')"
+            @click="$emit('resume')"
+          >
+            <AppIcon icon="fa-play" />
+          </button>
+          <button
+            class="btn btn-icon is-danger"
+            :title="$t('taskItem.delete')"
+            :aria-label="$t('taskItem.delete')"
+            @click="$emit('delete')"
+          >
+            <AppIcon icon="fa-trash" />
+          </button>
         </div>
       </div>
-      <div class="overflow-hidden h-2 text-xs flex rounded bg-blue-200">
-        <div
-          :style="{ width: (task.progress || 0) + '%' }"
-          class="progress-bar shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-blue-500"
-        ></div>
+
+      <div class="item-meta">
+        <span class="meta" :title="$t('taskItem.size')">
+          <AppIcon icon="fa-file-video" />
+          <span class="tnum">{{ formatSize(task.downloadedSize || 0) }}</span>
+        </span>
+        <span v-if="task.tsCount" class="meta" :title="$t('taskItem.segments')">
+          <AppIcon icon="fa-clone" />
+          <span class="tnum">{{ task.tsSuccess || 0 }}/{{ task.tsCount }}</span>
+        </span>
+        <span v-if="task.duration" class="meta" :title="$t('taskItem.duration')">
+          <AppIcon icon="fa-clock" />
+          <span class="tnum">{{ formatTimeCost(task.duration * 1000) }}</span>
+        </span>
+        <span v-if="task.status === 'resume' && task.remainingTime" class="meta" :title="$t('taskItem.remaining')">
+          <AppIcon icon="fa-hourglass-half" />
+          <span class="tnum">{{ formatTimeCost(task.remainingTime) }}</span>
+        </span>
+
+        <span class="meta-links">
+          <button v-if="config?.showPreview" class="meta-link" @click="$emit('preview')">
+            <AppIcon icon="fa-eye" />{{ $t('taskItem.preview') }}
+          </button>
+          <button v-if="config?.showLocalPlay" class="meta-link is-play" @click="$emit('local-play')">
+            <AppIcon icon="fa-play-circle" />{{ task.localVideo ? $t('taskItem.play') : $t('taskItem.localPlay') }}
+          </button>
+        </span>
+      </div>
+
+      <div class="item-progress">
+        <div class="progress-track">
+          <div class="progress-fill" :class="fillClass" :style="{ transform: `scaleX(${percent / 100})` }" />
+        </div>
+        <div class="progress-meta">
+          <span class="tnum pct">{{ percent }}%</span>
+          <span v-if="task.status === 'error'" class="tnum error-text" :title="task.errmsg">{{ task.errmsg }}</span>
+          <span v-else-if="task.status === 'resume'" class="tnum speed">{{ speedText }}</span>
+          <span v-else class="tnum speed">{{ avgSpeedText }}</span>
+        </div>
       </div>
     </div>
   </div>
@@ -106,11 +100,11 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DownloadTask } from '@/types/task';
 import { useConfigStore } from '@/stores/config';
-import { formatSize, formatTimeCost } from '@/utils/format';
+import { formatSize, formatSpeed, formatTimeCost } from '@/utils/format';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 
-defineProps<{
+const props = defineProps<{
   task: DownloadTask;
   isSelected: boolean;
 }>();
@@ -127,4 +121,239 @@ defineEmits<{
 
 const configStore = useConfigStore();
 const config = computed(() => configStore.config);
+
+const percent = computed(() => Math.min(100, Math.max(0, Math.round(props.task.progress || 0))));
+
+const statusText = computed(() => {
+  const key = `download.status.${props.task.status}`;
+  return te(key) ? t(key) : props.task.status;
+});
+
+const statusBadgeClass = computed(() => {
+  switch (props.task.status) {
+    case 'resume':
+      return 'badge-brand';
+    case 'pending':
+      return 'badge-warning';
+    case 'error':
+      return 'badge-danger';
+    case 'done':
+      return 'badge-success';
+    default:
+      return 'badge-neutral';
+  }
+});
+
+const fillClass = computed(() => {
+  switch (props.task.status) {
+    case 'resume':
+      return 'is-active';
+    case 'pause':
+    case 'pending':
+      return 'is-paused';
+    case 'error':
+      return 'is-error';
+    default:
+      return '';
+  }
+});
+
+const speedText = computed(() => props.task.speedDesc || (props.task.speed ? formatSpeed(props.task.speed) : ''));
+const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSpeed ? formatSpeed(props.task.avgSpeed) : ''));
 </script>
+
+<style scoped>
+.task-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px 14px 14px;
+  transition: background-color 0.15s ease;
+}
+
+.task-item + .task-item {
+  border-top: 1px solid var(--line);
+}
+
+.task-item:hover {
+  background-color: var(--surface-2);
+}
+
+.task-item.is-selected {
+  background-color: var(--brand-soft);
+}
+
+.task-item.is-selected:hover {
+  background-color: color-mix(in srgb, var(--brand) 16%, var(--surface));
+}
+
+.item-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 26px;
+  flex: none;
+  cursor: pointer;
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.item-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+
+.task-item:hover .item-actions,
+.task-item:focus-within .item-actions {
+  opacity: 1;
+}
+
+.item-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.meta :deep(svg) {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.meta-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -6px;
+}
+
+.meta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.meta-link:hover {
+  background-color: var(--surface-3);
+  color: var(--ink);
+}
+
+.meta-link.is-play:hover {
+  color: #0f9d63;
+}
+
+.item-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.item-progress .progress-track {
+  flex: 1;
+}
+
+.progress-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.pct {
+  min-width: 34px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.speed {
+  min-width: 64px;
+  text-align: right;
+}
+
+.error-text {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e5484d;
+}
+
+.live-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background-color: currentColor;
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@media (max-width: 640px) {
+  .task-item {
+    padding: 12px 12px 12px 8px;
+  }
+
+  .item-actions {
+    opacity: 1;
+  }
+
+  .item-title {
+    font-size: 13px;
+  }
+
+  .error-text {
+    max-width: 140px;
+  }
+}
+</style>

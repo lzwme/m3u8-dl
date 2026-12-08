@@ -4,41 +4,34 @@
     class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4"
     @click.self="handleClose"
   >
-    <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+    <div ref="panelRef" tabindex="-1" role="dialog" aria-modal="true" class="modal-panel max-w-md w-full outline-none">
       <div class="p-6">
         <div class="flex items-center mb-4">
-          <div class="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center mr-3">
+          <div class="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center mr-3">
             <AppIcon icon="fa-edit" class="text-purple-600" />
           </div>
           <div>
-            <h2 class="text-xl font-semibold text-gray-900">{{ $t('completedList.renameTitle') }}</h2>
+            <h2 class="text-base font-semibold text-gray-900">{{ $t('completedList.renameTitle') }}</h2>
           </div>
         </div>
         <div class="mb-6">
-          <label class="block text-sm font-medium text-gray-700 mb-2">{{ $t('completedList.newFilename') }}</label>
+          <label class="field-label">{{ $t('completedList.newFilename') }}</label>
           <input
             ref="renameInput"
             v-model="renameInputValue"
             type="text"
-            class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+            class="field"
             :placeholder="$t('completedList.filenamePlaceholder')"
             @keyup.enter="handleConfirm"
             @keyup.esc="handleClose"
           />
           <p v-if="renameError" class="mt-2 text-sm text-red-600">{{ renameError }}</p>
         </div>
-        <div class="flex justify-end gap-3">
-          <button
-            @click="handleClose"
-            class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-          >
+        <div class="flex justify-end gap-2">
+          <button class="btn btn-secondary" @click="handleClose">
             {{ $t('common.cancel') }}
           </button>
-          <button
-            @click="handleConfirm"
-            :disabled="!renameInputValue.trim() || renaming"
-            class="px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <button class="btn btn-primary" @click="handleConfirm" :disabled="!renameInputValue.trim() || renaming">
             {{ renaming ? $t('common.loading') : $t('common.confirm') }}
           </button>
         </div>
@@ -51,6 +44,7 @@
 import { ref, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useTasksStore } from '@/stores/tasks';
+import { useModalClose } from '@/composables/useModal';
 import { renameDownload, fetchTasks } from '@/utils/request';
 import { toast } from '@/utils/toast';
 import type { DownloadTask } from '@/types/task';
@@ -73,6 +67,13 @@ const renameInputValue = ref('');
 const renameError = ref('');
 const renaming = ref(false);
 const renameInput = ref<HTMLInputElement | null>(null);
+const panelRef = ref<HTMLElement | null>(null);
+
+useModalClose(
+  () => props.visible,
+  () => handleClose(),
+  panelRef,
+);
 
 // 当对话框显示时，初始化输入值
 watch(

@@ -1,8 +1,6 @@
 <template>
   <Layout>
-    <div class="p-1 md:p-2">
-      <WebBrowser @batch-download="handleBatchDownload" />
-    </div>
+    <WebBrowser @batch-download="handleBatchDownload" />
   </Layout>
 </template>
 

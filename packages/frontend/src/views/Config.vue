@@ -1,49 +1,48 @@
 <template>
   <Layout @new-download="() => { }">
-    <div class="p-1 md:p-2">
-      <div class="space-y-6">
-        <div class="bg-white rounded-lg shadow p-6 mb-6">
-          <h2 class="text-xl font-semibold mb-6">{{ $t('config.downloadSettings') }}</h2>
+    <PageHeader :title="$t('config.title')" :description="$t('config.subtitle')" />
+    <div class="space-y-6">
+        <div class="card p-6 mb-6">
+          <h2 class="text-base font-semibold mb-6">{{ $t('config.downloadSettings') }}</h2>
           <form @submit.prevent="handleUpdateConfig" class="space-y-6">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.threadNum') }}</label>
+                <label class="field-label">{{ $t('config.threadNum') }}</label>
                 <input v-model.number="configStore.config.threadNum" type="number" min="0" max="16"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.threadNumPlaceholder')" />
-                <p class="mt-1 text-sm text-gray-500">
+                  class="field" :placeholder="$t('config.threadNumPlaceholder')" />
+                <p class="field-hint">
                   {{ $t('config.threadNumHint') }}
                 </p>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.maxDownloads') }}</label>
+                <label class="field-label">{{ $t('config.maxDownloads') }}</label>
                 <input v-model.number="configStore.config.maxDownloads" type="number" min="1" max="10"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.maxDownloadsPlaceholder')" />
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.maxDownloadsHint') }}</p>
+                  class="field" :placeholder="$t('config.maxDownloadsPlaceholder')" />
+                <p class="field-hint">{{ $t('config.maxDownloadsHint') }}</p>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.maxFailedRatio') }}</label>
+                <label class="field-label">{{ $t('config.maxFailedRatio') }}</label>
                 <input v-model.number="configStore.config.maxFailedRatio" type="number" min="0" max="1" step="0.05"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.maxFailedRatioPlaceholder')" />
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.maxFailedRatioHint') }}</p>
+                  class="field" :placeholder="$t('config.maxFailedRatioPlaceholder')" />
+                <p class="field-hint">{{ $t('config.maxFailedRatioHint') }}</p>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.saveDir') }}</label>
+                <label class="field-label">{{ $t('config.saveDir') }}</label>
                 <div class="flex">
                   <input v-model="configStore.config.saveDir" type="text"
-                    class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.saveDirPlaceholder')" />
+                    class="field" :placeholder="$t('config.saveDirPlaceholder')" />
                 </div>
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.saveDirHint') }}</p>
+                <p class="field-hint">{{ $t('config.saveDirHint') }}</p>
               </div>
 
               <!-- 全局默认请求头 -->
               <div class="md:col-span-2">
                 <div class="flex items-center justify-between mb-1">
-                  <label class="block text-sm font-bold text-gray-700">{{ $t('config.defaultHeaders') }}</label>
-                  <select @change="applyQuickHeader($event)"
-                    class="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-blue-500">
+                  <label class="field-label">{{ $t('config.defaultHeaders') }}</label>
+                  <select @change="applyQuickHeader($event)" class="field field-sm" style="width: auto">
                     <option value="">{{ $t('newDownload.quickTemplate') }}</option>
                     <option v-for="template in quickHeaders" :key="template.name" :value="template.value">
                       {{ template.name }}
@@ -51,51 +50,51 @@
                   </select>
                 </div>
                 <textarea v-model="configStore.config.headers" rows="3"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
+                  class="field font-mono text-xs"
                   :placeholder="$t('config.defaultHeadersPlaceholder')"></textarea>
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.defaultHeadersHint') }}</p>
+                <p class="field-hint">{{ $t('config.defaultHeadersHint') }}</p>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.delCache') }}</label>
+                <label class="field-label">{{ $t('config.delCache') }}</label>
                 <div class="flex items-center mt-2">
                   <label class="inline-flex items-center">
                     <input v-model="configStore.config.delCache" type="checkbox"
-                      class="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-blue-500" />
+                      />
                     <span class="ml-2 text-gray-700">{{ $t('config.delCacheLabel') }}</span>
                   </label>
                 </div>
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.delCacheHint') }}</p>
+                <p class="field-hint">{{ $t('config.delCacheHint') }}</p>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.convert') }}</label>
+                <label class="field-label">{{ $t('config.convert') }}</label>
                 <div class="flex items-center mt-2">
                   <label class="inline-flex items-center">
                     <input v-model="configStore.config.convert" type="checkbox"
-                      class="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-blue-500" />
+                      />
                     <span class="ml-2 text-gray-700">{{ $t('config.convertLabel') }}</span>
                   </label>
                 </div>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.showPreview') }}</label>
+                <label class="field-label">{{ $t('config.showPreview') }}</label>
                 <div class="flex items-center mt-2">
                   <label class="inline-flex items-center">
                     <input v-model="configStore.config.showPreview" type="checkbox"
-                      class="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-blue-500" />
+                      />
                     <span class="ml-2 text-gray-700">{{ $t('config.showPreviewLabel') }}</span>
                   </label>
                 </div>
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.showLocalPlay') }}</label>
+                <label class="field-label">{{ $t('config.showLocalPlay') }}</label>
                 <div class="flex items-center mt-2">
                   <label class="inline-flex items-center">
                     <input v-model="configStore.config.showLocalPlay" type="checkbox"
-                      class="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-blue-500" />
+                      />
                     <span class="ml-2 text-gray-700">{{ $t('config.showLocalPlayLabel') }}</span>
                   </label>
                 </div>
@@ -104,36 +103,36 @@
 
               <!-- 代理模式选择 -->
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.proxyMode') }}</label>
+                <label class="field-label">{{ $t('config.proxyMode') }}</label>
                 <select v-model="configStore.config.proxyMode"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500">
+                  class="field">
                   <option value="disabled">{{ $t('config.proxyModeDisabled') }}</option>
                   <option value="system">{{ $t('config.proxyModeSystem') }}</option>
                   <option value="custom">{{ $t('config.proxyModeCustom') }}</option>
                 </select>
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.proxyModeHint') }}</p>
+                <p class="field-hint">{{ $t('config.proxyModeHint') }}</p>
               </div>
 
               <!-- 仅在选择自定义代理时显示代理URL输入框 -->
               <div v-if="configStore.config.proxyMode === 'custom'">
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.proxyUrl') }}</label>
+                <label class="field-label">{{ $t('config.proxyUrl') }}</label>
                 <input v-model="configStore.config.proxyUrl" type="text"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.proxyUrlPlaceholder')" />
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.proxyUrlHint') }}</p>
+                  class="field" :placeholder="$t('config.proxyUrlPlaceholder')" />
+                <p class="field-hint">{{ $t('config.proxyUrlHint') }}</p>
               </div>
 
               <!-- 仅在非禁用代理模式时显示 NO_PROXY 输入框 -->
               <div v-if="configStore.config.proxyMode !== 'disabled'">
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.noProxy') }}</label>
+                <label class="field-label">{{ $t('config.noProxy') }}</label>
                 <input v-model="configStore.config.noProxy" type="text"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.noProxyPlaceholder')" />
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.noProxyHint') }}</p>
+                  class="field" :placeholder="$t('config.noProxyPlaceholder')" />
+                <p class="field-hint">{{ $t('config.noProxyHint') }}</p>
               </div>
 
             </div>
 
-            <div class="flex justify-end space-x-4">
-              <button type="submit" class="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg">
+            <div class="flex justify-end gap-2">
+              <button type="submit" class="btn btn-primary">
                 {{ $t('config.save') }}
               </button>
             </div>
@@ -141,10 +140,10 @@
         </div>
 
         <!-- ffmpeg 按需安装 -->
-        <div class="bg-white rounded-lg shadow p-6">
+        <div class="card p-6">
           <div class="flex items-center justify-between gap-4 mb-4">
             <div class="flex items-center gap-3 min-w-0">
-              <h2 class="text-xl font-semibold shrink-0">{{ $t('config.ffmpeg.title') }}</h2>
+              <h2 class="text-base font-semibold shrink-0">{{ $t('config.ffmpeg.title') }}</h2>
               <span class="px-2 py-1 rounded text-xs shrink-0"
                 :class="ffmpegStore.status.available ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'">
                 {{ statusBadgeLabel }}
@@ -180,12 +179,12 @@
 
           <div v-if="primaryAction || ffmpegStore.downloading" class="flex flex-wrap items-center gap-3">
             <button v-if="primaryAction" type="button"
-              class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg disabled:opacity-60"
+              class="btn btn-primary"
               :disabled="ffmpegStore.downloading" @click="startFfmpegDownload(hasUpdate)">
               {{ primaryActionLabel }}
             </button>
             <button v-if="ffmpegStore.downloading" type="button"
-              class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50" @click="cancelFfmpegDownload">
+              class="btn btn-secondary" @click="cancelFfmpegDownload">
               {{ $t('config.ffmpeg.cancel') }}
             </button>
           </div>
@@ -212,8 +211,8 @@
             <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ffmpeg.advanced') }}</summary>
             <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.source') }}</label>
-                <select v-model="sourceId" class="w-full p-2 border rounded-lg focus:ring-blue-500">
+                <label class="field-label">{{ $t('config.ffmpeg.source') }}</label>
+                <select v-model="sourceId" class="field">
                   <option v-for="source in ffmpegStore.sources" :key="source.id" :value="source.id">
                     {{ source.label }}
                   </option>
@@ -221,9 +220,9 @@
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.customPrefix') }}</label>
+                <label class="field-label">{{ $t('config.ffmpeg.customPrefix') }}</label>
                 <input v-model="configStore.config.ffmpegMirrorPrefix" type="text" @change="refreshFfmpegSources"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
+                  class="field font-mono text-xs"
                   :placeholder="$t('config.ffmpeg.customPrefixPlaceholder')" />
                 <p v-if="customPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
                   {{ $t('config.ffmpeg.customPrefixPreview', { url: customPrefixPreview }) }}
@@ -232,16 +231,16 @@
               </div>
 
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.ffmpeg.customUrl') }}</label>
+                <label class="field-label">{{ $t('config.ffmpeg.customUrl') }}</label>
                 <input v-model="customUrl" type="text"
-                  class="w-full p-2 border rounded-lg focus:ring-blue-500 font-mono text-xs"
+                  class="field font-mono text-xs"
                   :placeholder="$t('config.ffmpeg.customUrlPlaceholder')" />
                 <p class="mt-1 text-xs text-gray-500">{{ $t('config.ffmpeg.downloadHint') }}</p>
               </div>
             </div>
 
             <div v-if="ffmpegStore.status.available" class="mt-3">
-              <button type="button" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-60"
+              <button type="button" class="btn btn-secondary"
                 :disabled="ffmpegStore.downloading" @click="requestManagedInstall">
                 {{ ffmpegStore.status.source === 'managed' ? $t('config.ffmpeg.reinstallManaged') : $t('config.ffmpeg.installManaged') }}
               </button>
@@ -258,41 +257,40 @@
                 </button>
               </p>
               <div class="flex gap-2">
-                <input v-model="manualPath" type="text" class="flex-1 p-2 border rounded-lg focus:ring-blue-500"
+                <input v-model="manualPath" type="text" class="field flex-1"
                   :placeholder="manualPathPlaceholder" />
-                <button type="button" class="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-60"
+                <button type="button" class="btn btn-secondary"
                   :disabled="ffmpegStore.checking || !manualPath.trim()" @click="checkManualPath">
                   {{ $t('config.ffmpeg.detectSave') }}
                 </button>
               </div>
-              <p class="mt-1 text-sm text-gray-500">{{ $t('config.ffmpeg.pathHint') }}</p>
+              <p class="field-hint">{{ $t('config.ffmpeg.pathHint') }}</p>
             </div>
           </details>
         </div>
 
-        <div class="bg-white rounded-lg shadow p-6">
-          <h2 class="text-xl font-semibold mb-6">{{ $t('config.localConfig') }}</h2>
+        <div class="card p-6">
+          <h2 class="text-base font-semibold mb-6">{{ $t('config.localConfig') }}</h2>
           <form @submit.prevent="handleUpdateLocalConfig" class="space-y-6">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1">{{ $t('config.token') }}</label>
+                <label class="field-label">{{ $t('config.token') }}</label>
                 <div class="flex">
                   <input v-model="token" type="password" maxlength="256"
-                    class="w-full p-2 border rounded-lg focus:ring-blue-500" :placeholder="$t('config.tokenPlaceholder')" />
+                    class="field" :placeholder="$t('config.tokenPlaceholder')" />
                 </div>
-                <p class="mt-1 text-sm text-gray-500">{{ $t('config.tokenHint') }}</p>
+                <p class="field-hint">{{ $t('config.tokenHint') }}</p>
               </div>
             </div>
 
-            <div class="flex justify-end space-x-4">
-              <button type="submit" class="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg">
+            <div class="flex justify-end gap-2">
+              <button type="submit" class="btn btn-primary">
                 {{ $t('config.save') }}
               </button>
             </div>
           </form>
         </div>
       </div>
-    </div>
     <ConfirmDialog
       :visible="showFfmpegInstallConfirm"
       :title="installConfirmTitle"
@@ -307,6 +305,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
@@ -547,7 +546,39 @@ async function handleUpdateLocalConfig() {
 </script>
 
 <style scoped>
-input[type="checkbox"] {
-  min-width: 20px;
+details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--ink-3);
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s ease;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-right: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.2s var(--ease-soft);
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+details > summary:hover {
+  color: var(--ink);
 }
 </style>

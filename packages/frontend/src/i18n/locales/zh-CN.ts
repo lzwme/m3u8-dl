@@ -18,6 +18,8 @@ export default {
     back: '后退',
     forward: '前进',
     refresh: '刷新',
+    undo: '撤销',
+    clear: '清除',
   },
   layout: {
     title: 'M3U8 下载器',
@@ -28,6 +30,11 @@ export default {
     config: '配置设置',
     about: '关于项目',
     ariang: 'Ariang',
+    toDark: '切换到深色模式',
+    toLight: '切换到浅色模式',
+    menu: '打开菜单',
+    collapseSidebar: '收起侧栏',
+    expandSidebar: '展开侧栏',
   },
   download: {
     status: {
@@ -55,6 +62,8 @@ export default {
     subUrlRegex: '播放页链接特征规则',
     subUrlRegexHint: '用于从视频列表页准确识别播放地址。如：play/845-1-。支持 * 通配符（会被转换为 .+）',
     videoLinks: '视频链接（每行一个，支持m3u8、mp4视频地址及抖音、微博、皮皮虾、B站视频分享链接）',
+    videoLinksLabel: '视频链接',
+    detectedCount: '已识别 {count} 个链接',
     videoLinksPlaceholder: "格式： URL {'|'} 名称(可选)、名称 {'|'} URL",
     videoLinksDesc: '直接粘贴下载链接，支持多种格式',
     coreFeature: '核心功能',
@@ -134,6 +143,7 @@ export default {
   },
   taskList: {
     title: '下载任务',
+    subtitle: '支持 m3u8 / HLS 与视频分享链接，多线程下载、断点续传',
     new: '新建',
     pauseSelected: '暂停选中',
     resumeSelected: '开始选中',
@@ -155,9 +165,11 @@ export default {
     },
     selectAll: '全选/反选',
     selected: '已选',
+    selectedCount: '已选 {count} 项',
     total: '总数',
     pending: '等待中',
     downloading: '下载中',
+    speed: '总速度',
   },
   taskItem: {
     episode: '第{index}集',
@@ -178,6 +190,7 @@ export default {
   },
   config: {
     title: '配置设置',
+    subtitle: '下载、代理与 ffmpeg 组件的全局设置',
     downloadSettings: '下载设置',
     threadNum: '单任务并发下载线程数',
     threadNumPlaceholder: '请输入线程数（1-16）',
@@ -298,6 +311,7 @@ export default {
   },
   about: {
     title: '关于项目',
+    subtitle: '版本信息、功能特性与部署方式',
     projectInfo: '项目信息',
     license: '许可证',
     author: '作者',
@@ -420,10 +434,17 @@ export default {
     copyFailed: '复制失败',
     renameSuccess: '重命名成功',
     renameFailed: '重命名失败',
+    deletedCount: '已删除 {count} 个任务',
+    restored: '已恢复任务',
   },
   emptyState: {
     noTasks: '暂无下载任务',
     addTask: '添加下载任务',
+    desc: '把 m3u8 或视频分享链接粘贴进来，剩下的交给它。',
+    hint: '支持 M3U8 / HLS / MP4 · 抖音 · 微博 · B站',
+    noMatch: '没有符合条件的任务',
+    noMatchDesc: '试试换个关键词，或清除当前的状态筛选。',
+    clearFilter: '清除筛选条件',
   },
   taskDetail: {
     title: '任务详情',
@@ -451,6 +472,7 @@ export default {
   },
   completedList: {
     title: '已完成任务',
+    subtitle: '按时间、大小或名称排序，支持收藏与批量管理',
     total: '共 {count} 项',
     sortBy: '排序方式：',
     sortStartTime: '开始时间',

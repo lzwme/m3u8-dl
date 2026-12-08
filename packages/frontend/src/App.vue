@@ -191,6 +191,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleGlobalKey);
   // 应用卸载时断开 WebSocket 连接
   if (wsDisconnect) {
     wsDisconnect();
@@ -201,6 +202,23 @@ onUnmounted(() => {
 function handlePasswordDialogClose() {
   // 未授权时不允许关闭对话框
 }
+
+function isTypingTarget(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+}
+
+/** 全局快捷键：N 新建下载（输入框内与弹窗打开时不触发） */
+function handleGlobalKey(event: KeyboardEvent) {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+  if (event.key.toLowerCase() !== 'n') return;
+  if (isTypingTarget(event.target) || document.querySelector('.modal-overlay')) return;
+  event.preventDefault();
+  showGlobalNewDownload();
+}
+
+onMounted(() => window.addEventListener('keydown', handleGlobalKey));
 
 // 处理密码确认
 async function handlePasswordConfirm(password: string) {

@@ -1,162 +1,145 @@
 <template>
-  <div v-if="visible" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-2 md:p-4"
-    @click.self="close">
-    <div class="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[98vh] overflow-hidden flex flex-col">
-      <div class="flex justify-between items-center p-2 md:p-4 border-b">
-        <h2 class="text-lg md:text-xl font-semibold">{{ $t('taskDetail.title') }}</h2>
-        <button @click="close"
-          class="text-gray-500 hover:text-gray-700 transition-colors p-1.5 md:p-2 rounded-lg hover:bg-gray-100 inline-flex items-center">
+  <div v-if="visible" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-3" @click.self="close">
+    <div
+      ref="panelRef"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      class="modal-panel max-w-2xl w-full max-h-[92vh] flex flex-col outline-none overflow-hidden"
+    >
+      <header class="detail-head">
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold">{{ $t('taskDetail.title') }}</h2>
+          <p v-if="task" class="detail-sub" :title="task.url">{{ task.showName || task.url }}</p>
+        </div>
+        <button class="btn btn-icon" :aria-label="$t('taskDetail.close')" @click="close">
           <AppIcon icon="fa-times" />
         </button>
-      </div>
-      <div class="overflow-y-auto p-2 md:p-4 flex-1">
-        <div v-if="task" class="flex flex-col w-full text-left space-y-2 md:space-y-3">
-          <div class="flex items-start">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.name') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 break-words flex-1 text-sm md:text-base">{{ task.filename ||
-              task.localVideo || '-' }}</span>
+      </header>
+
+      <div class="detail-body">
+        <template v-if="task">
+          <div class="detail-grid">
+            <div class="detail-row">
+              <span class="k">{{ $t('taskDetail.status') }}</span>
+              <span class="v">
+                <span class="badge" :class="statusClass">{{ statusText }}</span>
+              </span>
+            </div>
+            <div class="detail-row">
+              <span class="k">{{ $t('taskDetail.progress') }}</span>
+              <span class="v tnum">{{ task.progress || 0 }}%</span>
+            </div>
+            <div v-if="task.threadNum" class="detail-row">
+              <span class="k">{{ $t('taskDetail.threadNum') }}</span>
+              <span class="v tnum">{{ task.threadNum }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="k">{{ $t('taskDetail.avgSpeed') }}</span>
+              <span class="v tnum">{{ task.avgSpeedDesc || '-' }}/s</span>
+            </div>
+            <div v-if="task.tsCount" class="detail-row">
+              <span class="k">{{ $t('taskDetail.segments') }}</span>
+              <span class="v tnum">
+                <span class="text-green-600">{{ task.tsSuccess || 0 }}</span>
+                /
+                <span class="text-red-500">{{ task.tsFailed || 0 }}</span>
+                /
+                {{ task.tsCount }}
+              </span>
+            </div>
+            <div class="detail-row">
+              <span class="k">{{ $t('taskDetail.size') }}</span>
+              <span class="v tnum">{{ formatSize(task.downloadedSize || 0) }}</span>
+            </div>
+            <div v-if="task.duration" class="detail-row">
+              <span class="k">{{ $t('taskDetail.duration') }}</span>
+              <span class="v tnum">{{ formatTimeCost(task.duration * 1000) }}</span>
+            </div>
+            <div v-if="task.startTime" class="detail-row">
+              <span class="k">{{ $t('taskDetail.startTime') }}</span>
+              <span class="v tnum">{{ new Date(task.startTime).toLocaleString() }}</span>
+            </div>
+            <div v-if="task.endTime && task.status !== 'resume'" class="detail-row">
+              <span class="k">{{ $t('taskDetail.endTime') }}</span>
+              <span class="v tnum">{{ new Date(task.endTime).toLocaleString() }}</span>
+            </div>
+            <div v-if="task.status === 'resume' && task.remainingTime" class="detail-row">
+              <span class="k">{{ $t('taskDetail.remainingTime') }}</span>
+              <span class="v tnum">{{ formatTimeCost(task.remainingTime) }}</span>
+            </div>
           </div>
-          <div class="flex items-center">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.status') }}:</label>
-            <span :class="getStatusClass(task.status)" class="ml-1 md:ml-2 text-xs md:text-sm">{{
-              getStatusText(task.status) }}</span>
-          </div>
-          <div class="flex items-center">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.progress') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ task.progress || 0 }}%</span>
-          </div>
-          <div class="flex items-center" v-if="task.threadNum">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.threadNum') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ task.threadNum }}</span>
-          </div>
-          <div class="flex items-center">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.avgSpeed') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ task.avgSpeedDesc || '-' }}/s</span>
-          </div>
-          <div class="flex items-center" v-if="task.tsCount">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.segments') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">
-              <span class="text-green-600">{{ task.tsSuccess || 0 }}</span> /
-              <span class="text-red-500">{{ task.tsFailed || 0 }}</span> /
-              {{ task.tsCount }}
-            </span>
-          </div>
-          <div class="flex items-center">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.size') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">
-              {{ formatSize(task.downloadedSize || 0) }}
-              <!-- <span v-if="task.size"> / {{ formatSize(task.size) }}</span> -->
-            </span>
-          </div>
-          <div class="flex items-center" v-if="(task as any).duration">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.duration') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ formatTimeCost((task as any).duration *
-              1000) }}</span>
-          </div>
-          <div class="flex items-center" v-if="task.startTime">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.startTime') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ new Date(task.startTime).toLocaleString()
-            }}</span>
-          </div>
-          <div class="flex items-center" v-if="task.endTime && task.status !== 'resume'">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.endTime') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ new Date(task.endTime).toLocaleString()
-            }}</span>
-          </div>
-          <div class="flex items-center" v-if="task.status === 'resume' && task.remainingTime">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.remainingTime') }}:</label>
-            <span class="ml-1 md:ml-2 text-gray-800 text-sm md:text-base">{{ formatTimeCost(task.remainingTime)
-            }}</span>
-          </div>
-          <div class="flex items-start">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.downloadUrl') }}:</label>
-            <div class="ml-1 md:ml-2 flex-1 flex items-center gap-1 md:gap-2">
-              <div class="flex-1 p-1.5 md:p-2 bg-gray-50 rounded border text-xs md:text-sm text-gray-700 break-all">
-                {{ task.url }}
-              </div>
-              <button @click="copy(task.url)"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
-                :title="$t('taskDetail.copy')">
+
+          <div class="detail-block">
+            <span class="k">{{ $t('taskDetail.downloadUrl') }}</span>
+            <div class="path-box">
+              <code>{{ task.url }}</code>
+              <button class="btn btn-secondary btn-sm" :title="$t('taskDetail.copy')" @click="copy(task.url)">
                 <AppIcon icon="fa-copy" />
               </button>
             </div>
           </div>
-          <div class="flex items-start" v-if="task.localVideo || task.options?.saveDir">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.saveLocation') }}:</label>
-            <div class="ml-1 md:ml-2 flex-1 flex items-center gap-1 md:gap-2">
-              <div class="flex-1 p-1.5 md:p-2 bg-gray-50 rounded border text-xs md:text-sm text-gray-700 break-all">
-                {{ task.localVideo || task.options?.saveDir || '-' }}
-              </div>
-              <button v-if="task.localVideo || task.options?.saveDir"
+
+          <div v-if="task.localVideo || task.options?.saveDir" class="detail-block">
+            <span class="k">{{ $t('taskDetail.saveLocation') }}</span>
+            <div class="path-box">
+              <code>{{ task.localVideo || task.options?.saveDir || '-' }}</code>
+              <button
+                class="btn btn-secondary btn-sm"
+                :title="$t('taskDetail.copy')"
                 @click="copy(task.localVideo || task.options?.saveDir || '')"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
-                :title="$t('taskDetail.copy')">
+              >
                 <AppIcon icon="fa-copy" />
               </button>
             </div>
           </div>
-          <div class="flex items-start" v-if="task.cacheDir">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.cacheDir') }}:</label>
-            <div class="ml-1 md:ml-2 flex-1 flex items-center gap-1 md:gap-2">
-              <div class="flex-1 p-1.5 md:p-2 bg-gray-50 rounded border text-xs md:text-sm text-gray-700 break-all">
-                {{ task.cacheDir }}
-              </div>
-              <button @click="copy(task.cacheDir || '')"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
-                :title="$t('taskDetail.copy')">
+
+          <div v-if="task.cacheDir" class="detail-block">
+            <span class="k">{{ $t('taskDetail.cacheDir') }}</span>
+            <div class="path-box">
+              <code>{{ task.cacheDir }}</code>
+              <button class="btn btn-secondary btn-sm" :title="$t('taskDetail.copy')" @click="copy(task.cacheDir || '')">
                 <AppIcon icon="fa-copy" />
               </button>
-              <button v-if="isNativeApp"
+              <button
+                v-if="isNativeApp"
+                class="btn btn-secondary btn-sm"
+                :title="$t('taskDetail.openFolder')"
                 @click="openFolder(task.cacheDir || '')"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-green-500 hover:bg-green-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
-                :title="$t('taskDetail.openFolder')">
+              >
                 <AppIcon icon="fa-folder-open" />
               </button>
             </div>
           </div>
-          <div class="flex items-start" v-if="task.errmsg">
-            <label class="font-bold text-right inline-block text-sm md:text-base"
-              style="min-width: 80px; max-width: 80px;">{{ $t('taskDetail.relatedInfo') }}:</label>
-            <span class="ml-1 md:ml-2 text-red-600 break-words flex-1 text-sm md:text-base">{{ task.errmsg }}</span>
+
+          <div v-if="task.errmsg" class="detail-block">
+            <span class="k">{{ $t('taskDetail.relatedInfo') }}</span>
+            <p class="error-box">{{ task.errmsg }}</p>
           </div>
-        </div>
+        </template>
       </div>
-      <div class="flex justify-end gap-2 p-2 md:p-4 border-t">
-        <button @click="close"
-          class="px-3 py-1.5 md:px-4 md:py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors text-sm md:text-base">
-          {{ $t('taskDetail.close') }}
-        </button>
-      </div>
+
+      <footer class="detail-foot">
+        <button class="btn btn-secondary" @click="close">{{ $t('taskDetail.close') }}</button>
+      </footer>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DownloadTask } from '@/types/task';
 import { formatSize, formatTimeCost } from '@/utils/format';
 import { toast } from '@/utils/toast';
 import { copyToClipboard } from '@/utils/clipboard';
 import { useOpenFolder } from '@/composables/useOpenFolder';
+import { useModalClose } from '@/composables/useModal';
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { openFolder, isNativeApp } = useOpenFolder();
 
-defineProps<{
+const props = defineProps<{
   visible: boolean;
   task: DownloadTask | null;
 }>();
@@ -165,31 +148,33 @@ const emit = defineEmits<{
   (e: 'close'): void;
 }>();
 
+const panelRef = ref<HTMLElement | null>(null);
+
 function close() {
   emit('close');
 }
 
-function getStatusText(status: string): string {
-  const statusMap: Record<string, string> = {
-    resume: t('download.status.resume'),
-    pending: t('download.status.pending'),
-    pause: t('download.status.pause'),
-    error: t('download.status.error'),
-    done: t('download.status.done'),
-  };
-  return statusMap[status] || status;
-}
+const statusText = computed(() => {
+  const status = props.task?.status;
+  if (!status) return '-';
+  const key = `download.status.${status}`;
+  return te(key) ? t(key) : status;
+});
 
-function getStatusClass(status: string): string {
-  const classMap: Record<string, string> = {
-    resume: 'px-2 py-1 bg-green-100 text-green-800 rounded text-sm inline-block',
-    pending: 'px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-sm inline-block',
-    pause: 'px-2 py-1 bg-gray-100 text-gray-800 rounded text-sm inline-block',
-    error: 'px-2 py-1 bg-red-100 text-red-600 rounded text-sm inline-block',
-    done: 'px-2 py-1 bg-blue-100 text-blue-800 rounded text-sm inline-block',
-  };
-  return classMap[status] || 'px-2 py-1 bg-gray-100 text-gray-800 rounded text-sm inline-block';
-}
+const statusClass = computed(() => {
+  switch (props.task?.status) {
+    case 'resume':
+      return 'badge-brand';
+    case 'pending':
+      return 'badge-warning';
+    case 'error':
+      return 'badge-danger';
+    case 'done':
+      return 'badge-success';
+    default:
+      return 'badge-neutral';
+  }
+});
 
 function copy(text: string) {
   return copyToClipboard(text)
@@ -199,4 +184,120 @@ function copy(text: string) {
       toast({ text: t('toast.copyFailed'), type: 'error' });
     });
 }
+
+useModalClose(
+  () => props.visible,
+  close,
+  panelRef,
+);
 </script>
+
+<style scoped>
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-sub {
+  margin-top: 2px;
+  max-width: 520px;
+  font-size: 12px;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 18px 16px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 28px;
+}
+
+.detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+
+.k {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.v {
+  min-width: 0;
+  color: var(--ink);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-block {
+  margin-top: 14px;
+}
+
+.path-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 8px 6px 10px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.path-box code {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.error-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #e5484d;
+  background-color: rgb(229 72 77 / 0.08);
+  border-radius: 10px;
+  word-break: break-word;
+}
+
+.detail-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-sub {
+    max-width: 220px;
+  }
+}
+</style>

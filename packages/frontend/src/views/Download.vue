@@ -1,45 +1,44 @@
 <template>
   <Layout @new-download="showNewDownloadDialog">
-    <div class="p-1 md:p-2">
-      <TaskList
-        @new-download="showNewDownloadDialog"
-        @pause="handlePause"
-        @resume="handleResume"
-        @delete="handleDelete"
-        @clear-queue="handleClearQueue"
-        @show-detail="showTaskDetail"
-        @local-play="handleLocalPlay"
-      />
-      <TaskDetailModal :visible="showDetailModal" :task="selectedTask" @close="showDetailModal = false" />
-      <DeleteConfirmDialog
-        :visible="showDeleteDialog"
-        :count="deleteUrls.length"
-        @close="showDeleteDialog = false"
-        @confirm="handleDeleteConfirm"
-      />
-      <ConfirmDialog
-        :visible="showPlayConfirmDialog"
-        :title="$t('confirm.play')"
-        @close="showPlayConfirmDialog = false"
-        @confirm="handlePlayConfirm"
-      >
-        <template #default>
-          <p v-if="playErrorText" class="text-red-600 font-medium mb-2 whitespace-pre-line">{{ playErrorText }}</p>
-          <p class="text-gray-600 whitespace-pre-line">{{ playConfirmMessage }}</p>
-        </template>
-      </ConfirmDialog>
-      <VideoPlayer
-        :visible="showVideoPlayer"
-        :initial-url="playUrl"
-        :initial-task="playTask"
-        @close="showVideoPlayer = false"
-      />
-    </div>
+    <TaskList
+      :loading="loading"
+      @new-download="showNewDownloadDialog"
+      @pause="handlePause"
+      @resume="handleResume"
+      @delete="handleDelete"
+      @clear-queue="handleClearQueue"
+      @show-detail="showTaskDetail"
+      @local-play="handleLocalPlay"
+    />
+    <TaskDetailModal :visible="showDetailModal" :task="selectedTask" @close="showDetailModal = false" />
+    <DeleteConfirmDialog
+      :visible="showDeleteDialog"
+      :count="deleteUrls.length"
+      @close="showDeleteDialog = false"
+      @confirm="handleDeleteConfirm"
+    />
+    <ConfirmDialog
+      :visible="showPlayConfirmDialog"
+      :title="$t('confirm.play')"
+      @close="showPlayConfirmDialog = false"
+      @confirm="handlePlayConfirm"
+    >
+      <template #default>
+        <p v-if="playErrorText" class="text-red-600 font-medium mb-2 whitespace-pre-line">{{ playErrorText }}</p>
+        <p class="text-gray-600 whitespace-pre-line">{{ playConfirmMessage }}</p>
+      </template>
+    </ConfirmDialog>
+    <VideoPlayer
+      :visible="showVideoPlayer"
+      :initial-url="playUrl"
+      :initial-task="playTask"
+      @close="showVideoPlayer = false"
+    />
   </Layout>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, inject } from 'vue';
+import { ref, onMounted, inject, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
 import TaskList from '@/components/TaskList.vue';
@@ -50,9 +49,9 @@ import VideoPlayer from '@/components/VideoPlayer.vue';
 import { useTasksStore } from '@/stores/tasks';
 import { useConfigStore } from '@/stores/config';
 import { useWebSocket } from '@/composables/useWebSocket';
-import { pauseDownload, resumeDownload, deleteDownload, clearQueue, fetchTasks } from '@/utils/request';
+import { pauseDownload, resumeDownload, deleteDownload, clearQueue, fetchTasks, startDownload } from '@/utils/request';
 import { toast } from '@/utils/toast';
-import type { DownloadTask } from '@/types/task';
+import type { DownloadTask, DownloadTaskOptions } from '@/types/task';
 
 const { t } = useI18n();
 
@@ -72,6 +71,15 @@ const playConfirmMessage = ref('');
 const playErrorText = ref('');
 const playUrl = ref('');
 const playTask = ref<DownloadTask | null>(null);
+/** 首次进入且没有任何任务数据时展示骨架屏，避免"暂无任务"闪一下 */
+const loading = ref(Object.keys(tasksStore.tasks).length === 0);
+
+watch(
+  () => Object.keys(tasksStore.tasks).length,
+  count => {
+    if (count > 0) loading.value = false;
+  },
+);
 
 onMounted(async () => {
   // WebSocket 连接已在 App.vue 中初始化，这里只需要确保连接存在
@@ -101,6 +109,7 @@ onMounted(async () => {
     console.log(`[Download] store 中已有 ${currentTaskCount} 个任务，跳过获取`);
   }
 
+  loading.value = false;
   initElectronEvents();
 });
 
@@ -141,15 +150,35 @@ function handleDelete(urls: string[]) {
 }
 
 async function handleDeleteConfirm(options: { deleteCache: boolean; deleteVideo: boolean }) {
-  const result = await deleteDownload(deleteUrls.value, options.deleteCache, options.deleteVideo);
+  const urls = [...deleteUrls.value];
+  // 记录删除前的任务参数，便于撤销后重新入队（缓存保留时可秒续传）
+  const snapshots: (DownloadTaskOptions & { url: string })[] = urls.map(url => ({
+    ...(tasksStore.tasks[url]?.dlOptions || {}),
+    url,
+  }));
+  const result = await deleteDownload(urls, options.deleteCache, options.deleteVideo);
   if (!result.code) {
-    toast({ text: result.message || t('toast.deleteSuccess'), type: 'success' });
-    tasksStore.deleteTasks(deleteUrls.value);
-    if (deleteUrls.value === tasksStore.selectedTasks) {
-      tasksStore.clearSelection();
-    }
+    tasksStore.deleteTasks(urls);
+    tasksStore.clearSelection();
+    toast({
+      text: t('toast.deletedCount', { count: urls.length }),
+      type: 'success',
+      duration: 8000,
+      actionLabel: t('common.undo'),
+      onAction: () => restoreTasks(snapshots),
+    });
   }
   deleteUrls.value = [];
+}
+
+async function restoreTasks(list: (DownloadTaskOptions & { url: string })[]) {
+  if (!list.length) return;
+  const result = await startDownload(list);
+  if (result.code) {
+    toast({ text: result.message || t('toast.downloadFailed'), type: 'error' });
+    return;
+  }
+  toast({ text: t('toast.restored'), type: 'success' });
 }
 
 async function handleClearQueue() {

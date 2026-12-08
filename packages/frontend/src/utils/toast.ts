@@ -19,59 +19,120 @@ const iconMap: Record<ToastType, string> = {
   info: 'fa-info-circle',
 };
 
-const iconColorMap: Record<ToastType, string> = {
-  success: 'text-green-600',
-  error: 'text-red-600',
-  warning: 'text-yellow-600',
-  info: 'text-blue-500',
+const colorMap: Record<ToastType, string> = {
+  success: '#15ae6c',
+  error: '#e5484d',
+  warning: '#f59e0b',
+  info: 'var(--brand)',
 };
+
+/** 同时最多显示 3 条，超出则移除最旧的 */
+const MAX_TOASTS = 3;
+let stackEl: HTMLElement | null = null;
+
+function getStack(): HTMLElement {
+  if (!stackEl?.isConnected) {
+    stackEl = document.createElement('div');
+    stackEl.className = 'toast-stack';
+    stackEl.setAttribute('role', 'status');
+    stackEl.setAttribute('aria-live', 'polite');
+    document.body.appendChild(stackEl);
+  }
+  return stackEl;
+}
 
 export function toast(options: ToastOptions | string) {
   const config: ToastOptions = typeof options === 'string' ? { text: options } : options;
   const type = config.type || 'success';
-  const duration = config.duration ?? 3000;
+  const duration = config.duration ?? 3200;
+  const stack = getStack();
 
-  const toastEl = document.createElement('div');
-  toastEl.className = `custom-toast custom-toast-${type}`;
-
-  const close = () => {
-    toastEl.classList.remove('show');
-    toastEl.classList.add('hide');
-    setTimeout(() => toastEl.remove(), 300);
-  };
+  const el = document.createElement('div');
+  el.className = 'toast-item';
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
   const icon = document.createElement('span');
-  icon.className = `custom-toast-icon inline-flex items-center mr-2 ${iconColorMap[type]}`;
+  icon.className = 'toast-icon';
+  icon.style.color = colorMap[type];
   icon.innerHTML = renderIconSvg(iconMap[type]);
 
   const text = document.createElement('span');
-  text.className = 'break-all';
+  text.className = 'toast-text';
   text.textContent = config.text || '';
 
-  toastEl.append(icon, text);
+  el.append(icon, text);
 
   if (config.actionLabel && config.onAction) {
     const action = document.createElement('button');
     action.type = 'button';
-    action.className = 'ml-3 shrink-0 px-2 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-xs';
+    action.className = 'toast-action';
     action.textContent = config.actionLabel;
     action.addEventListener('click', () => {
       close();
       config.onAction?.();
     });
-    toastEl.appendChild(action);
+    el.appendChild(action);
   }
 
-  const closeIcon = document.createElement('span');
-  closeIcon.className = 'custom-toast-close fixed right-2 cursor-pointer text-lg';
-  closeIcon.innerHTML = renderIconSvg('fa-close');
-  closeIcon.addEventListener('click', close);
-  toastEl.appendChild(closeIcon);
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'toast-close';
+  closeBtn.setAttribute('aria-label', 'close');
+  closeBtn.innerHTML = renderIconSvg('fa-times');
+  closeBtn.addEventListener('click', () => close());
+  el.appendChild(closeBtn);
 
-  document.body.appendChild(toastEl);
-  setTimeout(() => toastEl.classList.add('show'), 10);
+  let progress: HTMLElement | null = null;
+  if (duration > 0) {
+    progress = document.createElement('span');
+    progress.className = 'toast-progress';
+    progress.style.animationDuration = `${duration}ms`;
+    el.appendChild(progress);
+  }
 
-  if (duration > 0) setTimeout(() => close(), duration);
+  let timer: number | null = null;
+  let remaining = duration;
+  let startedAt = Date.now();
+  let closed = false;
 
-  return { element: toastEl, close };
+  function close() {
+    if (closed) return;
+    closed = true;
+    if (timer) clearTimeout(timer);
+    el.classList.add('is-leaving');
+    setTimeout(() => el.remove(), 180);
+  }
+
+  function startTimer() {
+    if (duration <= 0) return;
+    startedAt = Date.now();
+    timer = window.setTimeout(close, remaining);
+  }
+
+  function pause() {
+    if (duration <= 0 || closed) return;
+    if (timer) clearTimeout(timer);
+    remaining = Math.max(0, remaining - (Date.now() - startedAt));
+    if (progress) progress.style.animationPlayState = 'paused';
+  }
+
+  function resume() {
+    if (duration <= 0 || closed) return;
+    if (progress) progress.style.animationPlayState = 'running';
+    startTimer();
+  }
+
+  el.addEventListener('mouseenter', pause);
+  el.addEventListener('mouseleave', resume);
+  el.addEventListener('focusin', pause);
+  el.addEventListener('focusout', resume);
+
+  stack.appendChild(el);
+  while (stack.children.length > MAX_TOASTS) {
+    stack.firstElementChild?.remove();
+  }
+
+  startTimer();
+
+  return { element: el, close };
 }

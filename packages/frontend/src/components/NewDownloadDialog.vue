@@ -1,10 +1,16 @@
 <template>
   <div v-if="visible" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-2 sm:p-4" @click.self="close">
-    <div class="bg-white rounded-lg p-3 sm:p-6 max-w-4xl w-full max-h-[98vh] overflow-y-auto">
-      <div class="flex justify-between items-center mb-2 sm:mb-6">
-        <h2 class="text-base sm:text-lg text-center w-full font-semibold">{{ $t('newDownload.title') }}</h2>
-        <button @click="close" class="text-gray-500 hover:text-gray-700 p-1.5 sm:p-2 inline-flex items-center">
-          <AppIcon icon="fa-times" class="text-sm sm:text-base" />
+    <div
+      ref="panelRef"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      class="modal-panel flex flex-col p-3 sm:p-6 max-w-4xl w-full max-h-[94vh] overflow-y-auto outline-none"
+    >
+      <div class="dialog-head">
+        <h2 class="text-base font-semibold">{{ $t('newDownload.title') }}</h2>
+        <button class="btn btn-icon" :aria-label="$t('common.close')" @click="close">
+          <AppIcon icon="fa-times" />
         </button>
       </div>
 
@@ -13,13 +19,7 @@
         <div class="space-y-4">
           <!-- 视频链接输入 - 核心功能区域 -->
           <div class="relative">
-            <div class="absolute -top-0.5 -left-0.5 sm:-top-2 sm:-left-2 bg-blue-500 text-white text-xs px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-full z-10">
-              <AppIcon icon="fa-star" class="sm:mr-1 text-[10px] sm:text-xs" />
-              <span class="hidden sm:inline">{{ $t('newDownload.coreFeature') }}</span>
-            </div>
-            <div
-              class="bg-gradient-to-br from-blue-50 via-white to-indigo-50 border border-blue-200 rounded-lg sm:border-2 sm:rounded-xl p-2.5 sm:p-5 shadow-md sm:shadow-lg"
-            >
+            <div class="input-surface">
               <div class="flex items-center mb-2 sm:mb-3">
                 <div
                   class="w-7 h-7 sm:w-10 sm:h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center mr-2 sm:mr-3 shadow-md"
@@ -27,26 +27,24 @@
                   <AppIcon icon="fa-link" class="text-white text-xs sm:text-base" />
                 </div>
                 <div class="flex-1">
-                  <label class="block text-xs sm:text-sm sm:text-base font-bold text-gray-800">
-                    {{ $t('newDownload.videoLinks') }}
-                    <span
-                      v-if="uniqueLineCount > 2"
-                      class="text-[10px] sm:text-xs sm:text-sm text-blue-600 font-normal ml-1 sm:ml-2 bg-blue-100 px-0.5 sm:px-2 py-0.5 sm:py-1 rounded-full"
-                    >
-                      {{ $t('newDownload.unitCount', { count: uniqueLineCount }) }}
-                    </span>
+                  <label class="block text-sm font-semibold text-gray-800">
+                    {{ $t('newDownload.videoLinksLabel') }}
                   </label>
-                  <p class="text-xs text-gray-600 mt-0.5 sm:block">{{ $t('newDownload.videoLinksDesc') }}</p>
+                  <p class="text-xs text-gray-500 mt-0.5">{{ $t('newDownload.videoLinksDesc') }}</p>
                 </div>
               </div>
               <textarea
                 v-model="downloadUrls"
-                class="w-full p-2 sm:p-4 border border-gray-200 sm:border-2 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white text-xs sm:text-sm font-mono transition-all duration-200"
-                rows="3 sm:rows-5"
+                class="field font-mono text-sm leading-relaxed"
+                rows="3"
+                style="min-height: 84px"
                 :placeholder="$t('newDownload.videoLinksPlaceholder')"
               ></textarea>
               <div class="mt-1.5 sm:mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-0">
                 <div class="flex items-center space-x-1.5 sm:space-x-3">
+                  <span v-if="parsedCount" class="badge badge-brand tnum">
+                    {{ $t('newDownload.detectedCount', { count: parsedCount }) }}
+                  </span>
                   <p class="text-xs text-gray-600 flex items-center">
                     <AppIcon icon="fa-info-circle" class="text-blue-500 mr-1" />
                     <span class="sm:inline">{{ $t('newDownload.videoLinksHint') }}</span>
@@ -106,7 +104,7 @@
           <!-- 基本配置区域 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4">
             <!-- 视频信息 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-2.5 sm:p-4 shadow-sm">
+            <div class="sub-card">
               <div class="flex items-center mb-1.5 sm:mb-3">
                 <div class="w-5 h-5 sm:w-8 sm:h-8 bg-green-100 rounded-lg flex items-center justify-center mr-1.5 sm:mr-3">
                   <AppIcon icon="fa-video" class="text-green-600 text-[10px] sm:text-sm" />
@@ -118,7 +116,7 @@
                   <!-- <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.videoName') }}</label> -->
                   <input
                     v-model="filename"
-                    class="w-full p-1.5 sm:p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 text-xs sm:text-sm"
+                    class="field"
                     :placeholder="$t('newDownload.videoNamePlaceholder')"
                   />
                 </div>
@@ -130,7 +128,7 @@
             </div>
 
             <!-- 存储设置 -->
-            <div class="bg-white border border-gray-200 rounded-lg p-2.5 sm:p-4 shadow-sm">
+            <div class="sub-card">
               <div class="flex items-center mb-1.5 sm:mb-3">
                 <div class="w-5 h-5 sm:w-8 sm:h-8 bg-yellow-100 rounded-lg flex items-center justify-center mr-1.5 sm:mr-3">
                   <AppIcon icon="fa-folder" class="text-yellow-600 text-[10px] sm:text-sm" />
@@ -152,7 +150,7 @@
                   </div>
                   <input
                     v-model="saveDir"
-                    class="w-full p-1.5 sm:p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 text-xs sm:text-sm"
+                    class="field"
                     :placeholder="$t('newDownload.saveDirPlaceholder')"
                   />
                 </div>
@@ -189,8 +187,8 @@
               </div>
               <textarea
                 v-model="headers"
-                class="w-full p-2 sm:p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-500 focus:border-gray-500 bg-white text-xs font-mono"
-                rows="3 sm:rows-4"
+                class="field font-mono text-xs leading-relaxed"
+                rows="3"
                 :placeholder="$t('newDownload.headersPlaceholder')"
               ></textarea>
               <div class="flex items-center justify-between mt-1 gap-2">
@@ -212,7 +210,7 @@
               <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.ignoreSegments') }}</label>
               <input
                 v-model="ignoreSegments"
-                class="w-full p-1.5 sm:p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-500 focus:border-gray-500 bg-white text-xs sm:text-sm"
+                class="field"
                 :placeholder="$t('newDownload.ignoreSegmentsPlaceholder')"
               />
               <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">
@@ -279,17 +277,16 @@
         </div>
       </div>
 
-      <div class="flex flex-col sm:flex-row sm:justify-end sm:space-x-4 mt-4 sm:mt-6 pt-3 sm:pt-4 border-t space-y-2 sm:space-y-0">
-        <button @click="close" class="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-lg border text-xs sm:text-sm">
-          {{ $t('common.cancel') }}
-        </button>
-        <button
-          @click="handleSubmit"
-          :disabled="submitting"
-          class="px-6 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
-        >
-          {{ submitting ? $t('newDownload.submitting') : $t('newDownload.startDownload') }}
-        </button>
+      <div class="dialog-foot">
+        <span v-if="parsedCount" class="foot-hint tnum">
+          {{ $t('newDownload.detectedCount', { count: parsedCount }) }}
+        </span>
+        <div class="foot-actions">
+          <button class="btn btn-secondary" @click="close">{{ $t('common.cancel') }}</button>
+          <button class="btn btn-primary" :disabled="submitting || !parsedCount" @click="handleSubmit">
+            {{ submitting ? $t('newDownload.submitting') : $t('newDownload.startDownload') }}
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -304,6 +301,7 @@ import { optimizeTitle, urlsTextFormat } from '@/utils/formatTitle';
 import { getHeaderTemplates, mergeHeaderText, readHeaderTemplateValue } from '@/utils/headers';
 import { useConfigStore } from '@/stores/config';
 import { useTasksStore } from '@/stores/tasks';
+import { useModalClose } from '@/composables/useModal';
 import type { DownloadTaskOptions } from '@/types/task';
 import Collapse from './Collapse.vue';
 
@@ -335,20 +333,14 @@ const showBasicSettings = ref(true);
 
 // 智能提示相关
 const showUrlHelp = ref(false);
+const panelRef = ref<HTMLElement | null>(null);
 const quickHeaders = computed(() => getHeaderTemplates(t));
 
 /** 全局默认请求头（保存在服务端配置中） */
 const defaultHeaders = computed(() => configStore.config.headers || '');
 
-// 计算去重后的非空行数
-const uniqueLineCount = computed(() => {
-  const lines = downloadUrls.value
-    .split('\n')
-    .map(line => line.trim())
-    .filter(line => line.length > 0);
-  const uniqueLines = new Set(lines);
-  return uniqueLines.size;
-});
+/** 实时解析出的有效链接数，用于即时校验与计数 */
+const parsedCount = computed(() => (downloadUrls.value.trim() ? urlsTextFormat(downloadUrls.value).length : 0));
 
 // 重置表单
 const resetToDefault = () => {
@@ -559,8 +551,86 @@ async function handleSubmit() {
   }
 }
 
+useModalClose(
+  () => props.visible,
+  close,
+  panelRef,
+);
+
 // 暴露方法供外部调用（用于自动开始下载）
 defineExpose({
   handleSubmit,
 });
 </script>
+
+<style scoped>
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.input-surface {
+  padding: 14px 16px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.sub-card {
+  padding: 12px 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.dialog-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px -12px -12px;
+  padding: 12px;
+  background-color: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.foot-hint {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.foot-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (min-width: 640px) {
+  .dialog-foot {
+    margin: 20px -24px -24px;
+    padding: 14px 24px;
+  }
+}
+
+@media (max-width: 640px) {
+  .foot-hint {
+    display: none;
+  }
+
+  .foot-actions {
+    width: 100%;
+  }
+
+  .foot-actions .btn {
+    flex: 1;
+  }
+}
+</style>

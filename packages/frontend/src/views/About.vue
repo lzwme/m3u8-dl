@@ -1,8 +1,7 @@
 <template>
   <Layout @new-download="() => {}">
-    <div class="p-1 md:p-2">
-    <div class="bg-white rounded-lg shadow p-6">
-      <h2 class="text-xl font-semibold mb-6 text-center">{{ $t('about.title') }}</h2>
+    <PageHeader :title="$t('about.title')" :description="$t('about.subtitle')" />
+    <div class="card p-6">
       <div class="space-y-6">
         <div>
           <h3 class="text-lg font-medium text-green-700 mb-2">{{ $t('about.projectInfo') }}</h3>
@@ -342,13 +341,13 @@ admin</pre>
         </div>
       </div>
     </div>
-    </div>
   </Layout>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import Layout from '@/components/Layout.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { useServerStore } from '@/stores/server';
 import { useVersionCheck } from '@/composables/useVersionCheck';
 import { formatSpeed, formatSize } from '@/utils/format';

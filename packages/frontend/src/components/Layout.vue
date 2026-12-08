@@ -1,238 +1,452 @@
 <template>
-  <div class="app-layout">
-    <button class="menu-toggle" @click="toggleSidebar">
-      <AppIcon :icon="sidebarCollapsed ? 'fa-bars' : 'fa-times'" />
-    </button>
-    <div class="sidebar p-4" :class="{ show: !sidebarCollapsed }">
-      <div class="mb-8">
-        <div class="flex items-center mb-4">
-          <img src="/logo.png" :alt="$t('layout.title')" class="w-8 h-8 mr-2" />
-          <h1 class="text-xl font-bold text-gray-800">{{ $t('layout.title') }}</h1>
-        </div>
-        <button
-          @click="showNewDownload"
-          class="w-full bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg flex items-center justify-center transition-colors"
-        >
-          <AppIcon icon="fa-plus" class="mr-2" />{{ $t('layout.newDownload') }}
-        </button>
+  <div class="app-shell" :class="{ 'is-collapsed': collapsed, 'is-drawer-open': drawerOpen }">
+    <div v-if="drawerOpen" class="drawer-mask" aria-hidden="true" @click="drawerOpen = false" />
+
+    <aside
+      id="app-sidebar"
+      ref="sidebarRef"
+      class="shell-sidebar"
+      tabindex="-1"
+      :inert="isMobile && !drawerOpen"
+    >
+      <div class="brand">
+        <img src="/logo.png" :alt="$t('layout.title')" class="brand-logo" />
+        <div class="brand-name nav-label">{{ $t('layout.title') }}</div>
       </div>
-      <nav class="space-y-2">
+
+      <button class="btn btn-primary new-btn" @click="showNewDownload">
+        <AppIcon icon="fa-plus" />
+        <span class="nav-label">{{ $t('layout.newDownload') }}</span>
+      </button>
+
+      <nav class="nav-list">
         <button
-          @click="switchSection('download')"
-          class="nav-item w-full p-3 rounded-lg flex items-center"
-          :class="{ active: activeSection === 'download' }"
+          v-for="item in navItems"
+          :key="item.key"
+          class="nav-item"
+          :class="{ active: activeSection === item.key }"
+          :aria-current="activeSection === item.key ? 'page' : undefined"
+          :title="item.label"
+          @click="switchSection(item.key)"
         >
-          <AppIcon icon="fa-download" class="mr-3" />{{ $t('layout.downloadManagement') }}
+          <AppIcon :icon="item.icon" class="nav-icon" />
+          <span class="nav-label">{{ item.label }}</span>
         </button>
-        <button
-          v-if="isNativeApp"
-          @click="switchSection('web-browser')"
-          class="nav-item w-full p-3 rounded-lg flex items-center"
-          :class="{ active: activeSection === 'web-browser' }"
-        >
-          <AppIcon icon="fa-globe" class="mr-3" />{{ $t('layout.webBrowser') }}
-        </button>
-        <button
-          @click="switchSection('completed')"
-          class="nav-item w-full p-3 rounded-lg flex items-center"
-          :class="{ active: activeSection === 'completed' }"
-        >
-          <AppIcon icon="fa-check-circle" class="mr-3" />{{ $t('layout.completed') }}
-        </button>
-        <button
-          @click="switchSection('config')"
-          class="nav-item w-full p-3 rounded-lg flex items-center"
-          :class="{ active: activeSection === 'config' }"
-        >
-          <AppIcon icon="fa-cog" class="mr-3" />{{ $t('layout.config') }}
-        </button>
-        <button
-          @click="switchSection('about')"
-          class="nav-item w-full p-3 rounded-lg flex items-center"
-          :class="{ active: activeSection === 'about' }"
-        >
-          <AppIcon icon="fa-info-circle" class="mr-3" />{{ $t('layout.about') }}
-        </button>
-        <button @click="openAriang" class="nav-item w-full p-3 rounded-lg flex items-center">
-          <AppIcon icon="fa-link" class="mr-3" />{{ $t('layout.ariang') }}
+        <button class="nav-item" :title="$t('layout.ariang')" @click="openAriang">
+          <AppIcon icon="fa-link" class="nav-icon" />
+          <span class="nav-label">{{ $t('layout.ariang') }}</span>
         </button>
       </nav>
-      <div class="mt-4 pt-4 border-t">
-        <LanguageSwitcher />
+
+      <div class="sidebar-foot">
+        <button
+          class="btn btn-icon"
+          :title="isDark ? $t('layout.toLight') : $t('layout.toDark')"
+          :aria-label="isDark ? $t('layout.toLight') : $t('layout.toDark')"
+          @click="toggle"
+        >
+          <AppIcon :icon="isDark ? 'fa-sun' : 'fa-moon'" />
+        </button>
+        <div class="foot-lang nav-label">
+          <LanguageSwitcher />
+        </div>
+        <button
+          class="btn btn-icon collapse-btn"
+          :title="collapsed ? $t('layout.expandSidebar') : $t('layout.collapseSidebar')"
+          :aria-label="collapsed ? $t('layout.expandSidebar') : $t('layout.collapseSidebar')"
+          @click="toggleCollapsed"
+        >
+          <AppIcon :icon="collapsed ? 'fa-angle-double-right' : 'fa-angle-double-left'" />
+        </button>
       </div>
-    </div>
-    <div class="main-content" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
-      <slot />
-    </div>
+    </aside>
+
+    <header class="shell-topbar">
+      <button
+        ref="menuBtnRef"
+        class="btn btn-icon"
+        :aria-label="$t('layout.menu')"
+        aria-controls="app-sidebar"
+        :aria-expanded="drawerOpen"
+        @click="drawerOpen = !drawerOpen"
+      >
+        <AppIcon icon="fa-bars" />
+      </button>
+      <span class="topbar-title">{{ currentLabel }}</span>
+      <div class="topbar-spacer" />
+      <button class="btn btn-icon" :aria-label="$t('layout.newDownload')" @click="showNewDownload">
+        <AppIcon icon="fa-plus" />
+      </button>
+    </header>
+
+    <main class="shell-main">
+      <div class="page-shell">
+        <slot />
+      </div>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch, inject } from 'vue';
+import { ref, computed, nextTick, onMounted, onUnmounted, watch, inject } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import { useServerStore } from '@/stores/server';
+import { useTheme } from '@/composables/useTheme';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import { envConfig } from '@/utils/env';
 
 const router = useRouter();
 const route = useRoute();
 const serverStore = useServerStore();
+const { t } = useI18n();
+const { isDark, toggle } = useTheme();
 
-const sidebarCollapsed = ref(window.innerWidth <= 768);
-const activeSection = ref('download');
+const COLLAPSE_KEY = 'm3u8dl-sidebar-collapsed';
+const collapsed = ref(localStorage.getItem(COLLAPSE_KEY) === '1');
+const drawerOpen = ref(false);
+/** 移动端断点与 CSS 保持一致（899px），用于给关起的抽屉加 inert */
+const isMobile = ref(window.innerWidth < 900);
+const sidebarRef = ref<HTMLElement>();
+const menuBtnRef = ref<HTMLElement>();
 const isNativeApp = computed(() => envConfig.isNativeApp);
 
 const emit = defineEmits<{
   (e: 'new-download'): void;
 }>();
 
-// 注入全局显示下载对话框的方法
 const showGlobalNewDownload = inject<(data?: { url?: string; title?: string }) => void>('showGlobalNewDownload');
 
-function toggleSidebar() {
-  sidebarCollapsed.value = !sidebarCollapsed.value;
+const navItems = computed(() => [
+  { key: 'download', icon: 'fa-download', label: t('layout.downloadManagement') },
+  ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser') }] : []),
+  { key: 'completed', icon: 'fa-check-circle', label: t('layout.completed') },
+  { key: 'config', icon: 'fa-cog', label: t('layout.config') },
+  { key: 'about', icon: 'fa-info-circle', label: t('layout.about') },
+]);
+
+const activeSection = ref('download');
+const currentLabel = computed(
+  () => navItems.value.find(item => item.key === activeSection.value)?.label ?? t('layout.title'),
+);
+
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value;
+  localStorage.setItem(COLLAPSE_KEY, collapsed.value ? '1' : '0');
 }
 
 function switchSection(section: string) {
-  console.log('[Layout] switchSection 被调用，section:', section, '当前路径:', route.path);
-  if (section === 'ariang') {
-    openAriang();
-    return;
-  }
-
+  drawerOpen.value = false;
   const targetPath = `/page/${section}`;
-  console.log('[Layout] 准备导航到:', targetPath);
-
-  // 如果已经在目标路径，直接返回
   if (route.path === targetPath) {
-    console.log('[Layout] 已在目标路径，跳过导航');
     activeSection.value = section;
     return;
   }
-
   activeSection.value = section;
-
-  // 使用 nextTick 确保状态更新后再导航
-  router.push(targetPath).then(() => {
-    console.log('[Layout] 导航成功，当前路径:', route.path, '当前名称:', route.name);
-    // 确保 activeSection 与路由同步
-    if (route.name) {
-      activeSection.value = route.name as string;
-    }
-  }).catch((err) => {
-    // 忽略导航重复的错误
-    if (err.name !== 'NavigationDuplicated') {
-      console.error('[Layout] 路由导航失败:', err);
-    } else {
-      console.log('[Layout] 导航重复，已忽略');
-    }
+  router.push(targetPath).catch(err => {
+    if (err?.name !== 'NavigationDuplicated') console.error('[Layout] 路由导航失败:', err);
   });
-
-  if (window.innerWidth <= 768) {
-    sidebarCollapsed.value = true;
-  }
 }
 
 function openAriang() {
-  const serverInfo = serverStore.serverInfo;
-  const ariangUrl = serverInfo.ariang ? '/ariang/' : 'http://lzw.me/x/ariang/';
+  const ariangUrl = serverStore.serverInfo?.ariang ? '/ariang/' : 'http://lzw.me/x/ariang/';
   window.open(ariangUrl);
 }
 
 function showNewDownload() {
-  // 优先使用全局的下载对话框，如果没有则使用 emit（向后兼容）
-  if (showGlobalNewDownload) {
-    showGlobalNewDownload();
-  } else {
-    emit('new-download');
-  }
+  drawerOpen.value = false;
+  if (showGlobalNewDownload) showGlobalNewDownload();
+  else emit('new-download');
 }
+
+function syncActiveFromRoute() {
+  const path = route.path;
+  const match = navItems.value.find(item => path.startsWith(`/page/${item.key}`));
+  if (match) activeSection.value = match.key;
+}
+
+watch(() => route.path, syncActiveFromRoute, { immediate: true });
+watch(() => route.name, syncActiveFromRoute);
+
+watch(drawerOpen, open => {
+  document.body.style.overflow = open ? 'hidden' : '';
+  if (!isMobile.value) return;
+  // 抽屉打开时把焦点移入侧栏，关闭时还给触发按钮，避免键盘用户迷失
+  if (open) nextTick(() => sidebarRef.value?.focus());
+  else menuBtnRef.value?.focus();
+});
 
 function handleResize() {
-  if (window.innerWidth > 768) {
-    sidebarCollapsed.value = false;
-  } else {
-    sidebarCollapsed.value = true;
-  }
+  isMobile.value = window.innerWidth < 900;
+  if (!isMobile.value) drawerOpen.value = false;
 }
 
-watch(
-  () => route.name,
-  (name) => {
-    if (name) {
-      activeSection.value = name as string;
-    }
-  },
-  { immediate: true }
-);
-
-// 监听路由路径变化，确保导航正确
-watch(
-  () => route.path,
-  (path) => {
-    if (path.startsWith('/page/download')) {
-      activeSection.value = 'download';
-    } else if (path.startsWith('/page/web-browser')) {
-      activeSection.value = 'web-browser';
-    } else if (path.startsWith('/page/completed')) {
-      activeSection.value = 'completed';
-    } else if (path.startsWith('/page/config')) {
-      activeSection.value = 'config';
-    } else if (path.startsWith('/page/about')) {
-      activeSection.value = 'about';
-    }
-  },
-  { immediate: true }
-);
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && drawerOpen.value) drawerOpen.value = false;
+}
 
 onMounted(() => {
   window.addEventListener('resize', handleResize);
+  document.addEventListener('keydown', handleKeydown);
   handleResize();
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
+  document.removeEventListener('keydown', handleKeydown);
+  document.body.style.overflow = '';
 });
 </script>
 
 <style scoped>
-.app-layout {
-  position: relative;
+.app-shell {
   min-height: 100vh;
 }
 
-.main-content {
-  transition: margin-left 0.3s ease, width 0.3s ease;
-  margin-left: 16rem;
-  width: calc(100% - 16rem);
-  padding: 0.25rem;
+/* 抽屉打开时代码聚焦的容器，不需要自身焦点环（首个可聚焦项会有） */
+.shell-sidebar:focus {
+  outline: none;
 }
 
-.main-content.sidebar-collapsed {
-  margin-left: 0;
+.shell-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 264px;
+  padding: 14px 12px;
+  background-color: var(--surface);
+  border-right: 1px solid var(--line);
+  transition:
+    width 0.24s var(--ease-soft),
+    transform 0.24s var(--ease-soft);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 6px;
+  margin-bottom: 6px;
+}
+
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+.brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.new-btn {
   width: 100%;
+  margin: 6px 0 14px;
+  height: 2.4rem;
+  box-shadow: 0 6px 16px -8px rgb(79 110 247 / 0.7);
+}
+
+.new-btn .nav-label {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
   text-align: left;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
-@media (max-width: 768px) {
-  .main-content {
-    margin-left: 0 !important;
-    width: 100% !important;
-    padding: 0.25rem;
+.nav-item:hover {
+  background-color: var(--surface-2);
+  color: var(--ink);
+}
+
+.nav-item.active {
+  background-color: var(--brand-soft);
+  color: var(--brand);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--brand);
+  transform: translateY(-50%);
+}
+
+.nav-icon {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 18px;
+  font-size: 14px;
+}
+
+.nav-label {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.foot-lang {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 折叠为图标栏 */
+.is-collapsed .shell-sidebar {
+  width: 84px;
+  padding-inline: 10px;
+}
+
+.is-collapsed .brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.is-collapsed .brand-name,
+.is-collapsed .nav-label {
+  display: none;
+}
+
+.is-collapsed .new-btn {
+  padding-inline: 0;
+}
+
+.is-collapsed .nav-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.is-collapsed .nav-item.active::before {
+  left: -10px;
+}
+
+.is-collapsed .sidebar-foot {
+  flex-direction: column;
+}
+
+.is-collapsed .foot-lang {
+  display: none;
+}
+
+.shell-main {
+  margin-left: 264px;
+  min-height: 100vh;
+  transition: margin-left 0.24s var(--ease-soft);
+}
+
+.is-collapsed .shell-main {
+  margin-left: 84px;
+}
+
+.shell-topbar {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .shell-sidebar {
+    width: 272px;
+    transform: translateX(-100%);
+    z-index: 40;
+  }
+
+  .is-drawer-open .shell-sidebar {
+    transform: translateX(0);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .shell-main,
+  .is-collapsed .shell-main {
+    margin-left: 0;
+  }
+
+  .shell-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 56px;
+    padding: 0 10px;
+    background-color: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .topbar-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .topbar-spacer {
+    flex: 1;
+  }
+
+  .is-collapsed .brand-name,
+  .collapsed-only {
+    display: initial;
+  }
+
+  .drawer-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background-color: rgb(9 14 24 / 0.45);
+    backdrop-filter: blur(2px);
+    animation: overlay-in 0.2s ease-out both;
+  }
+
+  .collapse-btn {
+    display: none;
   }
 }
 
-@media (min-width: 769px) and (max-width: 1024px) {
-  .main-content {
-    margin-left: 12rem;
-    width: calc(100% - 12rem);
-  }
-
-  .sidebar {
-    width: 12rem;
+@media (max-width: 899px) {
+  .shell-sidebar .nav-label {
+    display: initial;
   }
 }
 </style>

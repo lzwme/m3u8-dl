@@ -1,84 +1,69 @@
 <template>
-  <div class="bg-white rounded-lg shadow">
-    <div class="p-4">
-      <div class="flex justify-between items-center">
-        <h2 class="text-xl font-semibold">{{ $t('taskList.title') }}</h2>
-        <div class="flex space-x-2">
-          <ActionButton
-            variant="solid"
-            color="blue"
-            icon="fa-plus"
-            :text="$t('taskList.new')"
-            @click="$emit('new-download')"
-          />
-          <ActionButton
-            v-if="selectedTasks.length > 0"
-            variant="solid"
-            color="yellow"
-            icon="fa-pause"
-            :text="$t('taskList.pauseSelected')"
-            @click="$emit('pause', selectedTasks)"
-          />
-          <ActionButton
-            v-if="selectedTasks.length > 0"
-            variant="solid"
-            color="green"
-            icon="fa-play"
-            :text="$t('taskList.resumeSelected')"
-            @click="$emit('resume', selectedTasks)"
-          />
-          <ActionButton
-            v-if="selectedTasks.length > 0"
-            variant="solid"
-            color="red"
-            icon="fa-trash"
-            :text="$t('taskList.deleteSelected')"
-            @click="$emit('delete', selectedTasks)"
-          />
-          <ActionButton
-            v-if="selectedTasks.length === 0"
-            variant="solid"
-            color="yellow"
-            icon="fa-pause"
-            :text="$t('taskList.pauseAll')"
-            @click="$emit('pause', 'all')"
-          />
-          <ActionButton
-            v-if="selectedTasks.length === 0"
-            variant="solid"
-            color="green"
-            icon="fa-play"
-            :text="$t('taskList.resumeAll')"
-            @click="$emit('resume', 'all')"
-          />
-          <ActionButton
-            v-if="selectedTasks.length === 0"
-            variant="solid"
-            color="red"
-            icon="fa-trash"
-            :text="$t('taskList.clearQueue')"
-            @click="$emit('clear-queue')"
-          />
-        </div>
+  <div class="task-page">
+    <PageHeader :title="$t('taskList.title')" :description="$t('taskList.subtitle')">
+      <template #actions>
+        <ActionButton variant="primary" icon="fa-plus" :text="$t('taskList.new')" @click="$emit('new-download')" />
+        <ActionButton
+          variant="secondary"
+          icon="fa-pause"
+          :text="$t('taskList.pauseAll')"
+          @click="$emit('pause', 'all')"
+        />
+        <ActionButton
+          variant="secondary"
+          icon="fa-play"
+          :text="$t('taskList.resumeAll')"
+          @click="$emit('resume', 'all')"
+        />
+        <ActionButton
+          variant="icon"
+          danger
+          icon="fa-ellipsis-h"
+          :title="$t('taskList.clearQueue')"
+          :aria-label="$t('taskList.clearQueue')"
+          @click="$emit('clear-queue')"
+        />
+      </template>
+    </PageHeader>
+
+    <div class="stats">
+      <div class="stat card-flat">
+        <span class="stat-label">{{ $t('taskList.total') }}</span>
+        <strong class="stat-value tnum">{{ activeTasks.length }}</strong>
       </div>
-      <div class="mt-4 flex items-center space-x-4">
-        <div class="flex-1">
-          <div class="relative">
-            <input
-              type="text"
-              v-model="searchInput"
-              class="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500"
-              :placeholder="$t('taskList.searchPlaceholder')"
-              :aria-label="$t('taskList.searchLabel')"
-            />
-            <AppIcon icon="fa-search" class="absolute left-3 top-3 text-gray-400" />
-          </div>
+      <div class="stat card-flat">
+        <span class="stat-label"><span class="dot dot-active" />{{ $t('taskList.downloading') }}</span>
+        <strong class="stat-value tnum">{{ downloadingCount }}</strong>
+      </div>
+      <div class="stat card-flat">
+        <span class="stat-label"><span class="dot dot-idle" />{{ $t('taskList.pending') }}</span>
+        <strong class="stat-value tnum">{{ pendingCount }}</strong>
+      </div>
+      <div class="stat card-flat">
+        <span class="stat-label">{{ $t('taskList.speed') }}</span>
+        <strong class="stat-value tnum speed-value">{{ totalSpeedText }}</strong>
+      </div>
+    </div>
+
+    <div class="card list-card">
+      <div class="toolbar">
+        <div class="search">
+          <AppIcon icon="fa-search" class="search-icon" />
+          <input
+            ref="searchRef"
+            v-model="searchInput"
+            type="text"
+            class="field search-input"
+            :placeholder="$t('taskList.searchPlaceholder')"
+            :aria-label="$t('taskList.searchLabel')"
+          />
+          <kbd v-if="!searchInput" class="kbd">/</kbd>
         </div>
-        <div class="flex items-center space-x-2">
+        <div class="toolbar-right">
           <select
             :value="statusFilter"
+            class="field status-select"
             @change="updateStatusFilter"
-            class="px-3 py-2 border rounded-lg focus:ring-blue-500 focus:border-blue-500"
             :title="$t('taskList.filterByStatus')"
             :aria-label="$t('taskList.filterByStatus')"
           >
@@ -87,125 +72,166 @@
             <option value="pending">{{ $t('taskList.status.pending') }}</option>
             <option value="pause">{{ $t('taskList.status.pause') }}</option>
             <option value="error">{{ $t('taskList.status.error') }}</option>
-            <!-- <option value="done">已完成</option> -->
           </select>
           <button
-            @click="clearFilters"
-            class="px-3 py-2 text-gray-600 hover:text-gray-800 inline-flex items-center"
+            v-if="hasFilter"
+            class="btn btn-ghost btn-sm"
             :title="$t('taskList.clearFilters')"
             :aria-label="$t('taskList.clearFilters')"
+            @click="clearFilters"
           >
             <AppIcon icon="fa-times" />
+            {{ $t('common.clear') }}
           </button>
         </div>
       </div>
-    </div>
 
-    <div class="text-sm text-gray-600 border-b bg-gray-50">
-      <div class="flex items-center space-x-4 px-4 py-2">
-        <div class="flex items-center">
-          <input
-            type="checkbox"
-            :checked="isAllSelected"
-            :indeterminate="isIndeterminate"
-            @change="toggleSelectAll"
-            class="form-checkbox h-5 w-5 text-blue-500 rounded focus:ring-blue-500 mr-2"
-            :title="$t('taskList.selectAll')"
+      <Transition name="list">
+        <div v-if="selectedTasks.length" class="bulk-bar">
+          <span class="bulk-count">{{ $t('taskList.selectedCount', { count: selectedTasks.length }) }}</span>
+          <div class="bulk-actions">
+            <ActionButton
+              size="sm"
+              variant="secondary"
+              icon="fa-pause"
+              :text="$t('taskList.pauseSelected')"
+              @click="$emit('pause', selectedTasks)"
+            />
+            <ActionButton
+              size="sm"
+              variant="secondary"
+              icon="fa-play"
+              :text="$t('taskList.resumeSelected')"
+              @click="$emit('resume', selectedTasks)"
+            />
+            <ActionButton
+              size="sm"
+              variant="danger"
+              icon="fa-trash"
+              :text="$t('taskList.deleteSelected')"
+              @click="$emit('delete', selectedTasks)"
+            />
+          </div>
+          <button class="btn btn-ghost btn-sm" @click="tasksStore.clearSelection()">{{ $t('common.cancel') }}</button>
+        </div>
+      </Transition>
+
+      <div class="select-row">
+        <label class="select-all">
+          <input type="checkbox" :checked="isAllSelected" :indeterminate="isIndeterminate" @change="toggleSelectAll" />
+          <span>{{ $t('taskList.selectAll') }}</span>
+        </label>
+        <span class="select-count tnum">{{ selectedTasks.length }} / {{ filteredTasks.length }}</span>
+      </div>
+
+      <div class="task-list">
+        <template v-if="loading">
+          <div v-for="n in 3" :key="n" class="skeleton-row">
+            <span class="skeleton skeleton-check" />
+            <div class="skeleton-body">
+              <span class="skeleton skeleton-line" style="width: 38%" />
+              <span class="skeleton skeleton-line" style="width: 62%; height: 10px" />
+              <span class="skeleton skeleton-bar" />
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <TransitionGroup name="list" tag="div" class="rows">
+            <TaskItem
+              v-for="task in filteredTasks"
+              :key="task.url"
+              :task="task"
+              :is-selected="selectedTasks.includes(task.url)"
+              @toggle-select="toggleTaskSelection(task.url)"
+              @show-detail="emit('show-detail', task)"
+              @preview="preview(task.url)"
+              @local-play="localPlay(task)"
+              @pause="emit('pause', [task.url])"
+              @resume="emit('resume', [task.url])"
+              @delete="emit('delete', [task.url])"
+            />
+          </TransitionGroup>
+          <EmptyState
+            v-if="filteredTasks.length === 0"
+            :filtered="hasFilter"
+            @new-download="$emit('new-download')"
+            @clear-filter="clearFilters"
           />
-          <span class="text-gray-700 text-sm">{{ $t('taskList.selectAll') }}</span>
-          <span class="ml-4 text-gray-400 text-xs">
-            {{ $t('taskList.selected') }} {{ selectedTasks.length }} / {{ filteredTasks.length }}
-          </span>
-        </div>
-        <div class="flex items-center">
-          <AppIcon icon="fa-tasks" class="text-blue-600 mr-1" />
-          <span>{{ $t('taskList.total') }}: {{ filteredTasks.length }}</span>
-        </div>
-        <div class="flex items-center">
-          <AppIcon icon="fa-clock" class="text-yellow-500 mr-1" />
-          <span>{{ $t('taskList.pending') }}: {{ queueStatus.queueLength }}</span>
-        </div>
-        <div class="flex items-center">
-          <AppIcon icon="fa-download" class="text-green-500 mr-1" />
-          <span>{{ $t('taskList.downloading') }}: {{ queueStatus.activeDownloads.length }}</span>
-        </div>
+        </template>
       </div>
-    </div>
-
-    <div class="divide-y overflow-auto max-h-[calc(100vh-200px)]">
-      <!-- 调试信息 -->
-      <div v-if="false" class="p-4 text-xs text-gray-500">
-        调试: filteredTasks.length = {{ filteredTasks.length }},
-        tasksStore.tasks keys = {{ Object.keys(tasksStore.tasks || {}).length }}
-      </div>
-      <TaskItem
-        v-for="task in filteredTasks"
-        :key="task.url"
-        :task="task"
-        :is-selected="selectedTasks.includes(task.url)"
-        @toggle-select="toggleTaskSelection(task.url)"
-        @show-detail="showTaskDetail(task)"
-        @preview="preview(task.url)"
-        @local-play="localPlay(task)"
-        @pause="pauseTask(task.url)"
-        @resume="resumeTask(task.url)"
-        @delete="deleteTask(task.url)"
-      />
-      <EmptyState v-if="filteredTasks.length === 0" @new-download="$emit('new-download')" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useTasksStore } from '@/stores/tasks';
+import { formatSpeed } from '@/utils/format';
+import { toast } from '@/utils/toast';
+import { envConfig } from '@/utils/env';
 import ActionButton from './ActionButton.vue';
+import PageHeader from './PageHeader.vue';
 import TaskItem from './TaskItem.vue';
 import EmptyState from './EmptyState.vue';
 import type { DownloadTask } from '@/types/task';
-import { toast } from '@/utils/toast';
-import { envConfig } from '@/utils/env';
+
+withDefaults(
+  defineProps<{
+    loading?: boolean;
+  }>(),
+  { loading: false },
+);
 
 const { t } = useI18n();
 
 const tasksStore = useTasksStore();
 
-const filteredTasks = computed(() =>  tasksStore.filteredTasks);
+const filteredTasks = computed(() => tasksStore.filteredTasks);
 const selectedTasks = computed(() => tasksStore.selectedTasks);
-const queueStatus = computed(() => tasksStore.queueStatus);
 const statusFilter = computed(() => tasksStore.statusFilter);
 
+/** 未完成任务全集：指标区不随搜索/筛选变化，避免"总数"显示成筛选结果 */
+const activeTasks = computed(() =>
+  Object.values(tasksStore.tasks).filter(
+    task => task.status !== 'done' && (task.progress === undefined || task.progress < 100),
+  ),
+);
+const downloadingCount = computed(() => activeTasks.value.filter(task => task.status === 'resume').length);
+const pendingCount = computed(() => activeTasks.value.filter(task => task.status === 'pending').length);
+
+const searchRef = ref<HTMLInputElement | null>(null);
 const searchInput = ref(tasksStore.searchQuery);
 
-// 使用 watch 监听 searchInput 的变化，并防抖更新 store
+const hasFilter = computed(() => Boolean(statusFilter.value || tasksStore.searchQuery));
+
+const isAllSelected = computed(
+  () => filteredTasks.value.length > 0 && selectedTasks.value.length === filteredTasks.value.length,
+);
+const isIndeterminate = computed(
+  () => selectedTasks.value.length > 0 && selectedTasks.value.length < filteredTasks.value.length,
+);
+
+const totalSpeedText = computed(() => {
+  const total = activeTasks.value.reduce((sum, task) => sum + (task.status === 'resume' ? task.speed || 0 : 0), 0);
+  return total > 0 ? formatSpeed(total) : '—';
+});
+
 let searchTimeout: number | null = null;
-watch(searchInput, (value) => {
-  if (searchTimeout) {
-    clearTimeout(searchTimeout);
-  }
+watch(searchInput, value => {
+  if (searchTimeout) clearTimeout(searchTimeout);
   searchTimeout = window.setTimeout(() => {
     tasksStore.searchQuery = value;
   }, 300);
 });
 
-const isAllSelected = computed(
-  () =>
-    filteredTasks.value.length > 0 &&
-    selectedTasks.value.length === filteredTasks.value.length
-);
-const isIndeterminate = computed(
-  () =>
-    selectedTasks.value.length > 0 &&
-    selectedTasks.value.length < filteredTasks.value.length
-);
-
 function updateStatusFilter(e: Event) {
-  const target = e.target as HTMLSelectElement;
-  tasksStore.statusFilter = target.value as any;
+  tasksStore.statusFilter = (e.target as HTMLSelectElement).value as typeof tasksStore.statusFilter;
 }
 
 function clearFilters() {
+  searchInput.value = '';
   tasksStore.clearFilters();
 }
 
@@ -227,38 +253,276 @@ const emit = defineEmits<{
   (e: 'local-play', data: { task: DownloadTask; url: string }): void;
 }>();
 
-function pauseTask(url: string) {
-  emit('pause', [url]);
-}
-
-function resumeTask(url: string) {
-  emit('resume', [url]);
-}
-
-function deleteTask(url: string) {
-  emit('delete', [url]);
-}
-
-function showTaskDetail(task: DownloadTask) {
-  emit('show-detail', task);
-}
-
 function preview(url: string) {
-  window.open(`https://m3u8-player.lzw.me?from=${envConfig.isNativeApp ? 'app' : 'webui'}&url=${encodeURIComponent(url)}`);
+  window.open(
+    `https://m3u8-player.lzw.me?from=${envConfig.isNativeApp ? 'app' : 'webui'}&url=${encodeURIComponent(url)}`,
+  );
 }
 
 function localPlay(task: DownloadTask) {
-
   const localPath = task.localVideo || task.localM3u8;
   if (!localPath) {
-    console.error('[TaskList] localPlay: task 缺少本地文件路径', task);
     toast({ text: t('error.noLocalFile'), type: 'error' });
     return;
   }
-
-  const url =
-    location.origin +
-    `/localplay/${localPath}`;
-  emit('local-play', { task, url });
+  emit('local-play', { task, url: location.origin + `/localplay/${localPath}` });
 }
+
+function isTypingTarget(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable;
+}
+
+function handleSlashKey(e: KeyboardEvent) {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (isTypingTarget(e.target)) return;
+  if (document.querySelector('.modal-overlay')) return;
+  e.preventDefault();
+  searchRef.value?.focus();
+}
+
+onMounted(() => window.addEventListener('keydown', handleSlashKey));
+onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 </script>
+
+<style scoped>
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.speed-value {
+  font-size: 16px;
+  padding-top: 3px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.dot-active {
+  background-color: #15ae6c;
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+
+.dot-idle {
+  background-color: var(--ink-3);
+  opacity: 0.6;
+}
+
+.list-card {
+  overflow: hidden;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.search-input {
+  padding-left: 32px;
+  padding-right: 34px;
+  height: 2.25rem;
+  background-color: var(--surface-2);
+  border-color: transparent;
+}
+
+.search-input:focus {
+  background-color: var(--surface);
+}
+
+.kbd {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--ink-3);
+  background-color: var(--surface);
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.status-select {
+  width: auto;
+  min-width: 104px;
+  height: 2.25rem;
+  background-color: var(--surface-2);
+  border-color: transparent;
+}
+
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background-color: var(--brand-soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.bulk-count {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--brand);
+}
+
+.bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.select-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background-color: var(--surface-2);
+}
+
+.select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.select-count {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  opacity: 0.8;
+}
+
+.task-list {
+  max-height: calc(100vh - 300px);
+  min-height: 180px;
+  overflow-y: auto;
+}
+
+.skeleton-row {
+  display: flex;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.skeleton-check {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 5px;
+  margin-top: 2px;
+}
+
+.skeleton-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeleton-line {
+  height: 12px;
+}
+
+.skeleton-bar {
+  height: 6px;
+  border-radius: 999px;
+  margin-top: 4px;
+}
+
+@media (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .task-list {
+    max-height: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+  }
+
+  .search {
+    flex-basis: 100%;
+  }
+
+  .bulk-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .select-row {
+    padding: 8px 12px;
+  }
+}
+</style>
