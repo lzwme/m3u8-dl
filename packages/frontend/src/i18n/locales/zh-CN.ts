@@ -151,6 +151,7 @@ export default {
     pauseAll: '全部暂停',
     resumeAll: '全部开始',
     clearQueue: '清空队列',
+    clearQueueEmpty: '没有等待中的任务',
     searchPlaceholder: '搜索任务名称或URL',
     searchLabel: '搜索任务',
     filterByStatus: '按状态筛选',
@@ -415,6 +416,8 @@ export default {
     deleteMessage: '确定要删除选中的 {count} 个下载任务吗？',
     deleteCache: '删除缓存文件',
     deleteVideo: '删除视频文件',
+    clearQueue: '确认清空队列',
+    clearQueueMessage: '将从队列中移除 {count} 个等待中的任务，下载中、已暂停与已完成的任务不受影响。\n\n确定要继续吗？',
   },
   toast: {
     downloadStarted: '批量下载已开始',
@@ -445,6 +448,13 @@ export default {
     noMatch: '没有符合条件的任务',
     noMatchDesc: '试试换个关键词，或清除当前的状态筛选。',
     clearFilter: '清除筛选条件',
+  },
+  videoPlayer: {
+    title: '视频播放',
+    playlistCount: '播放列表 ({count})',
+    showPlaylist: '显示播放列表',
+    hidePlaylist: '隐藏播放列表',
+    closePlaylist: '关闭播放列表',
   },
   taskDetail: {
     title: '任务详情',

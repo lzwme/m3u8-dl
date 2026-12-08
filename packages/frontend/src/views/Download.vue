@@ -18,6 +18,14 @@
       @confirm="handleDeleteConfirm"
     />
     <ConfirmDialog
+      :visible="showClearQueueDialog"
+      danger
+      :title="$t('confirm.clearQueue')"
+      :message="$t('confirm.clearQueueMessage', { count: queuedCount })"
+      @close="showClearQueueDialog = false"
+      @confirm="confirmClearQueue"
+    />
+    <ConfirmDialog
       :visible="showPlayConfirmDialog"
       :title="$t('confirm.play')"
       @close="showPlayConfirmDialog = false"
@@ -38,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, inject, watch } from 'vue';
+import { ref, computed, onMounted, inject, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
 import TaskList from '@/components/TaskList.vue';
@@ -62,6 +70,7 @@ const configStore = useConfigStore();
 const showGlobalNewDownload = inject<(data?: { url?: string; title?: string }) => void>('showGlobalNewDownload');
 const showDetailModal = ref(false);
 const showDeleteDialog = ref(false);
+const showClearQueueDialog = ref(false);
 const showPlayConfirmDialog = ref(false);
 const showVideoPlayer = ref(false);
 const selectedTask = ref<DownloadTask | null>(null);
@@ -71,6 +80,8 @@ const playConfirmMessage = ref('');
 const playErrorText = ref('');
 const playUrl = ref('');
 const playTask = ref<DownloadTask | null>(null);
+/** 等待中的任务数（后端「清空队列」仅移除这部分任务） */
+const queuedCount = computed(() => Object.values(tasksStore.tasks).filter(task => task.status === 'pending').length);
 /** 首次进入且没有任何任务数据时展示骨架屏，避免"暂无任务"闪一下 */
 const loading = ref(Object.keys(tasksStore.tasks).length === 0);
 
@@ -181,7 +192,12 @@ async function restoreTasks(list: (DownloadTaskOptions & { url: string })[]) {
   toast({ text: t('toast.restored'), type: 'success' });
 }
 
-async function handleClearQueue() {
+function handleClearQueue() {
+  if (!queuedCount.value) return;
+  showClearQueueDialog.value = true;
+}
+
+async function confirmClearQueue() {
   const result = await clearQueue();
   if (!result.code) {
     toast({ text: result.message || t('toast.clearQueueSuccess'), type: 'success' });

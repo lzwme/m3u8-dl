@@ -153,6 +153,7 @@ export default {
     pauseAll: 'Pause All',
     resumeAll: 'Resume All',
     clearQueue: 'Clear Queue',
+    clearQueueEmpty: 'No pending tasks',
     searchPlaceholder: 'Search task name or URL',
     searchLabel: 'Search tasks',
     filterByStatus: 'Filter by status',
@@ -427,6 +428,9 @@ export default {
     deleteMessage: 'Are you sure you want to delete {count} selected download tasks?',
     deleteCache: 'Delete cache files',
     deleteVideo: 'Delete video files',
+    clearQueue: 'Clear Queue?',
+    clearQueueMessage:
+      'This removes {count} pending tasks from the queue. Downloading, paused and completed tasks are not affected.\n\nContinue?',
   },
   toast: {
     downloadStarted: 'Batch download started',
@@ -457,6 +461,13 @@ export default {
     noMatch: 'No matching tasks',
     noMatchDesc: 'Try another keyword, or clear the current status filter.',
     clearFilter: 'Clear filters',
+  },
+  videoPlayer: {
+    title: 'Video Player',
+    playlistCount: 'Playlist ({count})',
+    showPlaylist: 'Show playlist',
+    hidePlaylist: 'Hide playlist',
+    closePlaylist: 'Close playlist',
   },
   taskDetail: {
     title: 'Task Detail',

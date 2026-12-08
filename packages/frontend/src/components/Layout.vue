@@ -65,6 +65,7 @@
       <button
         ref="menuBtnRef"
         class="btn btn-icon"
+        :title="$t('layout.menu')"
         :aria-label="$t('layout.menu')"
         aria-controls="app-sidebar"
         :aria-expanded="drawerOpen"
@@ -74,7 +75,12 @@
       </button>
       <span class="topbar-title">{{ currentLabel }}</span>
       <div class="topbar-spacer" />
-      <button class="btn btn-icon" :aria-label="$t('layout.newDownload')" @click="showNewDownload">
+      <button
+        class="btn btn-icon"
+        :title="$t('layout.newDownload')"
+        :aria-label="$t('layout.newDownload')"
+        @click="showNewDownload"
+      >
         <AppIcon icon="fa-plus" />
       </button>
     </header>

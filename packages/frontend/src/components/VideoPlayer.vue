@@ -9,13 +9,16 @@
           <AppIcon icon="fa-times" />
         </button>
         <h2 class="text-sm md:text-base font-semibold truncate flex-1">
-          {{ currentTask?.filename || currentTask?.showName || '视频播放' }}
+          {{ currentTask?.filename || currentTask?.showName || $t('videoPlayer.title') }}
         </h2>
       </div>
       <div class="flex items-center gap-2">
         <button v-if="videoList.length > 1" @click="togglePlaylist"
           class="text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800 inline-flex items-center"
-          :title="showPlaylist ? '隐藏列表' : '显示列表'">
+          :title="showPlaylist ? $t('videoPlayer.hidePlaylist') : $t('videoPlayer.showPlaylist')"
+          :aria-label="showPlaylist ? $t('videoPlayer.hidePlaylist') : $t('videoPlayer.showPlaylist')"
+          :aria-expanded="showPlaylist"
+          aria-controls="video-playlist">
           <AppIcon :icon="showPlaylist ? 'fa-list-ul' : 'fa-list'" />
         </button>
       </div>
@@ -38,16 +41,18 @@
       <!-- 视频列表侧边栏 -->
       <div v-if="videoList.length > 1"
         :class="{ 'playlist-sidebar-visible': showPlaylist }"
+        id="video-playlist"
         ref="playlistSidebar"
         class="playlist-sidebar w-80 bg-gray-900 text-white overflow-y-auto flex-shrink-0 border-l border-gray-700">
           <div class="p-4">
             <!-- 标题栏 -->
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-gray-300">播放列表 ({{ videoList.length }})</h3>
+              <h3 class="text-sm font-semibold text-gray-300">{{ $t('videoPlayer.playlistCount', { count: videoList.length }) }}</h3>
               <!-- 关闭按钮 - 仅小屏幕显示 -->
               <button @click="togglePlaylist"
                 class="md:hidden text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800 inline-flex items-center"
-                :title="$t('common.close')">
+                :title="$t('videoPlayer.closePlaylist')"
+                :aria-label="$t('videoPlayer.closePlaylist')">
                 <AppIcon icon="fa-times" />
               </button>
             </div>

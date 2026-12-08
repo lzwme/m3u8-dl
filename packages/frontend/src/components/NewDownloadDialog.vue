@@ -9,7 +9,7 @@
     >
       <div class="dialog-head">
         <h2 class="text-base font-semibold">{{ $t('newDownload.title') }}</h2>
-        <button class="btn btn-icon" :aria-label="$t('common.close')" @click="close">
+        <button class="btn btn-icon" :title="$t('common.close')" :aria-label="$t('common.close')" @click="close">
           <AppIcon icon="fa-times" />
         </button>
       </div>

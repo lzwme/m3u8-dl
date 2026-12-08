@@ -17,7 +17,9 @@
         </div>
         <div class="flex justify-end gap-2 mt-6">
           <button class="btn btn-secondary" @click="close">{{ $t('common.cancel') }}</button>
-          <button class="btn btn-primary" @click="handleConfirm">{{ $t('common.confirm') }}</button>
+          <button :class="danger ? 'btn btn-danger-solid' : 'btn btn-primary'" @click="handleConfirm">
+            {{ $t('common.confirm') }}
+          </button>
         </div>
       </div>
     </div>
@@ -32,6 +34,8 @@ const props = defineProps<{
   visible: boolean;
   title?: string;
   message?: string;
+  /** 确认按钮使用危险色，用于删除、清空等不可撤销操作 */
+  danger?: boolean;
 }>();
 
 const emit = defineEmits<{

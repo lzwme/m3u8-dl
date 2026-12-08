@@ -12,7 +12,7 @@
           <h2 class="text-base font-semibold">{{ $t('taskDetail.title') }}</h2>
           <p v-if="task" class="detail-sub" :title="task.url">{{ task.showName || task.url }}</p>
         </div>
-        <button class="btn btn-icon" :aria-label="$t('taskDetail.close')" @click="close">
+        <button class="btn btn-icon" :title="$t('taskDetail.close')" :aria-label="$t('taskDetail.close')" @click="close">
           <AppIcon icon="fa-times" />
         </button>
       </header>

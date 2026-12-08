@@ -16,11 +16,11 @@
           @click="$emit('resume', 'all')"
         />
         <ActionButton
-          variant="icon"
-          danger
-          icon="fa-ellipsis-h"
-          :title="$t('taskList.clearQueue')"
-          :aria-label="$t('taskList.clearQueue')"
+          variant="ghost"
+          icon="fa-broom"
+          :text="$t('taskList.clearQueue')"
+          :title="queuedCount ? $t('taskList.clearQueue') : $t('taskList.clearQueueEmpty')"
+          :disabled="!queuedCount"
           @click="$emit('clear-queue')"
         />
       </template>
@@ -200,6 +200,8 @@ const activeTasks = computed(() =>
 );
 const downloadingCount = computed(() => activeTasks.value.filter(task => task.status === 'resume').length);
 const pendingCount = computed(() => activeTasks.value.filter(task => task.status === 'pending').length);
+/** 后端「清空队列」只移除 pending 任务，无等待任务时禁用按钮 */
+const queuedCount = computed(() => Object.values(tasksStore.tasks).filter(task => task.status === 'pending').length);
 
 const searchRef = ref<HTMLInputElement | null>(null);
 const searchInput = ref(tasksStore.searchQuery);
