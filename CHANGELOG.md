@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.13.0](https://github.com/lzwme/m3u8-dl/compare/v1.12.1...v1.13.0) (2026-12-08)
+
+
+### Features
+
+* **download:** 增加分片失败率阈值，默认不合并缺片视频 ([d145b44](https://github.com/lzwme/m3u8-dl/commit/d145b44a322f9af084d0ea7dbee27c90c74dcec7))
+* ffmpeg 改为按需下载并支持自定义加速前缀 ([d79a572](https://github.com/lzwme/m3u8-dl/commit/d79a572363a6b18091dfa72a3c3183dc3f5c8017))
+* ffmpeg 下载支持断点续传并按源地址隔离缓存 ([02e2293](https://github.com/lzwme/m3u8-dl/commit/02e22930395e5f9bd814c6de2d63d3f5569103e6))
+
+
+### Bug Fixes
+
+* 批量下载读取 txt 时忽略 # 开头的注释行 ([3e1c46e](https://github.com/lzwme/m3u8-dl/commit/3e1c46e07bbada7573ed928045e1f6a032a1aac3))
+* 修复 v1.12.1 以来审查发现的规范与队列恢复问题 ([610ee87](https://github.com/lzwme/m3u8-dl/commit/610ee8717c961a0b44449cf36753f15804c3340a))
+* 修复文件名含点号后缀(如 `.导学课`)时漏补 mp4 扩展名导致 ffmpeg 转换失败 ([91925bc](https://github.com/lzwme/m3u8-dl/commit/91925bc25558e16a699cd895f07ba369458827fc))
+* **ffmpeg:** 下载前解析实际可用路径并缓存探测结果 ([4e018fb](https://github.com/lzwme/m3u8-dl/commit/4e018fb10d461dcb0529bf1c43e88727a9fdc5ad))
+* **frontend:** 消除操作按钮歧义并为清空队列增加二次确认 ([8820a57](https://github.com/lzwme/m3u8-dl/commit/8820a57f1e2c5844d25acf1b0040d148f7058f74))
+* **server:** 补全队列落盘并合并高频写入（issue [#47](https://github.com/lzwme/m3u8-dl/issues/47)） ([37b3f87](https://github.com/lzwme/m3u8-dl/commit/37b3f87a45d544a89877b70376ac8dd1c6351fed))
+* txt 批量下载中命名行仅在指定 --filename 时添加前缀 ([c4b4d88](https://github.com/lzwme/m3u8-dl/commit/c4b4d880228c13f2800c61b6892fd05f4ea5ab51))
+
 ### [1.12.1](https://github.com/lzwme/m3u8-dl/compare/v1.12.0...v1.12.1) (2026-11-23)
 
 
