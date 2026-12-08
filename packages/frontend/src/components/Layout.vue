@@ -1,7 +1,7 @@
 <template>
   <div class="app-layout">
     <button class="menu-toggle" @click="toggleSidebar">
-      <i class="fas" :class="sidebarCollapsed ? 'fa-bars' : 'fa-times'"></i>
+      <AppIcon :icon="sidebarCollapsed ? 'fa-bars' : 'fa-times'" />
     </button>
     <div class="sidebar p-4" :class="{ show: !sidebarCollapsed }">
       <div class="mb-8">
@@ -13,7 +13,7 @@
           @click="showNewDownload"
           class="w-full bg-blue-500 hover:bg-blue-600 text-white p-2 rounded-lg flex items-center justify-center transition-colors"
         >
-          <i class="fas fa-plus mr-2"></i>{{ $t('layout.newDownload') }}
+          <AppIcon icon="fa-plus" class="mr-2" />{{ $t('layout.newDownload') }}
         </button>
       </div>
       <nav class="space-y-2">
@@ -22,7 +22,7 @@
           class="nav-item w-full p-3 rounded-lg flex items-center"
           :class="{ active: activeSection === 'download' }"
         >
-          <i class="fas fa-download mr-3"></i>{{ $t('layout.downloadManagement') }}
+          <AppIcon icon="fa-download" class="mr-3" />{{ $t('layout.downloadManagement') }}
         </button>
         <button
           v-if="isNativeApp"
@@ -30,31 +30,31 @@
           class="nav-item w-full p-3 rounded-lg flex items-center"
           :class="{ active: activeSection === 'web-browser' }"
         >
-          <i class="fas fa-globe mr-3"></i>{{ $t('layout.webBrowser') }}
+          <AppIcon icon="fa-globe" class="mr-3" />{{ $t('layout.webBrowser') }}
         </button>
         <button
           @click="switchSection('completed')"
           class="nav-item w-full p-3 rounded-lg flex items-center"
           :class="{ active: activeSection === 'completed' }"
         >
-          <i class="fas fa-check-circle mr-3"></i>{{ $t('layout.completed') }}
+          <AppIcon icon="fa-check-circle" class="mr-3" />{{ $t('layout.completed') }}
         </button>
         <button
           @click="switchSection('config')"
           class="nav-item w-full p-3 rounded-lg flex items-center"
           :class="{ active: activeSection === 'config' }"
         >
-          <i class="fas fa-cog mr-3"></i>{{ $t('layout.config') }}
+          <AppIcon icon="fa-cog" class="mr-3" />{{ $t('layout.config') }}
         </button>
         <button
           @click="switchSection('about')"
           class="nav-item w-full p-3 rounded-lg flex items-center"
           :class="{ active: activeSection === 'about' }"
         >
-          <i class="fas fa-info-circle mr-3"></i>{{ $t('layout.about') }}
+          <AppIcon icon="fa-info-circle" class="mr-3" />{{ $t('layout.about') }}
         </button>
         <button @click="openAriang" class="nav-item w-full p-3 rounded-lg flex items-center">
-          <i class="fas fa-link mr-3"></i>{{ $t('layout.ariang') }}
+          <AppIcon icon="fa-link" class="mr-3" />{{ $t('layout.ariang') }}
         </button>
       </nav>
       <div class="mt-4 pt-4 border-t">

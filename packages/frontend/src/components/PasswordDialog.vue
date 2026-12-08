@@ -7,7 +7,7 @@
       <div class="p-6">
         <div class="flex items-center mb-4">
           <div class="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3">
-            <i class="fas fa-lock text-red-600"></i>
+            <AppIcon icon="fa-lock" class="text-red-600" />
           </div>
           <div>
             <h2 class="text-xl font-semibold text-gray-900">{{ $t('config.passwordRequired') }}</h2>

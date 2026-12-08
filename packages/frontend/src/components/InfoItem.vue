@@ -1,6 +1,6 @@
 <template>
   <span class="flex items-center text-gray-500">
-    <i :class="`fas ${icon} mr-1`"></i>
+    <AppIcon :icon="icon" class="mr-1" />
     <span>{{ text }}</span>
   </span>
 </template>

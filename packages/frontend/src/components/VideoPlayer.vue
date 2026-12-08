@@ -4,9 +4,9 @@
     <div class="flex items-center justify-between bg-gray-900 text-white px-4 py-2 flex-shrink-0">
       <div class="flex items-center gap-4 flex-1 min-w-0">
         <button @click="handleClose"
-          class="text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800"
+          class="text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800 inline-flex items-center"
           :title="$t('common.close')">
-          <i class="fas fa-times"></i>
+          <AppIcon icon="fa-times" />
         </button>
         <h2 class="text-sm md:text-base font-semibold truncate flex-1">
           {{ currentTask?.filename || currentTask?.showName || '视频播放' }}
@@ -14,9 +14,9 @@
       </div>
       <div class="flex items-center gap-2">
         <button v-if="videoList.length > 1" @click="togglePlaylist"
-          class="text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800"
+          class="text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800 inline-flex items-center"
           :title="showPlaylist ? '隐藏列表' : '显示列表'">
-          <i class="fas" :class="showPlaylist ? 'fa-list-ul' : 'fa-list'"></i>
+          <AppIcon :icon="showPlaylist ? 'fa-list-ul' : 'fa-list'" />
         </button>
       </div>
     </div>
@@ -46,9 +46,9 @@
               <h3 class="text-sm font-semibold text-gray-300">播放列表 ({{ videoList.length }})</h3>
               <!-- 关闭按钮 - 仅小屏幕显示 -->
               <button @click="togglePlaylist"
-                class="md:hidden text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800"
+                class="md:hidden text-gray-300 hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-800 inline-flex items-center"
                 :title="$t('common.close')">
-                <i class="fas fa-times"></i>
+                <AppIcon icon="fa-times" />
               </button>
             </div>
 
@@ -68,15 +68,15 @@
                         {{ task.filename || task.showName || task.url }}
                       </div>
                       <button @click.stop="toggleTaskFavorite(task.url)"
-                        class="flex transition-colors p-1 flex-shrink-0 rounded-lg hover:bg-yellow-500/20"
+                        class="flex transition-colors p-1 flex-shrink-0 rounded-lg hover:bg-yellow-500/20 items-center"
                         :class="isTaskFavorite(task.url) ? 'text-yellow-400 hover:text-yellow-300' : 'text-gray-400 hover:text-yellow-400'"
                         :title="isTaskFavorite(task.url) ? $t('completedList.removeFavorite') : $t('completedList.addFavorite')">
-                        <i class="text-xs" :class="isTaskFavorite(task.url) ? 'fas fa-star' : 'far fa-star'"></i>
+                        <AppIcon :icon="isTaskFavorite(task.url) ? 'fa-star' : 'far fa-star'" class="text-xs" />
                       </button>
                       <button v-if="task.status === 'done' && !task.errmsg" @click.stop="showRenameDialog(task)"
-                        class="flex text-purple-400 hover:text-purple-300 hover:bg-purple-500/20 rounded-lg transition-colors p-1 flex-shrink-0"
+                        class="flex text-purple-400 hover:text-purple-300 hover:bg-purple-500/20 rounded-lg transition-colors p-1 flex-shrink-0 items-center"
                         :title="$t('completedList.rename')">
-                        <i class="fas fa-edit text-xs"></i>
+                        <AppIcon icon="fa-edit" class="text-xs" />
                       </button>
                     </div>
                     <div class="text-xs text-gray-400 flex items-center gap-2 flex-wrap">
@@ -90,8 +90,7 @@
                       </span>
                     </div>
                   </div>
-                  <i v-if="currentTask?.url === task.url"
-                    class="fas fa-play text-blue-300 flex-shrink-0 absolute right-2 bottom-2"></i>
+                  <AppIcon icon="fa-play" v-if="currentTask?.url === task.url" class="text-blue-300 flex-shrink-0 absolute right-2 bottom-2" />
                 </div>
               </div>
             </div>

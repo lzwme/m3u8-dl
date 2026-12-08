@@ -2,20 +2,20 @@
   <div v-if="isNativeApp" class="web-browser-container border border-gray-300 rounded-lg p-4 bg-white">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-lg font-semibold text-gray-800">
-        <i class="fas fa-globe mr-2"></i>{{ $t('webBrowser.title') }}
+        <AppIcon icon="fa-globe" class="mr-2" />{{ $t('webBrowser.title') }}
       </h3>
       <div class="flex gap-2">
         <button v-if="browserVisible" @click="hideBrowser"
-          class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm">
-          <i class="fas fa-eye-slash mr-1"></i>{{ $t('webBrowser.hideBrowser') }}
+          class="px-3 py-1 bg-gray-500 text-white rounded hover:bg-gray-600 text-sm inline-flex items-center">
+          <AppIcon icon="fa-eye-slash" class="mr-1" />{{ $t('webBrowser.hideBrowser') }}
         </button>
         <button v-else-if="currentUrl" @click="showBrowser"
-          class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-sm">
-          <i class="fas fa-eye mr-1"></i>{{ $t('webBrowser.showBrowser') }}
+          class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600 text-sm inline-flex items-center">
+          <AppIcon icon="fa-eye" class="mr-1" />{{ $t('webBrowser.showBrowser') }}
         </button>
         <button v-if="loading" @click="stopLoading"
-          class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm">
-          <i class="fas fa-stop mr-1"></i>{{ $t('webBrowser.stop') }}
+          class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm inline-flex items-center">
+          <AppIcon icon="fa-stop" class="mr-1" />{{ $t('webBrowser.stop') }}
         </button>
       </div>
     </div>
@@ -34,30 +34,30 @@
     <div v-if="currentUrl" class="mb-3 p-2 bg-gray-50 rounded border border-gray-200">
       <div class="flex items-center gap-2 mb-2">
         <button @click="goBack" :disabled="!canGoBack"
-          class="px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
           :title="$t('common.back')">
-          <i class="fas fa-arrow-left"></i>
+          <AppIcon icon="fa-arrow-left" />
         </button>
         <button @click="goForward" :disabled="!canGoForward"
-          class="px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          class="px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
           :title="$t('common.forward')">
-          <i class="fas fa-arrow-right"></i>
+          <AppIcon icon="fa-arrow-right" />
         </button>
-        <button @click="reload" class="px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-50"
+        <button @click="reload" class="px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-50 inline-flex items-center"
           :title="$t('common.refresh')">
-          <i class="fas fa-sync-alt"></i>
+          <AppIcon icon="fa-sync-alt" />
         </button>
         <div class="flex-1 text-xs text-gray-600 truncate ml-2" :title="currentUrl">
-          <i class="fas fa-link mr-1"></i>{{ currentUrl }}
+          <AppIcon icon="fa-link" class="mr-1" />{{ currentUrl }}
         </div>
       </div>
       <div v-if="pageTitle" class="text-xs text-gray-500">
-        <i class="fas fa-file-alt mr-1"></i>{{ pageTitle }}
+        <AppIcon icon="fa-file-alt" class="mr-1" />{{ pageTitle }}
       </div>
     </div>
 
     <div v-if="error" class="mb-3 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
-      <i class="fas fa-exclamation-circle mr-2"></i>{{ error }}
+      <AppIcon icon="fa-exclamation-circle" class="mr-2" />{{ error }}
     </div>
 
     <div v-if="m3u8List.length > 0" class="mt-4">
@@ -115,9 +115,9 @@
                 {{ $t('webBrowser.download') }}
               </button>
               <button @click.stop="deleteItem(index)"
-                class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm whitespace-nowrap"
+                class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm whitespace-nowrap inline-flex items-center"
                 :title="$t('common.delete')">
-                <i class="fas fa-trash"></i>
+                <AppIcon icon="fa-trash" />
               </button>
             </div>
           </div>

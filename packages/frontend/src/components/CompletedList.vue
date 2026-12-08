@@ -32,7 +32,7 @@
             class="px-2 sm:px-3 py-1 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center"
             :title="sortOrder === 'asc' ? $t('completedList.ascending') : $t('completedList.descending')"
           >
-            <i class="fas" :class="sortOrder === 'asc' ? 'fa-sort-up' : 'fa-sort-down'"></i>
+            <AppIcon :icon="sortOrder === 'asc' ? 'fa-sort-up' : 'fa-sort-down'" />
             <span class="ml-1 hidden sm:inline">{{ sortOrder === 'asc' ? $t('completedList.ascending') : $t('completedList.descending') }}</span>
           </button>
         </div>
@@ -44,7 +44,7 @@
             :class="showFavoritesOnly ? 'bg-yellow-100 text-yellow-700 hover:bg-yellow-200' : 'bg-gray-100 hover:bg-gray-200'"
             :title="$t('completedList.showFavorites')"
           >
-            <i :class="showFavoritesOnly ? 'fas fa-star' : 'far fa-star'"></i>
+            <AppIcon :icon="showFavoritesOnly ? 'fa-star' : 'far fa-star'" />
             <span class="ml-1 hidden sm:inline">{{ $t('completedList.favorites') }}</span>
           </button>
         </div>
@@ -56,7 +56,7 @@
             :placeholder="$t('completedList.searchPlaceholder')"
             @input="handleSearch"
           />
-          <i class="fas fa-search text-gray-400 flex-shrink-0"></i>
+          <AppIcon icon="fa-search" class="text-gray-400 flex-shrink-0" />
         </div>
       </div>
     </div>
@@ -69,9 +69,9 @@
       <div class="flex items-center space-x-2">
         <button
           @click="handleBatchDelete"
-          class="px-3 py-1 text-sm bg-red-500 hover:bg-red-600 text-white rounded"
+          class="px-3 py-1 text-sm bg-red-500 hover:bg-red-600 text-white rounded inline-flex items-center"
         >
-          <i class="fas fa-trash mr-1"></i>{{ $t('completedList.deleteSelected') }}
+          <AppIcon icon="fa-trash" class="mr-1" />{{ $t('completedList.deleteSelected') }}
         </button>
       </div>
       <span class="text-sm text-gray-700">{{ $t('completedList.selected', { count: selectedTasks.length }) }}</span>
@@ -127,48 +127,48 @@
                 <button
                   v-if="task.localVideo"
                   @click="localPlay(task)"
-                  class="text-green-600 hover:text-green-800"
+                  class="text-green-600 hover:text-green-800 inline-flex items-center"
                   :title="$t('completedList.play')"
                 >
-                  <i class="fas fa-play-circle"></i>
+                  <AppIcon icon="fa-play-circle" />
                 </button>
                 <button
                   v-if="task.status === 'error'"
                   @click="emit('resume', task.url)"
-                  class="text-green-600 hover:text-green-800"
+                  class="text-green-600 hover:text-green-800 inline-flex items-center"
                   :title="$t('taskItem.resume')"
                 >
-                  <i class="fas fa-redo"></i>
+                  <AppIcon icon="fa-redo" />
                 </button>
                 <button
                   @click="toggleTaskFavorite(task.url)"
-                  class="transition-colors"
+                  class="transition-colors inline-flex items-center"
                   :class="isTaskFavorite(task.url) ? 'text-yellow-500 hover:text-yellow-600' : 'text-gray-400 hover:text-yellow-500'"
                   :title="isTaskFavorite(task.url) ? $t('completedList.removeFavorite') : $t('completedList.addFavorite')"
                 >
-                  <i :class="isTaskFavorite(task.url) ? 'fas fa-star' : 'far fa-star'"></i>
+                  <AppIcon :icon="isTaskFavorite(task.url) ? 'fa-star' : 'far fa-star'" />
                 </button>
                 <button
                   @click="showTaskDetail(task)"
-                  class="text-blue-600 hover:text-blue-800"
+                  class="text-blue-600 hover:text-blue-800 inline-flex items-center"
                   :title="$t('completedList.viewDetail')"
                 >
-                  <i class="fas fa-info-circle"></i>
+                  <AppIcon icon="fa-info-circle" />
                 </button>
                 <button
                   v-if="task.status === 'done' && !task.errmsg"
                   @click="showRenameDialog(task)"
-                  class="text-purple-600 hover:text-purple-800"
+                  class="text-purple-600 hover:text-purple-800 inline-flex items-center"
                   :title="$t('completedList.rename')"
                 >
-                  <i class="fas fa-edit"></i>
+                  <AppIcon icon="fa-edit" />
                 </button>
                 <button
                   @click="deleteTask(task.url)"
-                  class="text-red-600 hover:text-red-800"
+                  class="text-red-600 hover:text-red-800 inline-flex items-center"
                   :title="$t('completedList.delete')"
                 >
-                  <i class="fas fa-trash"></i>
+                  <AppIcon icon="fa-trash" />
                 </button>
               </div>
             </td>
@@ -198,7 +198,7 @@
           <tr v-if="paginatedTasks.length === 0">
             <td colspan="6" class="px-4 py-8 text-center text-gray-500">
               <div class="flex flex-col items-center">
-                <i class="fas fa-inbox text-4xl mb-2 text-gray-300"></i>
+                <AppIcon icon="fa-inbox" class="text-4xl mb-2 text-gray-300" />
                 <p>{{ $t('completedList.noCompletedTasks') }}</p>
               </div>
             </td>
@@ -235,18 +235,18 @@
           <button
             @click="goToFirstPage"
             :disabled="currentPage === 1"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
             :title="$t('completedList.firstPage')"
           >
-            <i class="fas fa-angle-double-left"></i>
+            <AppIcon icon="fa-angle-double-left" />
           </button>
           <button
             @click="goToPreviousPage"
             :disabled="currentPage === 1"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
             :title="$t('completedList.previousPage')"
           >
-            <i class="fas fa-angle-left"></i>
+            <AppIcon icon="fa-angle-left" />
           </button>
           <div class="flex items-center space-x-1">
             <input
@@ -268,18 +268,18 @@
           <button
             @click="goToNextPage"
             :disabled="currentPage === totalPages"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
             :title="$t('completedList.nextPage')"
           >
-            <i class="fas fa-angle-right"></i>
+            <AppIcon icon="fa-angle-right" />
           </button>
           <button
             @click="goToLastPage"
             :disabled="currentPage === totalPages"
-            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-2 py-1 text-sm bg-white border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center"
             :title="$t('completedList.lastPage')"
           >
-            <i class="fas fa-angle-double-right"></i>
+            <AppIcon icon="fa-angle-double-right" />
           </button>
         </div>
       </div>

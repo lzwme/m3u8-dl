@@ -8,7 +8,7 @@
       <div class="p-6">
         <div class="flex items-center mb-4">
           <div class="flex-shrink-0 w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center mr-3">
-            <i class="fas fa-exclamation-triangle text-yellow-600"></i>
+            <AppIcon icon="fa-exclamation-triangle" class="text-yellow-600" />
           </div>
           <div>
             <h2 class="text-xl font-semibold text-gray-900">{{ title }}</h2>

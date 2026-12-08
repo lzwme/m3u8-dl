@@ -5,8 +5,8 @@
       <div class="flex justify-between items-center p-2 md:p-4 border-b">
         <h2 class="text-lg md:text-xl font-semibold">{{ $t('taskDetail.title') }}</h2>
         <button @click="close"
-          class="text-gray-500 hover:text-gray-700 transition-colors p-1.5 md:p-2 rounded-lg hover:bg-gray-100">
-          <i class="fas fa-times"></i>
+          class="text-gray-500 hover:text-gray-700 transition-colors p-1.5 md:p-2 rounded-lg hover:bg-gray-100 inline-flex items-center">
+          <AppIcon icon="fa-times" />
         </button>
       </div>
       <div class="overflow-y-auto p-2 md:p-4 flex-1">
@@ -87,9 +87,9 @@
                 {{ task.url }}
               </div>
               <button @click="copy(task.url)"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm"
+                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
                 :title="$t('taskDetail.copy')">
-                <i class="fas fa-copy"></i>
+                <AppIcon icon="fa-copy" />
               </button>
             </div>
           </div>
@@ -102,9 +102,9 @@
               </div>
               <button v-if="task.localVideo || task.options?.saveDir"
                 @click="copy(task.localVideo || task.options?.saveDir || '')"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm"
+                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
                 :title="$t('taskDetail.copy')">
-                <i class="fas fa-copy"></i>
+                <AppIcon icon="fa-copy" />
               </button>
             </div>
           </div>
@@ -116,15 +116,15 @@
                 {{ task.cacheDir }}
               </div>
               <button @click="copy(task.cacheDir || '')"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm"
+                class="px-2 py-1.5 md:px-3 md:py-2 bg-blue-500 hover:bg-blue-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
                 :title="$t('taskDetail.copy')">
-                <i class="fas fa-copy"></i>
+                <AppIcon icon="fa-copy" />
               </button>
               <button v-if="isNativeApp"
                 @click="openFolder(task.cacheDir || '')"
-                class="px-2 py-1.5 md:px-3 md:py-2 bg-green-500 hover:bg-green-600 text-white rounded transition-colors flex-shrink-0 text-sm"
+                class="px-2 py-1.5 md:px-3 md:py-2 bg-green-500 hover:bg-green-600 text-white rounded transition-colors flex-shrink-0 text-sm inline-flex items-center"
                 :title="$t('taskDetail.openFolder')">
-                <i class="fas fa-folder-open"></i>
+                <AppIcon icon="fa-folder-open" />
               </button>
             </div>
           </div>

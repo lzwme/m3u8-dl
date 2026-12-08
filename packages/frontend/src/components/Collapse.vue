@@ -9,7 +9,7 @@
         <!-- 左侧图标插槽 -->
         <slot name="icon">
           <div v-if="icon" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center mr-2 sm:mr-3" :class="iconBgClass">
-            <i :class="icon" class="text-white text-[10px] sm:text-sm"></i>
+            <AppIcon :icon="icon" class="text-white text-[10px] sm:text-sm" />
           </div>
         </slot>
         <!-- 标题 -->
@@ -18,11 +18,11 @@
         </span>
       </div>
       <!-- 右侧折叠指示器 -->
-      <i
-        :class="isExpanded ? 'fas fa-chevron-up' : 'fas fa-chevron-down'"
+      <AppIcon
+        :icon="isExpanded ? 'fa-chevron-up' : 'fa-chevron-down'"
         class="text-gray-400 text-[10px] sm:text-xs transition-transform duration-200"
         :style="{ transform: isExpanded ? 'rotate(0deg)' : 'rotate(0deg)' }"
-      ></i>
+      />
     </button>
 
     <!-- 折叠内容 -->

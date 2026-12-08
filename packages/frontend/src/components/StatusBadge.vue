@@ -1,7 +1,7 @@
 <template>
   <span :class="badgeClass" class="px-2 py-0.5 rounded text-xs font-medium">
     {{ statusText }}
-    <i v-if="status === 'error' && errmsg" class="fas fa-info-circle ml-1"></i>
+    <AppIcon icon="fa-info-circle" v-if="status === 'error' && errmsg" class="ml-1" />
   </span>
 </template>
 

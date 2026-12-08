@@ -8,7 +8,7 @@
       <div class="p-6">
         <div class="flex items-center mb-4">
           <div class="flex-shrink-0 w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center mr-3">
-            <i class="fas fa-edit text-purple-600"></i>
+            <AppIcon icon="fa-edit" class="text-purple-600" />
           </div>
           <div>
             <h2 class="text-xl font-semibold text-gray-900">{{ $t('completedList.renameTitle') }}</h2>

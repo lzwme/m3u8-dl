@@ -3,8 +3,8 @@
     <div class="bg-white rounded-lg p-3 sm:p-6 max-w-4xl w-full max-h-[98vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-2 sm:mb-6">
         <h2 class="text-base sm:text-lg text-center w-full font-semibold">{{ $t('newDownload.title') }}</h2>
-        <button @click="close" class="text-gray-500 hover:text-gray-700 p-1.5 sm:p-2">
-          <i class="fas fa-times text-sm sm:text-base"></i>
+        <button @click="close" class="text-gray-500 hover:text-gray-700 p-1.5 sm:p-2 inline-flex items-center">
+          <AppIcon icon="fa-times" class="text-sm sm:text-base" />
         </button>
       </div>
 
@@ -14,7 +14,7 @@
           <!-- 视频链接输入 - 核心功能区域 -->
           <div class="relative">
             <div class="absolute -top-0.5 -left-0.5 sm:-top-2 sm:-left-2 bg-blue-500 text-white text-xs px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-full z-10">
-              <i class="fas fa-star sm:mr-1 text-[10px] sm:text-xs"></i>
+              <AppIcon icon="fa-star" class="sm:mr-1 text-[10px] sm:text-xs" />
               <span class="hidden sm:inline">{{ $t('newDownload.coreFeature') }}</span>
             </div>
             <div
@@ -24,7 +24,7 @@
                 <div
                   class="w-7 h-7 sm:w-10 sm:h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center mr-2 sm:mr-3 shadow-md"
                 >
-                  <i class="fas fa-link text-white text-xs sm:text-base"></i>
+                  <AppIcon icon="fa-link" class="text-white text-xs sm:text-base" />
                 </div>
                 <div class="flex-1">
                   <label class="block text-xs sm:text-sm sm:text-base font-bold text-gray-800">
@@ -48,11 +48,11 @@
               <div class="mt-1.5 sm:mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-0">
                 <div class="flex items-center space-x-1.5 sm:space-x-3">
                   <p class="text-xs text-gray-600 flex items-center">
-                    <i class="fas fa-info-circle text-blue-500 mr-1"></i>
+                    <AppIcon icon="fa-info-circle" class="text-blue-500 mr-1" />
                     <span class="sm:inline">{{ $t('newDownload.videoLinksHint') }}</span>
                   </p>
-                  <button @click="showUrlHelp = !showUrlHelp" class="text-xs text-blue-500 hover:text-blue-700 transition-colors p-1" title="{{ $t('newDownload.formatHelp') }}">
-                    <i class="fas fa-question-circle"></i>
+                  <button @click="showUrlHelp = !showUrlHelp" class="text-xs text-blue-500 hover:text-blue-700 transition-colors p-1 inline-flex items-center" :title="$t('newDownload.formatHelp')">
+                    <AppIcon icon="fa-question-circle" />
                     <span class="hidden sm:inline ml-1">{{ $t('newDownload.formatHelp') }}</span>
                   </button>
                 </div>
@@ -60,19 +60,19 @@
                   <button
                     v-if="downloadUrls.trim()"
                     @click="smartFormatUrls"
-                    class="text-xs text-green-600 hover:text-green-800 transition-colors whitespace-nowrap p-1"
+                    class="text-xs text-green-600 hover:text-green-800 transition-colors whitespace-nowrap p-1 inline-flex items-center"
                     :title="$t('newDownload.formatButton')"
                   >
-                    <i class="fas fa-magic"></i>
+                    <AppIcon icon="fa-magic" />
                     <span class="sm:inline ml-1">{{ $t('newDownload.formatButton') }}</span>
                   </button>
                   <button
                     v-if="downloadUrls.trim()"
                     @click="downloadUrls = ''"
-                    class="text-xs text-red-500 hover:text-red-700 transition-colors whitespace-nowrap p-1"
+                    class="text-xs text-red-500 hover:text-red-700 transition-colors whitespace-nowrap p-1 inline-flex items-center"
                     :title="$t('newDownload.clearButton')"
                   >
-                    <i class="fas fa-times-circle"></i>
+                    <AppIcon icon="fa-times-circle" />
                     <span class="sm:inline ml-1">{{ $t('newDownload.clearButton') }}</span>
                   </button>
                 </div>
@@ -89,7 +89,7 @@
             >
                 <div v-if="showUrlHelp" class="mt-1.5 p-1.5 sm:p-3 bg-blue-50 border border-blue-200 rounded-lg">
                   <p class="text-[10px] sm:text-xs text-blue-800 font-medium mb-1 sm:mb-2">
-                    <i class="fas fa-info-circle mr-1"></i>
+                    <AppIcon icon="fa-info-circle" class="mr-1" />
                     {{ $t('newDownload.urlHelpTitle') }}
                   </p>
                   <ul class="text-[10px] sm:text-xs text-blue-700 space-y-0.5 sm:space-y-1 ml-2 sm:ml-4">
@@ -109,7 +109,7 @@
             <div class="bg-white border border-gray-200 rounded-lg p-2.5 sm:p-4 shadow-sm">
               <div class="flex items-center mb-1.5 sm:mb-3">
                 <div class="w-5 h-5 sm:w-8 sm:h-8 bg-green-100 rounded-lg flex items-center justify-center mr-1.5 sm:mr-3">
-                  <i class="fas fa-video text-green-600 text-[10px] sm:text-sm"></i>
+                  <AppIcon icon="fa-video" class="text-green-600 text-[10px] sm:text-sm" />
                 </div>
                 <h3 class="text-[10px] sm:text-sm font-bold text-gray-700">{{ $t('newDownload.videoName') }}</h3>
               </div>
@@ -124,7 +124,7 @@
                 </div>
               </div>
               <p class="mt-1 sm:mt-2 text-xs text-gray-500 bg-green-50 p-1 sm:p-2 rounded border border-green-100">
-                <i class="fas fa-lightbulb text-green-500 mr-1 text-[10px]"></i>
+                <AppIcon icon="fa-lightbulb" class="text-green-500 mr-1 text-[10px]" />
                 <span class="sm:inline">{{ $t('newDownload.videoNameHint') }}</span>
               </p>
             </div>
@@ -133,7 +133,7 @@
             <div class="bg-white border border-gray-200 rounded-lg p-2.5 sm:p-4 shadow-sm">
               <div class="flex items-center mb-1.5 sm:mb-3">
                 <div class="w-5 h-5 sm:w-8 sm:h-8 bg-yellow-100 rounded-lg flex items-center justify-center mr-1.5 sm:mr-3">
-                  <i class="fas fa-folder text-yellow-600 text-[10px] sm:text-sm"></i>
+                  <AppIcon icon="fa-folder" class="text-yellow-600 text-[10px] sm:text-sm" />
                 </div>
                 <h3 class="text-[10px] sm:text-sm font-bold text-gray-700">{{ $t('newDownload.storageSettings') }}</h3>
               </div>
@@ -143,10 +143,10 @@
                     <label class="block text-xs font-medium text-gray-600">{{ $t('newDownload.saveDir') }}</label>
                     <button
                       @click="saveDir = configStore.config.saveDir || ''"
-                      class="text-xs text-blue-500 hover:text-blue-700 transition-colors p-1"
+                      class="text-xs text-blue-500 hover:text-blue-700 transition-colors p-1 inline-flex items-center"
                       :title="$t('newDownload.resetToDefault')"
                     >
-                      <i class="fas fa-undo"></i>
+                      <AppIcon icon="fa-undo" />
                       <span class="sm:inline ml-1">{{ $t('newDownload.reset') }}</span>
                     </button>
                   </div>
@@ -163,7 +163,7 @@
           <!-- 基本设置区域 - 可折叠 -->
           <Collapse
             :title="$t('newDownload.basicSettings')"
-            icon="fas fa-sliders-h"
+            icon="fa-sliders-h"
             icon-bg-class="bg-gray-600"
             wrapper-class=""
             button-class="hover:bg-white/50"
@@ -195,15 +195,15 @@
               ></textarea>
               <div class="flex items-center justify-between mt-1 gap-2">
                 <p class="text-[10px] sm:text-xs text-gray-500">
-                  <i class="fas fa-info-circle mr-1 text-gray-400"></i>
+                  <AppIcon icon="fa-info-circle" class="mr-1 text-gray-400" />
                   <span>{{ $t('newDownload.headersHint') }}</span>
                 </p>
                 <button
                   @click="saveAsDefaultHeaders"
-                  class="text-xs text-blue-500 hover:text-blue-700 transition-colors whitespace-nowrap p-1"
+                  class="text-xs text-blue-500 hover:text-blue-700 transition-colors whitespace-nowrap p-1 inline-flex items-center"
                   :title="$t('newDownload.saveAsDefaultHint')"
                 >
-                  <i class="fas fa-save"></i>
+                  <AppIcon icon="fa-save" />
                   <span class="sm:inline ml-1">{{ $t('newDownload.saveAsDefault') }}</span>
                 </button>
               </div>
@@ -216,7 +216,7 @@
                 :placeholder="$t('newDownload.ignoreSegmentsPlaceholder')"
               />
               <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">
-                <i class="fas fa-scissors text-gray-400 mr-1 text-[10px]"></i>
+                <AppIcon icon="fa-scissors" class="text-gray-400 mr-1 text-[10px]" />
                 <span class="sm:inline">{{ $t('newDownload.ignoreSegmentsHint') }}</span>
               </p>
             </div>
@@ -227,7 +227,7 @@
         <div class="mt-3 sm:mt-4">
           <Collapse
             :title="$t('newDownload.advancedOptions')"
-            icon="fas fa-sliders-h"
+            icon="fa-sliders-h"
             icon-bg-class="bg-gray-600"
             wrapper-class=""
             button-class="hover:bg-white/50"
@@ -240,7 +240,7 @@
             <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-lg overflow-hidden shadow-sm">
               <div class="flex items-center mb-2 sm:mb-3 p-2">
                 <div class="w-7 h-7 sm:w-8 sm:h-8 bg-amber-500 rounded-full flex items-center justify-center mr-2 sm:mr-3">
-                  <i class="fas fa-search text-white text-[10px] sm:text-sm"></i>
+                  <AppIcon icon="fa-search" class="text-white text-[10px] sm:text-sm" />
                 </div>
                 <h4 class="text-xs sm:text-sm font-bold text-gray-700">{{ $t('newDownload.urlExtraction') }}</h4>
               </div>
@@ -256,9 +256,9 @@
                   <button
                     @click="extractUrls"
                     :disabled="extracting"
-                    class="px-3 sm:px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg hover:from-amber-600 hover:to-orange-600 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-all duration-200 transform hover:scale-105 disabled:transform-none text-xs sm:text-sm"
+                    class="px-3 sm:px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg hover:from-amber-600 hover:to-orange-600 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-all duration-200 transform hover:scale-105 disabled:transform-none text-xs sm:text-sm inline-flex items-center"
                   >
-                    <i class="fas fa-download mr-1 sm:mr-2"></i>
+                    <AppIcon icon="fa-download" class="mr-1 sm:mr-2" />
                     {{ extracting ? $t('newDownload.extracting') : $t('newDownload.extract') }}
                   </button>
                 </div>
@@ -269,7 +269,7 @@
                     :placeholder="$t('newDownload.subUrlRegex')"
                   />
                   <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-600 flex items-start">
-                    <i class="fas fa-lightbulb text-amber-400 mr-1 mt-0.5 text-[10px]"></i>
+                    <AppIcon icon="fa-lightbulb" class="text-amber-400 mr-1 mt-0.5 text-[10px]" />
                     <span class="sm:inline">{{ $t('newDownload.subUrlRegexHint') }}</span>
                   </p>
                 </div>

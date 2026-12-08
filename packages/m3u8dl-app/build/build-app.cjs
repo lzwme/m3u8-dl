@@ -86,6 +86,7 @@ const T = {
         electronVersion: appPkg.devDependencies.electron,
         copyright: `Copyright © ${new Date().getFullYear()} \${author}`,
         compression: 'maximum',
+        electronLanguages: ['zh-CN', 'en-US'],
         electronDownload: {
           mirror:
             process.env.ELECTRON_MIRROR ||
@@ -99,7 +100,7 @@ const T = {
         },
         files: [
           '**\/*',
-           '!**/*.[mM][dD]',
+          '!**/*.[mM][dD]',
           '!**/*.map',
           '!**/*/tsconfig*.json',
           '!**/{LICENSE,LICENSE.txt,license,tsconfig.json}',
@@ -196,15 +197,6 @@ const T = {
           ],
           maintainer: 'renxia <l@lzw.me>',
           category: 'Utility',
-        },
-        afterPack: async context => {
-          // 删除不必要的语言
-          const localeDir = path.resolve(context.appOutDir, 'locales');
-          if (fs.existsSync(localeDir)) {
-            fs.readdirSync(localeDir).forEach(file => {
-              if (!file.startsWith('zh-CN')) fs.unlinkSync(path.resolve(localeDir, file)); // !file.startsWith('en') &&
-            });
-          }
         },
       },
     });

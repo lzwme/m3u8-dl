@@ -1,3 +1,5 @@
+import { renderIconSvg } from './iconify';
+
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
 export interface ToastOptions {
@@ -11,10 +13,17 @@ export interface ToastOptions {
 }
 
 const iconMap: Record<ToastType, string> = {
-  success: 'fa-check-circle text-green-600',
-  error: 'fa-times-circle text-red-600',
-  warning: 'fa-exclamation-triangle text-yellow-600',
-  info: 'fa-info-circle text-blue-500',
+  success: 'fa-check-circle',
+  error: 'fa-times-circle',
+  warning: 'fa-exclamation-triangle',
+  info: 'fa-info-circle',
+};
+
+const iconColorMap: Record<ToastType, string> = {
+  success: 'text-green-600',
+  error: 'text-red-600',
+  warning: 'text-yellow-600',
+  info: 'text-blue-500',
 };
 
 export function toast(options: ToastOptions | string) {
@@ -31,8 +40,9 @@ export function toast(options: ToastOptions | string) {
     setTimeout(() => toastEl.remove(), 300);
   };
 
-  const icon = document.createElement('i');
-  icon.className = `custom-toast-icon mr-2 fa ${iconMap[type]}`;
+  const icon = document.createElement('span');
+  icon.className = `custom-toast-icon inline-flex items-center mr-2 ${iconColorMap[type]}`;
+  icon.innerHTML = renderIconSvg(iconMap[type]);
 
   const text = document.createElement('span');
   text.className = 'break-all';
@@ -52,8 +62,9 @@ export function toast(options: ToastOptions | string) {
     toastEl.appendChild(action);
   }
 
-  const closeIcon = document.createElement('i');
-  closeIcon.className = 'custom-toast-close fa fa-close fixed right-2 cursor-pointer text-lg';
+  const closeIcon = document.createElement('span');
+  closeIcon.className = 'custom-toast-close fixed right-2 cursor-pointer text-lg';
+  closeIcon.innerHTML = renderIconSvg('fa-close');
   closeIcon.addEventListener('click', close);
   toastEl.appendChild(closeIcon);
 

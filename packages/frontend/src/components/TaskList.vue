@@ -4,54 +4,61 @@
       <div class="flex justify-between items-center">
         <h2 class="text-xl font-semibold">{{ $t('taskList.title') }}</h2>
         <div class="flex space-x-2">
-          <button
+          <ActionButton
+            variant="solid"
+            color="blue"
+            icon="fa-plus"
+            :text="$t('taskList.new')"
             @click="$emit('new-download')"
-            class="px-3 py-1 text-sm bg-blue-500 hover:bg-blue-600 text-white rounded"
-          >
-            <i class="fas fa-plus mr-1"></i>{{ $t('taskList.new') }}
-          </button>
-          <button
+          />
+          <ActionButton
             v-if="selectedTasks.length > 0"
+            variant="solid"
+            color="yellow"
+            icon="fa-pause"
+            :text="$t('taskList.pauseSelected')"
             @click="$emit('pause', selectedTasks)"
-            class="px-3 py-1 text-sm bg-yellow-500 text-white rounded hover:bg-yellow-600"
-          >
-            <i class="fas fa-pause mr-1"></i>{{ $t('taskList.pauseSelected') }}
-          </button>
-          <button
+          />
+          <ActionButton
             v-if="selectedTasks.length > 0"
+            variant="solid"
+            color="green"
+            icon="fa-play"
+            :text="$t('taskList.resumeSelected')"
             @click="$emit('resume', selectedTasks)"
-            class="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600"
-          >
-            <i class="fas fa-play mr-1"></i>{{ $t('taskList.resumeSelected') }}
-          </button>
-          <button
+          />
+          <ActionButton
             v-if="selectedTasks.length > 0"
+            variant="solid"
+            color="red"
+            icon="fa-trash"
+            :text="$t('taskList.deleteSelected')"
             @click="$emit('delete', selectedTasks)"
-            class="px-3 py-1 text-sm bg-red-500 text-white rounded hover:bg-red-600"
-          >
-            <i class="fas fa-trash mr-1"></i>{{ $t('taskList.deleteSelected') }}
-          </button>
-          <button
+          />
+          <ActionButton
             v-if="selectedTasks.length === 0"
+            variant="solid"
+            color="yellow"
+            icon="fa-pause"
+            :text="$t('taskList.pauseAll')"
             @click="$emit('pause', 'all')"
-            class="px-3 py-1 text-sm bg-yellow-500 text-white rounded hover:bg-yellow-600"
-          >
-            <i class="fas fa-pause mr-1"></i>{{ $t('taskList.pauseAll') }}
-          </button>
-          <button
+          />
+          <ActionButton
             v-if="selectedTasks.length === 0"
+            variant="solid"
+            color="green"
+            icon="fa-play"
+            :text="$t('taskList.resumeAll')"
             @click="$emit('resume', 'all')"
-            class="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600"
-          >
-            <i class="fas fa-play mr-1"></i>{{ $t('taskList.resumeAll') }}
-          </button>
-          <button
+          />
+          <ActionButton
             v-if="selectedTasks.length === 0"
+            variant="solid"
+            color="red"
+            icon="fa-trash"
+            :text="$t('taskList.clearQueue')"
             @click="$emit('clear-queue')"
-            class="px-3 py-1 text-sm bg-red-500 text-white rounded hover:bg-red-600"
-          >
-            <i class="fas fa-trash mr-1"></i>{{ $t('taskList.clearQueue') }}
-          </button>
+          />
         </div>
       </div>
       <div class="mt-4 flex items-center space-x-4">
@@ -64,7 +71,7 @@
               :placeholder="$t('taskList.searchPlaceholder')"
               :aria-label="$t('taskList.searchLabel')"
             />
-            <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+            <AppIcon icon="fa-search" class="absolute left-3 top-3 text-gray-400" />
           </div>
         </div>
         <div class="flex items-center space-x-2">
@@ -84,11 +91,11 @@
           </select>
           <button
             @click="clearFilters"
-            class="px-3 py-2 text-gray-600 hover:text-gray-800"
+            class="px-3 py-2 text-gray-600 hover:text-gray-800 inline-flex items-center"
             :title="$t('taskList.clearFilters')"
             :aria-label="$t('taskList.clearFilters')"
           >
-            <i class="fas fa-times"></i>
+            <AppIcon icon="fa-times" />
           </button>
         </div>
       </div>
@@ -111,15 +118,15 @@
           </span>
         </div>
         <div class="flex items-center">
-          <i class="fas fa-tasks text-blue-600 mr-1"></i>
+          <AppIcon icon="fa-tasks" class="text-blue-600 mr-1" />
           <span>{{ $t('taskList.total') }}: {{ filteredTasks.length }}</span>
         </div>
         <div class="flex items-center">
-          <i class="fas fa-clock text-yellow-500 mr-1"></i>
+          <AppIcon icon="fa-clock" class="text-yellow-500 mr-1" />
           <span>{{ $t('taskList.pending') }}: {{ queueStatus.queueLength }}</span>
         </div>
         <div class="flex items-center">
-          <i class="fas fa-download text-green-500 mr-1"></i>
+          <AppIcon icon="fa-download" class="text-green-500 mr-1" />
           <span>{{ $t('taskList.downloading') }}: {{ queueStatus.activeDownloads.length }}</span>
         </div>
       </div>
@@ -153,6 +160,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useTasksStore } from '@/stores/tasks';
+import ActionButton from './ActionButton.vue';
 import TaskItem from './TaskItem.vue';
 import EmptyState from './EmptyState.vue';
 import type { DownloadTask } from '@/types/task';

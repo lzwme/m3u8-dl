@@ -51,9 +51,9 @@
               <button
                 v-if="!serverInfo.appUpdateMessage"
                 @click="handleCheckVersion"
-                class="px-2 py-1 text-sm bg-green-600 hover:bg-green-700 text-white rounded"
+                class="px-2 py-1 text-sm bg-green-600 hover:bg-green-700 text-white rounded inline-flex items-center"
               >
-                <i class="fas fa-check mr-1"></i>{{ $t('about.checkVersion') }}
+                <AppIcon icon="fa-check" class="mr-1" />{{ $t('about.checkVersion') }}
               </button>
               <span v-if="serverInfo.newVersion" class="text-red-600 ml-2"
                 >{{ $t('about.newVersionFound', { version: serverInfo.newVersion }) }}</span
