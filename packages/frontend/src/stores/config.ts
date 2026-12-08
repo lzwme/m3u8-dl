@@ -15,6 +15,7 @@ export const useConfigStore = defineStore('config', () => {
     maxDownloads: 3,
     maxFailedRatio: 0,
     ffmpegPath: '',
+    ffmpegMirrorPrefix: '',
     // 全局默认请求头，新建任务时自动带上
     headers: '',
     // 代理配置默认值

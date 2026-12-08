@@ -99,6 +99,8 @@ export interface ServerConfig {
   convert: boolean;
   /** 允许合并已有分片的失败比例（0-1），0 表示必须全部分片成功才合并 */
   maxFailedRatio?: number;
+  /** 自定义 ffmpeg 国内加速前缀，用于拼接 ffmpeg-static 官方下载地址 */
+  ffmpegMirrorPrefix?: string;
   showPreview: boolean;
   showLocalPlay: boolean;
   maxDownloads: number;
@@ -109,6 +111,41 @@ export interface ServerConfig {
   proxyMode?: 'custom' | 'system' | 'disabled';
   proxyUrl?: string;
   noProxy?: string;
+}
+
+/** ffmpeg 下载源 */
+export interface FfmpegSource {
+  id: string;
+  label: string;
+  /** 地址模板，含 {release} 与 {filename} 占位符 */
+  url: string;
+}
+
+/** ffmpeg 检测状态 */
+export interface FfmpegStatus {
+  available: boolean;
+  /** 解析到的 ffmpeg 版本，如 6.1.1 */
+  version: string;
+  /** 当前生效的可执行文件路径 */
+  path: string;
+  /** 路径来源：配置指定 / 应用托管 / 系统 PATH / 未找到 */
+  source: 'configured' | 'managed' | 'system' | 'none';
+  /** 应用托管目录中的 ffmpeg 路径（用于提示下载位置） */
+  managedPath: string;
+  managedExists: boolean;
+  /** 内置安装器对应的 ffmpeg-static 发布版本 */
+  targetVersion: string;
+}
+
+/** ffmpeg 下载进度。通过 WebSocket `ffmpegProgress` 消息广播 */
+export interface FfmpegProgress {
+  status: 'downloading' | 'decompressing' | 'done' | 'error';
+  percent: number;
+  downloaded: number;
+  size: number;
+  speed: number;
+  source?: string;
+  message?: string;
 }
 
 /** REST API 统一响应结构 */

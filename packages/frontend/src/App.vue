@@ -10,8 +10,10 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, provide, watch, nextTick } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useConfigStore } from '@/stores/config';
+import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket, reconnectWithToken } from '@/composables/useWebSocket';
 import { useVersionCheck } from '@/composables/useVersionCheck';
 import PasswordDialog from '@/components/PasswordDialog.vue';
@@ -22,6 +24,8 @@ import { DownloadTaskOptions } from './types/task';
 const route = useRoute();
 const router = useRouter();
 const configStore = useConfigStore();
+const ffmpegStore = useFfmpegStore();
+const { t } = useI18n();
 const { checkNewVersion } = useVersionCheck();
 let wsDisconnect: (() => void) | null = null;
 const showPasswordDialog = ref(false);
@@ -163,6 +167,27 @@ onMounted(async () => {
 
   // 应用初始化后检测新版本。延迟一下，避免与 WebSocket 连接冲突
   setTimeout(() => checkNewVersion(false), 5000);
+
+  // ffmpeg 为可选组件：异步检测，缺失时给一次温和提示，不阻塞下载
+  setTimeout(async () => {
+    if (sessionStorage.getItem('m3u8dl-ffmpeg-hint-dismissed') === '1') return;
+    try {
+      const status = await ffmpegStore.loadStatus();
+      if (status.available) return;
+      toast({
+        type: 'warning',
+        text: t('config.ffmpeg.startupHint'),
+        actionLabel: t('config.ffmpeg.goSettings'),
+        duration: 8000,
+        onAction: () => {
+          sessionStorage.setItem('m3u8dl-ffmpeg-hint-dismissed', '1');
+          void router.push('/page/config');
+        },
+      });
+    } catch (error) {
+      console.warn('[App] ffmpeg status check failed:', error);
+    }
+  }, 2500);
 });
 
 onUnmounted(() => {

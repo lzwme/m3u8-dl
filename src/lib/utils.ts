@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, type Stats, statSync } from 'node:fs';
 import { access, constants } from 'node:fs/promises';
 import type { OutgoingHttpHeaders } from 'node:http';
 import { resolve } from 'node:path';
-import { color, execSync, NLogger, Request, retry, toLowcaseKeyObject } from '@lzwme/fe-utils';
+import { color, NLogger, Request, retry, toLowcaseKeyObject } from '@lzwme/fe-utils';
 import type { M3u8ByteRange } from '../types/m3u8.js';
 
 export const request = new Request({
@@ -108,12 +109,18 @@ export const getRetry = <T = string>(url: string, headers?: OutgoingHttpHeaders 
 export const logger = NLogger.getLogger('[M3U8-DL]', { color });
 
 const ffmpegTestCache: Record<string, boolean> = {};
+
+/** 清除 ffmpeg 可用性缓存。安装新 ffmpeg 或用户修改路径后必须调用，否则本次进程仍认为不可用。 */
+export function clearFfmpegTestCache(ffmpegBin?: string) {
+  if (ffmpegBin) delete ffmpegTestCache[ffmpegBin];
+  else Object.keys(ffmpegTestCache).forEach(key => delete ffmpegTestCache[key]);
+}
+
 export function isSupportFfmpeg(ffmpegBin: string) {
   if (!(ffmpegBin in ffmpegTestCache)) {
-    // execSync 只返回 stdout（Buffer/string），并不存在 stderr 属性，
-    // 因此不能用 `execSync(...).stderr === ''` 判断，否则恒为 false，ffmpeg 永远不会被启用
+    // 用 execFileSync 而非 execSync 拼接命令：路径含空格/中文时避免被 shell 拆词
     try {
-      execSync(`${ffmpegBin} -version`);
+      execFileSync(ffmpegBin, ['-version'], { stdio: 'ignore', timeout: 8000 });
       ffmpegTestCache[ffmpegBin] = true;
     } catch {
       ffmpegTestCache[ffmpegBin] = false;

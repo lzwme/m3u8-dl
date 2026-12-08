@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useServerStore } from '@/stores/server';
 import { useTasksStore } from '@/stores/tasks';
 import type { DownloadTask } from '@/types/task';
@@ -109,6 +110,12 @@ function _connect(token: string) {
           if (data) {
             tasksStore.queueStatus = data;
           }
+          break;
+        case 'ffmpegProgress':
+          if (data) useFfmpegStore().applyProgress(data);
+          break;
+        case 'ffmpegStatus':
+          if (data) useFfmpegStore().applyStatus(data);
           break;
       }
     } catch (error) {

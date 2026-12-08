@@ -5,14 +5,25 @@ import { assign, concurrency, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils'
 import { cyan, gray, green, red } from 'console-log-colors';
 import type { Express, Request } from 'express';
 import type { WebSocketServer } from 'ws';
+import {
+  buildSourceUrl,
+  downloadFfmpeg,
+  FFMPEG_RELEASE,
+  FFMPEG_SOURCES,
+  getCustomMirrorSource,
+  getFfmpegVersion,
+  getLatestFfmpegRelease,
+  getManagedFfmpegPath,
+  getFfmpegStatus as probeFfmpegStatus,
+} from '../lib/ffmpeg-manager.js';
 import { fileDownload } from '../lib/file-download.js';
 import { formatOptions } from '../lib/format-options.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
 import { getLang, LANG_CODES, t } from '../lib/i18n.js';
 import { initProxy } from '../lib/init-proxy.js';
 import { m3u8DLStop, m3u8Download } from '../lib/m3u8-download.js';
-import { checkFileExists, headersToText, logger, resolveHeaders } from '../lib/utils.js';
-import type { ServerInfo, TaskItem } from '../types/contract.js';
+import { checkFileExists, clearFfmpegTestCache, headersToText, logger, resolveHeaders } from '../lib/utils.js';
+import type { FfmpegProgress, ServerInfo, TaskItem } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
 
@@ -43,6 +54,23 @@ interface CacheItem extends Omit<TaskItem, 'options' | 'dlOptions'> {
 const rootDir = resolve(__dirname, '../..');
 /** 队列落盘最小间隔：批量任务/分片进度会高频触发变更，窗口内合并为一次写 */
 const CACHE_SAVE_INTERVAL = 1000;
+
+/** 是否为系统命令名（如 `ffmpeg`）：无路径分隔符的单个词。用于区分「命令名」与「文件路径」两种 ffmpegPath 写法。 */
+function isCommandName(value: string) {
+  return !/[\\/]/.test(value) && /^[\w.-]+$/.test(value);
+}
+
+/** 组装 ffmpeg 下载源：自定义加速前缀优先，其后为内置镜像与官方源。返回的 url 已按 release 展开。 */
+function resolveFfmpegSources(
+  mirrorPrefix: string,
+  release = FFMPEG_RELEASE,
+  selectedId?: string
+): Array<{ id: string; label: string; url: string }> {
+  const custom = getCustomMirrorSource(mirrorPrefix);
+  const all = [...(custom ? [custom] : []), ...FFMPEG_SOURCES];
+  const ordered = selectedId ? [all.find(source => source.id === selectedId), ...all.filter(source => source.id !== selectedId)].filter(Boolean) : all;
+  return ordered.map(source => ({ ...source, url: buildSourceUrl(source, release) }));
+}
 
 let processGuardInstalled = false;
 
@@ -89,6 +117,8 @@ export class DLServer {
       showPreview: true,
       /** 是否显示边下边播按钮 */
       showLocalPlay: true,
+      /** 自定义国内加速前缀，用于拼接 ffmpeg-static 官方下载地址 */
+      ffmpegMirrorPrefix: process.env.DS_FFMPEG_MIRROR_PREFIX || '',
     },
     /** download 下载默认参数 */
     dlOptions: {
@@ -106,6 +136,9 @@ export class DLServer {
   };
   /** 下载任务缓存 */
   private dlCache = new Map<string, CacheItem>();
+  /** ffmpeg 按需下载状态 */
+  private ffmpegDownloading = false;
+  private ffmpegAbortController: AbortController | null = null;
   /** 正在下载的任务数量 */
   private get downloading() {
     return Array.from(this.dlCache.values()).filter(item => item.status === 'resume').length;
@@ -303,16 +336,18 @@ export class DLServer {
   async saveConfig(config: M3u8DLOptions, configPath?: string) {
     if (!configPath) configPath = this.options.configPath;
 
-    // 验证 ffmpegPath 是否存在
+    // 验证 ffmpegPath 是否存在。允许 `ffmpeg` 这类系统命令名（无路径分隔符）
     if (config.ffmpegPath?.trim()) {
       const ffmpegPath = config.ffmpegPath.trim();
-      if (!(await checkFileExists(ffmpegPath))) {
-        throw new Error(`ffmpeg 路径不存在: ${ffmpegPath}`);
-      }
-      // 检查是否为文件（不是目录）
-      const stats = await fsPromises.stat(ffmpegPath);
-      if (!stats.isFile()) {
-        throw new Error(`ffmpeg 路径不是文件: ${ffmpegPath}`);
+      if (!isCommandName(ffmpegPath)) {
+        if (!(await checkFileExists(ffmpegPath))) {
+          throw new Error(`ffmpeg 路径不存在: ${ffmpegPath}`);
+        }
+        // 检查是否为文件（不是目录）
+        const stats = await fsPromises.stat(ffmpegPath);
+        if (!stats.isFile()) {
+          throw new Error(`ffmpeg 路径不是文件: ${ffmpegPath}`);
+        }
       }
     }
 
@@ -569,6 +604,20 @@ export class DLServer {
       this.wsSend('progress', nextItem[0]);
     }
   }
+  /** 当前 ffmpeg 检测状态（配置路径优先，其次托管路径，最后系统 PATH） */
+  private currentFfmpegStatus() {
+    return probeFfmpegStatus(this.cfg.dlOptions.ffmpegPath || '', this.options.cacheDir);
+  }
+
+  /** 下载源：自定义加速前缀优先，其后为内置镜像与官方源 */
+  private ffmpegSources() {
+    return resolveFfmpegSources(this.cfg.webOptions.ffmpegMirrorPrefix);
+  }
+
+  private broadcastFfmpegProgress(progress: FfmpegProgress) {
+    this.wsSend('ffmpegProgress', progress);
+  }
+
   private getLangFromRequest(req: Request): string {
     // Try to get lang from query parameter
     const queryLang = req.query?.lang as string;
@@ -634,6 +683,105 @@ export class DLServer {
 
     app.get('/api/config', (_req, res) => {
       res.json({ code: 0, data: { ...this.cfg.dlOptions, ...this.cfg.webOptions, headers: headersToText(this.cfg.dlOptions.headers) } });
+    });
+
+    // ffmpeg 按需安装：状态、下载源、版本、路径校验、下载与取消
+    app.get('/api/ffmpeg/status', (_req, res) => {
+      res.json({ code: 0, data: this.currentFfmpegStatus() });
+    });
+
+    app.get('/api/ffmpeg/sources', (_req, res) => {
+      res.json({ code: 0, data: this.ffmpegSources() });
+    });
+
+    app.get('/api/ffmpeg/latest', async (_req, res) => {
+      res.json({ code: 0, data: { release: await getLatestFfmpegRelease() } });
+    });
+
+    app.post('/api/ffmpeg/check', async (req, res) => {
+      const lang = this.getLangFromRequest(req);
+      const filepath = String((req.body as { path?: string })?.path || '').trim();
+      if (!filepath) {
+        res.json({ code: 0, data: this.currentFfmpegStatus() });
+        return;
+      }
+      // 允许填写 `ffmpeg` 这类系统命令名（无路径分隔符），否则只校验实际文件
+      if (!isCommandName(filepath) && !(await checkFileExists(filepath))) {
+        res.status(400).json({ code: 1, message: t('api.error.ffmpegPathInvalid', lang) });
+        return;
+      }
+      clearFfmpegTestCache(filepath);
+      const version = getFfmpegVersion(filepath);
+      if (!version) {
+        res.status(400).json({ code: 1, message: t('api.error.ffmpegPathInvalid', lang) });
+        return;
+      }
+      res.json({ code: 0, data: { ...this.currentFfmpegStatus(), available: true, version, path: filepath, source: 'configured' } });
+    });
+
+    app.post('/api/ffmpeg/download', async (req, res) => {
+      const lang = this.getLangFromRequest(req);
+      if (this.ffmpegDownloading) {
+        res.status(400).json({ code: 1, message: t('api.error.ffmpegBusy', lang) });
+        return;
+      }
+
+      const body = req.body as { sourceId?: string; url?: string; release?: string };
+      const release = body.release && /^b?[\d.]+$/.test(body.release) ? body.release : FFMPEG_RELEASE;
+      let candidates: Array<{ id: string; label: string; url: string }> = [];
+
+      try {
+        if (body.url?.trim()) {
+          candidates = [{ id: 'custom', label: 'custom', url: body.url.trim() }];
+        } else {
+          candidates = resolveFfmpegSources(this.cfg.webOptions.ffmpegMirrorPrefix, release, body.sourceId);
+        }
+      } catch (error) {
+        res.status(400).json({ code: 1, message: (error as Error).message });
+        return;
+      }
+
+      const controller = new AbortController();
+      this.ffmpegDownloading = true;
+      this.ffmpegAbortController = controller;
+      const targetPath = getManagedFfmpegPath(this.options.cacheDir);
+      res.json({ code: 0, message: t('api.success.ffmpegDownloadStarted', lang) });
+
+      void (async () => {
+        let lastError = '';
+        try {
+          for (const candidate of candidates) {
+            if (controller.signal.aborted) break;
+            try {
+              clearFfmpegTestCache();
+              await downloadFfmpeg({
+                url: candidate.url,
+                targetPath,
+                signal: controller.signal,
+                onProgress: progress => this.broadcastFfmpegProgress({ ...progress, source: candidate.label }),
+              });
+              await this.saveConfig({ ffmpegPath: targetPath } as M3u8DLOptions);
+              clearFfmpegTestCache();
+              this.wsSend('ffmpegStatus', this.currentFfmpegStatus());
+              return;
+            } catch (error) {
+              lastError = (error as Error).message || String(error);
+              logger.warn(`[ffmpeg] 下载源 ${candidate.id} 失败:`, lastError);
+            }
+          }
+
+          const message = controller.signal.aborted ? t('api.error.ffmpegCanceled', lang) : lastError;
+          this.broadcastFfmpegProgress({ status: 'error', percent: 0, downloaded: 0, size: 0, speed: 0, message });
+        } finally {
+          this.ffmpegDownloading = false;
+          this.ffmpegAbortController = null;
+        }
+      })();
+    });
+
+    app.post('/api/ffmpeg/cancel', (_req, res) => {
+      if (this.ffmpegDownloading) this.ffmpegAbortController?.abort();
+      res.json({ code: 0 });
     });
 
     // API to get all download progress

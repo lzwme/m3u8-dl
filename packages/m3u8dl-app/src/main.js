@@ -140,13 +140,8 @@ const T = {
 
       if (!process.env.DS_SAVE_DIR) process.env.DS_SAVE_DIR = path.resolve(userHome, 'Downloads');
 
-      try {
-        if (!process.env.DS_FFMPEG_PATH) {
-          // detect ffmpeg path from ffmpeg-static package
-          const ffmpegStatic = require('ffmpeg-static');
-          if (fs.existsSync(ffmpegStatic)) process.env.DS_FFMPEG_PATH = ffmpegStatic;
-        }
-      } catch (_error) { }
+      // ffmpeg 为可选组件：不随包发布，由用户在 WebUI 配置页按需下载，或依赖系统 PATH 中的 ffmpeg。
+      // 安装路径为 ~/.m3u8-dl/bin/ffmpeg[.exe]，服务端的 ffmpeg 状态探测会自动识别，无需在此设置 DS_FFMPEG_PATH。
 
       const dlServer = new DLServer({
         port,

@@ -1,7 +1,7 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: any is used for compatibility
 
 import { detectBrowserLanguage, i18n } from '@/i18n';
-import type { ApiResponse, M3u8UrlsResponse, OperationResponse, QueueStatus } from '@/types/api';
+import type { ApiResponse, FfmpegSource, FfmpegStatus, M3u8UrlsResponse, OperationResponse, QueueStatus } from '@/types/api';
 import type { DownloadConfig } from '@/types/config';
 import type { DownloadTask } from '@/types/task';
 
@@ -185,4 +185,37 @@ export async function getQueueStatus(): Promise<QueueStatus> {
  */
 export async function clearQueue(): Promise<OperationResponse> {
   return post<never>('/api/queue/clear', {}) as Promise<OperationResponse>;
+}
+
+/** 检测 ffmpeg 当前状态 */
+export async function fetchFfmpegStatus(): Promise<FfmpegStatus> {
+  const result = await get<FfmpegStatus>('/api/ffmpeg/status');
+  return result.data || ({} as FfmpegStatus);
+}
+
+/** 获取 ffmpeg 下载源列表 */
+export async function fetchFfmpegSources(): Promise<FfmpegSource[]> {
+  const result = await get<FfmpegSource[]>('/api/ffmpeg/sources');
+  return result.data || [];
+}
+
+/** 校验用户手动填写的 ffmpeg 路径 */
+export async function checkFfmpegPath(path: string): Promise<{ data?: FfmpegStatus; message?: string; code: number }> {
+  return post<FfmpegStatus>('/api/ffmpeg/check', { path });
+}
+
+/** 开始按需下载 ffmpeg（进度通过 WebSocket ffmpegProgress 广播） */
+export async function downloadFfmpeg(options: { sourceId?: string; url?: string; release?: string }): Promise<OperationResponse> {
+  return post<never>('/api/ffmpeg/download', options) as Promise<OperationResponse>;
+}
+
+/** 取消 ffmpeg 下载 */
+export async function cancelFfmpegDownload(): Promise<OperationResponse> {
+  return post<never>('/api/ffmpeg/cancel', {}) as Promise<OperationResponse>;
+}
+
+/** 查询 ffmpeg-static 最新版本 tag */
+export async function fetchLatestFfmpegRelease(): Promise<string> {
+  const result = await get<{ release: string }>('/api/ffmpeg/latest');
+  return result.data?.release || '';
 }

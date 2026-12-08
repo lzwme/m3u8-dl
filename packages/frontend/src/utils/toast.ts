@@ -4,6 +4,10 @@ export interface ToastOptions {
   type?: ToastType;
   duration?: number;
   text: string;
+  /** 可选操作按钮文案 */
+  actionLabel?: string;
+  /** 点击操作按钮时触发 */
+  onAction?: () => void;
 }
 
 const iconMap: Record<ToastType, string> = {
@@ -20,14 +24,6 @@ export function toast(options: ToastOptions | string) {
 
   const toastEl = document.createElement('div');
   toastEl.className = `custom-toast custom-toast-${type}`;
-  toastEl.innerHTML = [
-    `<i class="custom-toast-icon mr-2 fa ${iconMap[type]}"></i>`,
-    `<span class="break-all">${config.text || ''}</span>`,
-    `<i class="custom-toast-close fa fa-close fixed right-2 cursor-pointer text-lg" onclick="this.parentElement.remove()"></i>`,
-  ].join('');
-
-  document.body.appendChild(toastEl);
-  setTimeout(() => toastEl.classList.add('show'), 10);
 
   const close = () => {
     toastEl.classList.remove('show');
@@ -35,9 +31,36 @@ export function toast(options: ToastOptions | string) {
     setTimeout(() => toastEl.remove(), 300);
   };
 
-  if (duration > 0) {
-    setTimeout(() => close(), duration);
+  const icon = document.createElement('i');
+  icon.className = `custom-toast-icon mr-2 fa ${iconMap[type]}`;
+
+  const text = document.createElement('span');
+  text.className = 'break-all';
+  text.textContent = config.text || '';
+
+  toastEl.append(icon, text);
+
+  if (config.actionLabel && config.onAction) {
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'ml-3 shrink-0 px-2 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded text-xs';
+    action.textContent = config.actionLabel;
+    action.addEventListener('click', () => {
+      close();
+      config.onAction?.();
+    });
+    toastEl.appendChild(action);
   }
+
+  const closeIcon = document.createElement('i');
+  closeIcon.className = 'custom-toast-close fa fa-close fixed right-2 cursor-pointer text-lg';
+  closeIcon.addEventListener('click', close);
+  toastEl.appendChild(closeIcon);
+
+  document.body.appendChild(toastEl);
+  setTimeout(() => toastEl.classList.add('show'), 10);
+
+  if (duration > 0) setTimeout(() => close(), duration);
 
   return { element: toastEl, close };
 }

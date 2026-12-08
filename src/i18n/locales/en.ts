@@ -60,6 +60,9 @@ export default {
       fileExists: 'File already exists',
       renameFailed: 'Rename failed: {error}',
       duplicateDownload: '{count} URL(s) already exist, duplicate download',
+      ffmpegPathInvalid: 'FFmpeg path is not usable, please check and retry',
+      ffmpegBusy: 'FFmpeg is downloading, please wait',
+      ffmpegCanceled: 'FFmpeg download canceled',
     },
     success: {
       configUpdated: 'Config updated successfully',
@@ -70,6 +73,7 @@ export default {
       noResumableTasks: 'No resumable download tasks found',
       deleted: 'Deleted {count} download task(s)',
       renamed: 'Renamed successfully',
+      ffmpegDownloadStarted: 'FFmpeg download started. Check progress in settings',
     },
   },
   download: {

@@ -57,6 +57,9 @@ export default {
       fileExists: '文件已存在',
       renameFailed: '重命名失败: {error}',
       duplicateDownload: '有 {count} 个 URL 已存在，重复下载',
+      ffmpegPathInvalid: 'ffmpeg 路径不可用，请检查后重试',
+      ffmpegBusy: 'ffmpeg 正在下载中，请稍候',
+      ffmpegCanceled: '已取消 ffmpeg 下载',
     },
     success: {
       configUpdated: '配置更新成功',
@@ -67,6 +70,7 @@ export default {
       noResumableTasks: '没有找到可恢复的下载任务',
       deleted: '已删除 {count} 个下载任务',
       renamed: '重命名成功',
+      ffmpegDownloadStarted: '已开始下载 ffmpeg，可在设置页查看进度',
     },
   },
   download: {

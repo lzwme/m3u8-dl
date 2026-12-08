@@ -20,7 +20,6 @@ const T = {
     const distPkg = assign({
       dependencies: {
         "global-agent": "^4.1.7",
-        'ffmpeg-static': '^5.2.0',
         ...rootPkg.dependencies,
       },
     }, appPkg);
@@ -115,7 +114,6 @@ const T = {
         ],
         // extraResources: [],
         asar: true,
-        asarUnpack: ['**/ffmpeg-static/**'],
         win: {
           target: [
             {

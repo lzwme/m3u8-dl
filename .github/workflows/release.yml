@@ -102,7 +102,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile --ignore-scripts=false
 
-      # 打包时会在 dist/app-build-tmp 下重新 npm install（含 ffmpeg-static 大体积二进制），
+      # 打包时会在 dist/app-build-tmp 下重新 npm install
       # 缓存该目录的 node_modules 以避免每次全量重新下载
       - name: Cache app-build dependencies
         uses: actions/cache@v6
