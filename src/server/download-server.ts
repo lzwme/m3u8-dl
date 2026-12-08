@@ -141,6 +141,8 @@ export class DLServer {
   /** ffmpeg 按需下载状态 */
   private ffmpegDownloading = false;
   private ffmpegAbortController: AbortController | null = null;
+  /** ffmpeg 有效路径解析缓存：key 为配置的 ffmpegPath，避免每个下载任务重复探测 */
+  private ffmpegBinCache = new Map<string, string>();
   /** 正在下载的任务数量 */
   private get downloading() {
     return Array.from(this.dlCache.values()).filter(item => item.status === 'resume').length;
@@ -365,6 +367,8 @@ export class DLServer {
       else this.cfg.dlOptions[key] = value;
     }
 
+    this.invalidateFfmpegCache();
+
     mkdirp(dirname(configPath));
     const result = await fsPromises.writeFile(configPath, JSON.stringify(this.cfg, null, 2));
 
@@ -486,6 +490,12 @@ export class DLServer {
     const mergedOptions: M3u8DLOptions = { ...this.cfg.dlOptions, ...options, cacheDir: this.options.cacheDir };
     if (Object.keys(mergedHeaders).length) mergedOptions.headers = mergedHeaders;
     else delete mergedOptions.headers;
+
+    // config.json 中可能残留旧的 ffmpegPath（如 WebUI 曾下载到 /app/bin/ffmpeg 但镜像重建后文件不存在）。
+    // 用 configured → managed → system 的探测结果作为最终生效路径，避免状态显示可用但下载仍使用失效路径。
+    const ffmpegBin = this.resolveFfmpegBin(mergedOptions.ffmpegPath || '');
+    if (ffmpegBin) mergedOptions.ffmpegPath = ffmpegBin;
+    else delete mergedOptions.ffmpegPath;
 
     const { options: dlOptions } = await formatOptions(url, mergedOptions);
     if (!dlOptions.saveDir) dlOptions.saveDir = this.cfg.dlOptions.saveDir;
@@ -611,6 +621,22 @@ export class DLServer {
     return probeFfmpegStatus(this.cfg.dlOptions.ffmpegPath || '', this.options.cacheDir);
   }
 
+  /** 解析最终生效的 ffmpeg 路径：命中缓存时不再重复起子进程探测 */
+  private resolveFfmpegBin(configured: string) {
+    const key = configured || '';
+    if (this.ffmpegBinCache.has(key)) return this.ffmpegBinCache.get(key);
+    const status = probeFfmpegStatus(key, this.options.cacheDir);
+    const bin = status.available ? status.path : '';
+    this.ffmpegBinCache.set(key, bin);
+    return bin;
+  }
+
+  /** 配置或安装变化后清除 ffmpeg 相关缓存 */
+  private invalidateFfmpegCache() {
+    clearFfmpegTestCache();
+    this.ffmpegBinCache.clear();
+  }
+
   /** 下载源：自定义加速前缀优先，其后为内置镜像与官方源 */
   private ffmpegSources() {
     return resolveFfmpegSources(this.cfg.webOptions.ffmpegMirrorPrefix);
@@ -712,7 +738,7 @@ export class DLServer {
         res.status(400).json({ code: 1, message: t('api.error.ffmpegPathInvalid', lang) });
         return;
       }
-      clearFfmpegTestCache(filepath);
+      this.invalidateFfmpegCache();
       const version = getFfmpegVersion(filepath);
       if (!version) {
         res.status(400).json({ code: 1, message: t('api.error.ffmpegPathInvalid', lang) });
@@ -755,7 +781,7 @@ export class DLServer {
           for (const candidate of candidates) {
             if (controller.signal.aborted) break;
             try {
-              clearFfmpegTestCache();
+              this.invalidateFfmpegCache();
               await downloadFfmpeg({
                 url: candidate.url,
                 targetPath,
@@ -763,7 +789,6 @@ export class DLServer {
                 onProgress: progress => this.broadcastFfmpegProgress({ ...progress, source: candidate.label }),
               });
               await this.saveConfig({ ffmpegPath: targetPath } as M3u8DLOptions);
-              clearFfmpegTestCache();
               this.wsSend('ffmpegStatus', this.currentFfmpegStatus());
               return;
             } catch (error) {

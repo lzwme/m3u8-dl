@@ -63,7 +63,7 @@ RUN npm install --omit dev
 RUN npm install express ws
 
 # Install FFmpeg
-RUN apk update && apk add ffmpeg
+RUN apk add --no-cache ffmpeg
 
 # Command to run the application
 CMD ["node", "/app/cjs/server/index.js"]
