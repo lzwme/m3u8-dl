@@ -1109,29 +1109,41 @@ export class DLServer {
       try {
         const oldPath = item.localVideo;
         const oldDir = dirname(oldPath);
-        const oldExt = oldPath.split('.').pop() || '';
-        const newFilenameBase = newFilename.replace(/\.[^.]+$/, '');
-        const newPath = resolve(oldDir, `${newFilenameBase}${oldExt ? `.${oldExt}` : ''}`);
+        // 必须用 extname 取扩展名：文件名可能不带点（如 type=file 且用户未填扩展名），
+        // 用 split('.').pop() 会把整条路径当成扩展名，拼出非法的新路径导致 rename 报 ENOENT
+        const oldExt = extname(oldPath);
+        const newExt = extname(newFilename);
+        const newFilenameBase = newExt ? basename(newFilename, newExt) : newFilename;
+        // 优先保留原文件的实际扩展名；原文件无扩展名时沿用用户输入里的扩展名
+        const newPath = resolve(oldDir, `${newFilenameBase}${oldExt || newExt}`);
 
-        // 检查新文件名是否已存在
-        if (await checkFileExists(newPath)) {
-          res.json({ code: 1007, message: t('api.error.fileExists', lang) });
+        if (!newFilenameBase.trim()) {
+          res.json({ code: 1004, message: t('api.error.invalidFilename', lang) });
           return;
         }
 
-        // 重命名文件
-        await fsPromises.rename(oldPath, newPath);
-        logger.debug('重命名文件：', gray(oldPath), '->', cyan(newPath));
+        // 新旧文件名一致时无需 rename（否则会被当成“文件已存在”而失败）
+        if (newPath !== oldPath) {
+          // 检查新文件名是否已存在
+          if (await checkFileExists(newPath)) {
+            res.json({ code: 1007, message: t('api.error.fileExists', lang) });
+            return;
+          }
 
-        // 更新任务信息。dlOptions 是删除/续传时重建文件路径的优先来源，必须同步，
-        // 否则 localVideo 失效后会按旧文件名去找文件
-        item.localVideo = newPath;
-        item.options.filename = item.filename = basename(newPath);
-        if (item.dlOptions) item.dlOptions.filename = item.filename;
+          // 重命名文件
+          await fsPromises.rename(oldPath, newPath);
+          logger.debug('重命名文件：', gray(oldPath), '->', cyan(newPath));
 
-        this.dlCache.set(url, item);
-        this.saveCache(true);
-        this.wsSend('progress', url);
+          // 更新任务信息。dlOptions 是删除/续传时重建文件路径的优先来源，必须同步，
+          // 否则 localVideo 失效后会按旧文件名去找文件
+          item.localVideo = newPath;
+          item.options.filename = item.filename = basename(newPath);
+          if (item.dlOptions) item.dlOptions.filename = item.filename;
+
+          this.dlCache.set(url, item);
+          this.saveCache(true);
+          this.wsSend('progress', url);
+        }
 
         res.json({ message: t('api.success.renamed', lang), code: 0 });
       } catch (error) {

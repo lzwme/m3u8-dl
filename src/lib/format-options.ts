@@ -48,6 +48,23 @@ const fileSupportExtList = [
   '.rpm',
 ];
 
+/**
+ * 取 url 的 pathname 并小写化。
+ * 扩展名与类型判断只能看路径：query/hash 里的 `.ts`、`.mp4` 不能参与，且不应区分大小写
+ */
+function getUrlPathname(url: string) {
+  try {
+    return new URL(url).pathname.toLowerCase();
+  } catch {
+    return url.split(/[?#]/)[0].toLowerCase();
+  }
+}
+
+/** 从 pathname 末尾匹配已知扩展名（用 endsWith 避免子串误判，兼容 `.tar.gz` 这类多段后缀） */
+function getUrlPathExt(pathname: string) {
+  return fileSupportExtList.find(e => pathname.endsWith(e)) || '';
+}
+
 export async function formatOptions(url: string, opts: M3u8DLOptions) {
   const options: M3u8DLOptions = {
     delCache: !opts.debug,
@@ -55,6 +72,14 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
     showProgress: true,
     ...opts,
   };
+
+  // 先分离 `url|filename`（或 `filename|url`）：后续平台判断、扩展名推断都应基于真正的 url
+  let [u, n] = url.split(/[|$]+/);
+  if (n?.startsWith('http')) [u, n] = [n, u];
+  url = u;
+
+  const urlPathname = getUrlPathname(url);
+  const urlExt = getUrlPathExt(urlPathname);
   let ext = options.filename ? extname(options.filename) : '';
 
   if (!options.type) {
@@ -76,19 +101,14 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
     } else {
       options.type = 'm3u8';
 
-      if (!url.includes('.m3u8')) {
-        const e = fileSupportExtList.find(d => url.includes(d));
-        if (e) {
+      if (!urlPathname.endsWith('.m3u8')) {
+        if (urlExt) {
           options.type = 'file';
-          ext = e;
+          ext = urlExt;
         }
       }
     }
   }
-
-  let [u, n] = url.split(/[|$]+/);
-  if (n?.startsWith('http')) [u, n] = [n, u];
-  url = u;
 
   if (n) {
     if (!options.filename) options.filename = n;
@@ -98,12 +118,18 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   const urlMd5 = md5(url, false);
 
   if (!options.filename) {
-    if (ext && url.includes(ext)) options.filename = basename(url.split(ext)[0]) + ext;
-    else options.filename = urlMd5 + ext;
+    // 仅 type=file 用 url 里的文件名；m3u8 等仍用 urlMd5，避免 /index.m3u8 这类同名冲撞
+    const pathnameBase = urlExt ? basename(urlPathname.slice(0, -urlExt.length)) : '';
+    if (options.type === 'file' && pathnameBase) options.filename = `${pathnameBase}${urlExt}`;
+    else options.filename = `${urlMd5}${options.type === 'file' ? urlExt : ''}`;
   }
 
   // 用视频扩展名白名单判断，避免把 `.导学课` 这类点号后缀误认为扩展名而漏补 `.mp4`
-  if (!VIDEO_EXT_RE.test(options.filename) && options.type !== 'file') options.filename += '.mp4';
+  if (!VIDEO_EXT_RE.test(options.filename)) {
+    // type=file 允许任意扩展名：手动填写的文件名可能不带扩展名，按 url 路径中的扩展名补全
+    if (options.type !== 'file') options.filename += '.mp4';
+    else if (!extname(options.filename) && urlExt) options.filename += urlExt;
+  }
 
   if (!options.cacheDir) options.cacheDir = 'cache';
   if (options.headers) options.headers = formatHeaders(options.headers);
