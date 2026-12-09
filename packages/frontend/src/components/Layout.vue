@@ -24,7 +24,7 @@
           v-for="item in navItems"
           :key="item.key"
           class="nav-item"
-          :class="{ active: activeSection === item.key }"
+          :class="[`nav-${item.key}`, { active: activeSection === item.key }]"
           :aria-current="activeSection === item.key ? 'page' : undefined"
           :title="item.label"
           @click="switchSection(item.key)"
@@ -32,7 +32,7 @@
           <AppIcon :icon="item.icon" class="nav-icon" />
           <span class="nav-label">{{ item.label }}</span>
         </button>
-        <button class="nav-item" :title="$t('layout.ariang')" @click="openAriang">
+        <button class="nav-item nav-ariang" :title="$t('layout.ariang')" @click="openAriang">
           <AppIcon icon="fa-link" class="nav-icon" />
           <span class="nav-label">{{ $t('layout.ariang') }}</span>
         </button>
@@ -223,6 +223,9 @@ onUnmounted(() => {
   width: 264px;
   padding: 14px 12px;
   background-color: var(--surface);
+  background-image:
+    linear-gradient(180deg, rgb(99 102 241 / 0.07), transparent 38%),
+    linear-gradient(0deg, rgb(236 72 153 / 0.05), transparent 42%);
   border-right: 1px solid var(--line);
   transition:
     width 0.24s var(--ease-soft),
@@ -244,13 +247,19 @@ onUnmounted(() => {
   flex: none;
   border-radius: 9px;
   object-fit: contain;
+  box-shadow:
+    0 0 0 1px rgb(139 92 246 / 0.35),
+    0 8px 18px -8px rgb(139 92 246 / 0.8);
 }
 
 .brand-name {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--ink);
+  background-image: var(--grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -274,6 +283,8 @@ onUnmounted(() => {
 }
 
 .nav-item {
+  /* 每个入口一个主题色：图标、激活态与左侧指示条都取自它 */
+  --nav-accent: var(--accent-indigo);
   position: relative;
   display: flex;
   align-items: center;
@@ -290,14 +301,34 @@ onUnmounted(() => {
     color 0.15s ease;
 }
 
+.nav-web-browser {
+  --nav-accent: var(--accent-cyan);
+}
+
+.nav-completed {
+  --nav-accent: var(--accent-emerald);
+}
+
+.nav-config {
+  --nav-accent: var(--accent-amber);
+}
+
+.nav-about {
+  --nav-accent: var(--accent-rose);
+}
+
+.nav-ariang {
+  --nav-accent: var(--accent-violet);
+}
+
 .nav-item:hover {
-  background-color: var(--surface-2);
+  background-color: color-mix(in srgb, var(--nav-accent) 10%, transparent);
   color: var(--ink);
 }
 
 .nav-item.active {
-  background-color: var(--brand-soft);
-  color: var(--brand);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--nav-accent) 18%, transparent), transparent 88%);
+  color: var(--nav-accent);
 }
 
 .nav-item.active::before {
@@ -308,7 +339,8 @@ onUnmounted(() => {
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background-color: var(--brand);
+  background-image: linear-gradient(180deg, var(--nav-accent), color-mix(in srgb, var(--nav-accent) 30%, transparent));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--nav-accent) 70%, transparent);
   transform: translateY(-50%);
 }
 
@@ -318,6 +350,20 @@ onUnmounted(() => {
   justify-content: center;
   width: 18px;
   font-size: 14px;
+  color: var(--nav-accent);
+  opacity: 0.55;
+  transition:
+    opacity 0.15s ease,
+    filter 0.15s ease;
+}
+
+.nav-item:hover .nav-icon {
+  opacity: 0.9;
+}
+
+.nav-item.active .nav-icon {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nav-accent) 65%, transparent));
 }
 
 .nav-label {

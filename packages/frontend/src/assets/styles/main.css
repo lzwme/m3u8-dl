@@ -11,9 +11,9 @@
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-200: #c7d2fe;
-  --color-brand-500: #4f6ef7;
-  --color-brand-600: #3f5ce0;
-  --color-brand-700: #3448bd;
+  --color-brand-500: #4f46e5;
+  --color-brand-600: #4338ca;
+  --color-brand-700: #3730a3;
 
   --radius-card: 14px;
   --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 8px 24px -12px rgb(16 24 40 / 0.12);
@@ -24,34 +24,86 @@
 @layer base {
   :root {
     color-scheme: light;
-    --canvas: #f5f6f8;
+    --canvas: #f4f5fb;
     --surface: #ffffff;
-    --surface-2: #f7f8fa;
-    --surface-3: #eceff4;
-    --line: #e7eaf0;
-    --line-strong: #d8dde6;
-    --ink: #101623;
-    --ink-2: #3f4a5a;
-    --ink-3: #6d7787;
-    --brand: #4f6ef7;
-    --brand-soft: rgb(79 110 247 / 0.12);
-    --ring: rgb(79 110 247 / 0.22);
+    --surface-2: #f5f6fc;
+    --surface-3: #ebeef8;
+    --line: #e4e6f2;
+    --line-strong: #d3d7ea;
+    --ink: #0f1424;
+    --ink-2: #3c4560;
+    --ink-3: #69738c;
+    --brand: #4f46e5;
+    --brand-2: #8b5cf6;
+    --brand-3: #ec4899;
+    --brand-soft: rgb(99 102 241 / 0.12);
+    --ring: rgb(99 102 241 / 0.24);
+    --link: #4f46e5;
+    --link-hover: #7c3aed;
+
+    /* 功能色：用于区分不同类别的信息与操作 */
+    --accent-indigo: #6366f1;
+    --accent-violet: #8b5cf6;
+    --accent-cyan: #0891b2;
+    --accent-emerald: #059669;
+    --accent-amber: #b45309;
+    --accent-rose: #e11d48;
+    --accent-pink: #db2777;
+
+    /* 渐变与光晕：主视觉 */
+    --grad-brand: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+    --grad-text: var(--grad-brand);
+    --grad-cool: linear-gradient(90deg, #6366f1 0%, #8b5cf6 48%, #06b6d4 100%);
+    --grad-success: linear-gradient(90deg, #10b981, #34d399);
+    --grad-warning: linear-gradient(90deg, #f59e0b, #fbbf24);
+    --grad-danger: linear-gradient(135deg, #f43f5e, #e11d48);
+    --glow-brand: 0 8px 24px -8px rgb(99 102 241 / 0.6);
+    --glow-strong: 0 12px 32px -10px rgb(139 92 246 / 0.7);
+    --mesh:
+      radial-gradient(1100px 620px at -8% -12%, rgb(99 102 241 / 0.14), transparent 60%),
+      radial-gradient(900px 560px at 108% -4%, rgb(236 72 153 / 0.11), transparent 58%),
+      radial-gradient(1000px 720px at 64% 112%, rgb(6 182 212 / 0.1), transparent 62%);
   }
 
   .dark {
     color-scheme: dark;
-    --canvas: #0c1016;
-    --surface: #151a22;
-    --surface-2: #1a2029;
-    --surface-3: #232b36;
-    --line: #232b36;
-    --line-strong: #2f3a48;
-    --ink: #e8edf6;
-    --ink-2: #b3bdcb;
-    --ink-3: #808c9e;
-    --brand: #6b86ff;
-    --brand-soft: rgb(107 134 255 / 0.16);
-    --ring: rgb(107 134 255 / 0.28);
+    --canvas: #0a0d16;
+    --surface: #121726;
+    --surface-2: #181e30;
+    --surface-3: #222a40;
+    --line: #232c44;
+    --line-strong: #303a58;
+    --ink: #e9edf8;
+    --ink-2: #b4bdd1;
+    --ink-3: #8591aa;
+    --brand: #a5b4fc;
+    --brand-2: #c4b5fd;
+    --brand-3: #f9a8d4;
+    --brand-soft: rgb(129 140 248 / 0.18);
+    --ring: rgb(129 140 248 / 0.32);
+    --link: #a5b4fc;
+    --link-hover: #c4b5fd;
+
+    --accent-indigo: #818cf8;
+    --accent-violet: #a78bfa;
+    --accent-cyan: #22d3ee;
+    --accent-emerald: #34d399;
+    --accent-amber: #fbbf24;
+    --accent-rose: #fb7185;
+    --accent-pink: #f472b6;
+
+    --grad-brand: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
+    --grad-text: linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 52%, #f9a8d4 100%);
+    --grad-cool: linear-gradient(90deg, #818cf8 0%, #a78bfa 48%, #22d3ee 100%);
+    --grad-success: linear-gradient(90deg, #10b981, #6ee7b7);
+    --grad-warning: linear-gradient(90deg, #f59e0b, #fde68a);
+    --grad-danger: linear-gradient(135deg, #fb7185, #f43f5e);
+    --glow-brand: 0 8px 28px -6px rgb(129 140 248 / 0.6);
+    --glow-strong: 0 14px 40px -8px rgb(167 139 250 / 0.7);
+    --mesh:
+      radial-gradient(1100px 620px at -8% -12%, rgb(99 102 241 / 0.3), transparent 60%),
+      radial-gradient(900px 560px at 108% -4%, rgb(236 72 153 / 0.2), transparent 58%),
+      radial-gradient(1000px 720px at 64% 112%, rgb(6 182 212 / 0.18), transparent 62%);
   }
 
   html,
@@ -62,6 +114,9 @@
   body {
     margin: 0;
     background-color: var(--canvas);
+    background-image: var(--mesh);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 14px;
@@ -89,7 +144,7 @@
   }
 
   ::selection {
-    background-color: var(--brand-soft);
+    background-color: rgb(139 92 246 / 0.28);
     color: var(--ink);
   }
 
@@ -111,6 +166,7 @@
 
   ::-webkit-scrollbar-thumb {
     background-color: var(--line-strong);
+    background-image: linear-gradient(180deg, rgb(99 102 241 / 0.35), rgb(236 72 153 / 0.35));
     background-clip: content-box;
     border: 3px solid transparent;
     border-radius: 999px;
@@ -118,6 +174,7 @@
 
   ::-webkit-scrollbar-thumb:hover {
     background-color: var(--ink-3);
+    background-image: linear-gradient(180deg, rgb(99 102 241 / 0.8), rgb(236 72 153 / 0.8));
   }
 
   input[type='checkbox'] {
@@ -150,8 +207,9 @@
 
   input[type='checkbox']:checked,
   input[type='checkbox']:indeterminate {
-    background-color: var(--brand);
-    border-color: var(--brand);
+    background-image: var(--grad-brand);
+    border-color: transparent;
+    box-shadow: 0 2px 8px -2px rgb(139 92 246 / 0.7);
   }
 
   input[type='checkbox']:checked::after {
@@ -198,6 +256,7 @@
 
   .card {
     background-color: var(--surface);
+    background-image: linear-gradient(180deg, rgb(99 102 241 / 0.035), transparent 120px);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
@@ -254,24 +313,46 @@
   }
 
   .btn-primary {
-    background-color: var(--brand);
+    position: relative;
+    overflow: hidden;
+    background-image: var(--grad-brand);
+    background-size: 160% 100%;
+    background-position: 0 50%;
     color: #fff;
-    box-shadow: 0 1px 2px rgb(16 24 40 / 0.16);
+    box-shadow: var(--glow-brand);
   }
 
   .btn-primary:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--brand) 88%, #000);
+    background-position: 100% 50%;
+    box-shadow: var(--glow-strong);
+    transform: translateY(-1px);
+  }
+
+  /* 悬停时掠过一道高光 */
+  .btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%);
+    transform: translateX(-120%);
+    transition: transform 0.6s var(--ease-soft);
+    pointer-events: none;
+  }
+
+  .btn-primary:hover:not(:disabled)::after {
+    transform: translateX(120%);
   }
 
   .btn-secondary {
-    background-color: var(--surface-2);
+    background-color: var(--surface);
     color: var(--ink-2);
-    border-color: var(--line);
+    border-color: var(--line-strong);
   }
 
   .btn-secondary:hover:not(:disabled) {
-    background-color: var(--surface-3);
-    color: var(--ink);
+    border-color: color-mix(in srgb, var(--brand) 55%, var(--line-strong));
+    color: var(--brand);
+    box-shadow: 0 4px 14px -8px rgb(99 102 241 / 0.55);
   }
 
   .btn-ghost {
@@ -280,27 +361,39 @@
   }
 
   .btn-ghost:hover:not(:disabled) {
-    background-color: var(--surface-2);
-    color: var(--ink);
+    background-color: var(--brand-soft);
+    color: var(--brand);
   }
 
   .btn-danger {
-    background-color: var(--surface-2);
-    color: #e5484d;
+    background-color: rgb(225 29 72 / 0.08);
+    color: #e11d48;
     border-color: transparent;
   }
 
+  .dark .btn-danger {
+    color: #fb7185;
+  }
+
   .btn-danger:hover:not(:disabled) {
-    background-color: rgb(229 72 77 / 0.1);
+    background-color: rgb(225 29 72 / 0.16);
   }
 
   .btn-danger-solid {
-    background-color: #e5484d;
+    background-image: var(--grad-danger);
     color: #fff;
+    box-shadow: 0 8px 20px -10px rgb(225 29 72 / 0.7);
   }
 
   .btn-danger-solid:hover:not(:disabled) {
-    background-color: #cf3c41;
+    box-shadow: 0 12px 26px -10px rgb(225 29 72 / 0.85);
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+
+  .btn-primary:active:not(:disabled),
+  .btn-danger-solid:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
   .btn-sm {
@@ -319,13 +412,17 @@
   }
 
   .btn-icon:hover:not(:disabled) {
-    background-color: var(--surface-2);
-    color: var(--ink);
+    background-color: var(--brand-soft);
+    color: var(--brand);
   }
 
   .btn-icon.is-danger:hover:not(:disabled) {
-    background-color: rgb(229 72 77 / 0.1);
-    color: #e5484d;
+    background-color: rgb(225 29 72 / 0.12);
+    color: #e11d48;
+  }
+
+  .dark .btn-icon.is-danger:hover:not(:disabled) {
+    color: #fb7185;
   }
 
   /* ---------- 表单 ---------- */
@@ -359,14 +456,17 @@
   }
 
   .field:hover:not(:disabled) {
-    border-color: var(--ink-3);
+    border-color: color-mix(in srgb, var(--brand) 40%, var(--line-strong));
   }
 
   .field:focus,
   .field:focus-visible {
     outline: none;
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px var(--ring);
+    border-color: transparent;
+    box-shadow:
+      0 0 0 1.5px var(--brand),
+      0 0 0 4px var(--ring),
+      0 4px 16px -8px rgb(99 102 241 / 0.5);
   }
 
   .field-label {
@@ -407,7 +507,7 @@
   }
 
   .badge-brand {
-    background-color: var(--brand-soft);
+    background-image: linear-gradient(120deg, rgb(99 102 241 / 0.14), rgb(236 72 153 / 0.12));
     color: var(--brand);
   }
 
@@ -417,16 +517,16 @@
   }
 
   .badge-success {
-    background-color: rgb(21 174 108 / 0.12);
-    color: #0f9d63;
+    background-color: rgb(16 185 129 / 0.14);
+    color: #059669;
   }
 
   .dark .badge-success {
-    color: #4ade80;
+    color: #34d399;
   }
 
   .badge-warning {
-    background-color: rgb(245 158 11 / 0.14);
+    background-color: rgb(245 158 11 / 0.16);
     color: #b45309;
   }
 
@@ -435,12 +535,12 @@
   }
 
   .badge-danger {
-    background-color: rgb(229 72 77 / 0.12);
-    color: #d13b40;
+    background-color: rgb(225 29 72 / 0.12);
+    color: #e11d48;
   }
 
   .dark .badge-danger {
-    color: #f87171;
+    color: #fb7185;
   }
 
   /* ---------- 进度 ---------- */
@@ -449,7 +549,7 @@
     height: 6px;
     border-radius: 999px;
     background-color: color-mix(in srgb, var(--ink) 9%, transparent);
-    overflow: hidden;
+    overflow: visible;
   }
 
   .progress-fill {
@@ -457,28 +557,34 @@
     height: 100%;
     width: 100%;
     border-radius: 999px;
-    background-image: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 55%, #a5b8ff));
+    overflow: hidden;
+    background-image: var(--grad-cool);
     transform-origin: left center;
     transform: scaleX(0);
-    transition: transform 0.6s linear, background-image 0.3s ease;
+    transition: transform 0.6s linear, background-image 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .progress-fill.is-active {
+    box-shadow: 0 0 12px -1px rgb(139 92 246 / 0.75);
   }
 
   .progress-fill.is-paused {
-    background-image: none;
-    background-color: var(--ink-3);
+    background-image: var(--grad-warning);
+    box-shadow: none;
     opacity: 0.55;
   }
 
   .progress-fill.is-error {
-    background-image: none;
-    background-color: #e5484d;
+    background-image: var(--grad-danger);
+    box-shadow: 0 0 12px -2px rgb(225 29 72 / 0.7);
   }
 
   .progress-fill.is-active::after {
     content: '';
     position: absolute;
     inset: 0;
-    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.4), transparent);
+    border-radius: inherit;
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
     animation: shimmer 1.8s ease-in-out infinite;
   }
 
@@ -497,11 +603,14 @@
     animation: overlay-in 0.18s ease-out both;
   }
 
+  /* 渐变描边：内层为面板底色，外层为渐变，形成 1px 彩色边框 */
   .modal-panel {
-    background-color: var(--surface);
-    border: 1px solid var(--line);
+    background:
+      linear-gradient(var(--surface), var(--surface)) padding-box,
+      linear-gradient(135deg, rgb(99 102 241 / 0.7), rgb(139 92 246 / 0.25) 45%, rgb(236 72 153 / 0.6)) border-box;
+    border: 1px solid transparent;
     border-radius: 16px;
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--shadow-pop), 0 0 0 1px rgb(99 102 241 / 0.04);
     animation: panel-in 0.26s var(--ease-soft) both;
   }
 
@@ -543,6 +652,29 @@
     animation: toast-in 0.28s var(--ease-soft) both;
   }
 
+  /* 左侧类型色条：一眼区分成功/失败/警告 */
+  .toast-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background-image: var(--grad-brand);
+  }
+
+  .toast-item.is-error::before {
+    background-image: var(--grad-danger);
+  }
+
+  .toast-item.is-warning::before {
+    background-image: var(--grad-warning);
+  }
+
+  .toast-item.is-success::before {
+    background-image: var(--grad-success);
+  }
+
   .toast-item.is-leaving {
     animation: toast-out 0.18s ease-in both;
   }
@@ -568,7 +700,7 @@
     height: 1.75rem;
     padding-inline: 0.55rem;
     border-radius: 7px;
-    background-color: var(--brand);
+    background-image: var(--grad-brand);
     color: #fff;
     font-size: 12px;
     font-weight: 500;
@@ -587,8 +719,8 @@
   }
 
   .toast-close:hover {
-    background-color: var(--surface-2);
-    color: var(--ink);
+    background-color: var(--brand-soft);
+    color: var(--brand);
   }
 
   .toast-progress {
@@ -597,7 +729,7 @@
     bottom: 0;
     height: 2px;
     width: 100%;
-    background-color: var(--brand);
+    background-image: var(--grad-cool);
     transform-origin: left center;
     animation: toast-progress linear forwards;
   }
@@ -615,6 +747,63 @@
 
   .hide-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+
+  /* 遗留调色板收敛：旧的 blue/green/red 纯色链接与按钮统一到品牌渐变色系 */
+  .text-blue-500,
+  .text-blue-600,
+  .text-blue-700 {
+    color: var(--link);
+  }
+
+  .hover\:text-blue-600:hover,
+  .hover\:text-blue-700:hover,
+  .hover\:text-blue-800:hover {
+    color: var(--link-hover);
+  }
+
+  .bg-blue-500,
+  .bg-blue-600 {
+    background-image: var(--grad-brand);
+    box-shadow: var(--glow-brand);
+  }
+
+  .hover\:bg-blue-600:hover,
+  .hover\:bg-blue-700:hover {
+    background-color: var(--brand-2);
+    filter: brightness(1.08);
+  }
+
+  .bg-green-500,
+  .bg-green-600 {
+    background-image: var(--grad-success);
+  }
+
+  .bg-red-500,
+  .bg-red-600 {
+    background-image: var(--grad-danger);
+  }
+
+  a {
+    color: var(--link);
+    text-decoration-color: color-mix(in srgb, var(--link) 35%, transparent);
+    text-underline-offset: 3px;
+    transition:
+      color 0.15s ease,
+      text-decoration-color 0.15s ease;
+  }
+
+  a:hover {
+    color: var(--link-hover);
+    text-decoration-color: currentColor;
+  }
+
+  /* 渐变文字：用于标题、强调数值 */
+  .text-gradient {
+    background-image: var(--grad-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   /* 遗留组件暗色兜底：逐步收敛到 .card / .field 等语义类 */
@@ -668,6 +857,24 @@
     & .border-gray-200,
     & .border-gray-300 {
       border-color: var(--line);
+    }
+
+    /* 遗留的彩色浅边框在暗色下改用同色系半透明描边，避免出现亮色细边 */
+    & .border-green-100 {
+      border-color: rgb(52 211 153 / 0.28);
+    }
+
+    & .border-blue-200 {
+      border-color: rgb(129 140 248 / 0.35);
+    }
+
+    & .border-red-200 {
+      border-color: rgb(251 113 133 / 0.35);
+    }
+
+    & .border-amber-200,
+    & .border-yellow-200 {
+      border-color: rgb(251 191 36 / 0.3);
     }
 
     & .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
@@ -835,10 +1042,10 @@
 @keyframes pulse-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(21 174 108 / 0.45);
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 4px rgb(21 174 108 / 0);
+    box-shadow: 0 0 6px 3px transparent;
   }
 }
 

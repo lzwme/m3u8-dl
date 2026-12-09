@@ -41,9 +41,12 @@ defineProps<{
 
 .header-title {
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  color: var(--ink);
+  background-image: linear-gradient(100deg, var(--ink) 20%, var(--accent-indigo) 55%, var(--accent-pink) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   line-height: 1.3;
 }
 

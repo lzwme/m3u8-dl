@@ -27,19 +27,19 @@
     </PageHeader>
 
     <div class="stats">
-      <div class="stat card-flat">
+      <div class="stat card-flat stat-total">
         <span class="stat-label">{{ $t('taskList.total') }}</span>
         <strong class="stat-value tnum">{{ activeTasks.length }}</strong>
       </div>
-      <div class="stat card-flat">
+      <div class="stat card-flat stat-active">
         <span class="stat-label"><span class="dot dot-active" />{{ $t('taskList.downloading') }}</span>
         <strong class="stat-value tnum">{{ downloadingCount }}</strong>
       </div>
-      <div class="stat card-flat">
+      <div class="stat card-flat stat-idle">
         <span class="stat-label"><span class="dot dot-idle" />{{ $t('taskList.pending') }}</span>
         <strong class="stat-value tnum">{{ pendingCount }}</strong>
       </div>
-      <div class="stat card-flat">
+      <div class="stat card-flat stat-speed">
         <span class="stat-label">{{ $t('taskList.speed') }}</span>
         <strong class="stat-value tnum speed-value">{{ totalSpeedText }}</strong>
       </div>
@@ -297,13 +297,64 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .stat {
+  --stat-accent: var(--accent-indigo);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
+  overflow: hidden;
+  transition:
+    box-shadow 0.2s ease,
+    transform 0.2s var(--ease-soft),
+    border-color 0.2s ease;
+}
+
+/* 顶部彩色光带：每张指标卡一个主题色 */
+.stat::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background-image: linear-gradient(90deg, var(--stat-accent), color-mix(in srgb, var(--stat-accent) 25%, transparent));
+}
+
+.stat::after {
+  content: '';
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--stat-accent) 16%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.stat:hover {
+  border-color: color-mix(in srgb, var(--stat-accent) 45%, var(--line));
+  box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--stat-accent) 70%, transparent);
+  transform: translateY(-2px);
+}
+
+.stat-total {
+  --stat-accent: var(--accent-violet);
+}
+
+.stat-active {
+  --stat-accent: var(--accent-emerald);
+}
+
+.stat-idle {
+  --stat-accent: var(--accent-amber);
+}
+
+.stat-speed {
+  --stat-accent: var(--accent-cyan);
 }
 
 .stat-label {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -312,8 +363,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .stat-value {
+  position: relative;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -322,6 +374,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 .speed-value {
   font-size: 16px;
   padding-top: 3px;
+  background-image: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .dot {
@@ -331,13 +387,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .dot-active {
-  background-color: #15ae6c;
+  color: var(--accent-emerald);
+  background-color: var(--accent-emerald);
   animation: pulse-dot 1.8s ease-in-out infinite;
 }
 
 .dot-idle {
-  background-color: var(--ink-3);
-  opacity: 0.6;
+  background-color: var(--accent-amber);
+  opacity: 0.8;
 }
 
 .list-card {
@@ -417,7 +474,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background-color: var(--brand-soft);
+  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.16), rgb(236 72 153 / 0.1));
   border-bottom: 1px solid var(--line);
 }
 

@@ -62,33 +62,57 @@ defineEmits<{
   width: 64px;
   height: 64px;
   border-radius: 20px;
-  background-image: linear-gradient(140deg, var(--brand), color-mix(in srgb, var(--brand) 45%, #a9baff));
+  background-image: var(--grad-brand);
+  background-size: 150% 150%;
   color: #fff;
   font-size: 24px;
-  box-shadow: 0 16px 32px -16px rgb(79 110 247 / 0.65);
+  box-shadow: var(--glow-strong);
+  animation: core-float 4s ease-in-out infinite;
 }
 
 .art-core.is-filtered {
-  background-image: none;
-  background-color: var(--surface-3);
-  color: var(--ink-3);
-  box-shadow: none;
+  background-image: linear-gradient(135deg, var(--accent-cyan), var(--accent-indigo));
+  background-size: auto;
+  color: #fff;
+  box-shadow: 0 16px 32px -16px rgb(8 145 178 / 0.7);
+  animation: none;
 }
 
 .art-ring {
   position: absolute;
   border-radius: 50%;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
 .art-ring-1 {
   inset: 8px;
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent-pink) 45%, transparent);
+  animation: ring-spin 28s linear infinite;
 }
 
 .art-ring-2 {
   inset: 0;
   border-style: dashed;
   opacity: 0.7;
+  border-color: color-mix(in srgb, var(--accent-cyan) 45%, transparent);
+  animation: ring-spin 40s linear infinite reverse;
+}
+
+@keyframes ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes core-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
 }
 
 .empty-title {

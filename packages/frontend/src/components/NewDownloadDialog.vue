@@ -235,40 +235,33 @@
             v-model:expanded="showAdvanced"
           >
             <!-- URL 抓取功能 -->
-            <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-lg overflow-hidden shadow-sm">
-              <div class="flex items-center mb-2 sm:mb-3 p-2">
-                <div class="w-7 h-7 sm:w-8 sm:h-8 bg-amber-500 rounded-full flex items-center justify-center mr-2 sm:mr-3">
-                  <AppIcon icon="fa-search" class="text-white text-[10px] sm:text-sm" />
+            <div class="sub-card extract-card">
+              <div class="flex items-center mb-1.5 sm:mb-3">
+                <div class="extract-icon w-5 h-5 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center mr-1.5 sm:mr-3">
+                  <AppIcon icon="fa-search" class="text-[10px] sm:text-sm" />
                 </div>
-                <h4 class="text-xs sm:text-sm font-bold text-gray-700">{{ $t('newDownload.urlExtraction') }}</h4>
+                <h4 class="text-[10px] sm:text-sm font-bold text-gray-700">{{ $t('newDownload.urlExtraction') }}</h4>
               </div>
-              <div class="bg-white p-2.5 sm:p-3 space-y-2.5 sm:space-y-3 border border-amber-100">
+
+              <div class="space-y-2.5 sm:space-y-3">
                 <div class="flex flex-col sm:flex-row gap-2">
                   <input
                     v-model="playUrl"
                     type="text"
                     :placeholder="$t('newDownload.playUrl')"
                     autocomplete="off"
-                    class="flex-1 border border-gray-300 rounded-lg px-2.5 sm:px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white text-xs sm:text-sm"
+                    class="field sm:flex-1"
                   />
-                  <button
-                    @click="extractUrls"
-                    :disabled="extracting"
-                    class="px-3 sm:px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg hover:from-amber-600 hover:to-orange-600 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap transition-all duration-200 transform hover:scale-105 disabled:transform-none text-xs sm:text-sm inline-flex items-center"
-                  >
-                    <AppIcon icon="fa-download" class="mr-1 sm:mr-2" />
+                  <button @click="extractUrls" :disabled="extracting" class="btn btn-primary extract-btn">
+                    <AppIcon icon="fa-download" />
                     {{ extracting ? $t('newDownload.extracting') : $t('newDownload.extract') }}
                   </button>
                 </div>
                 <div>
-                  <input
-                    v-model="subUrlRegex"
-                    class="w-full p-1.5 sm:p-2 border border-gray-300 rounded-lg focus:ring-amber-500 bg-white text-xs sm:text-sm"
-                    :placeholder="$t('newDownload.subUrlRegex')"
-                  />
-                  <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-600 flex items-start">
-                    <AppIcon icon="fa-lightbulb" class="text-amber-400 mr-1 mt-0.5 text-[10px]" />
-                    <span class="sm:inline">{{ $t('newDownload.subUrlRegexHint') }}</span>
+                  <input v-model="subUrlRegex" class="field" :placeholder="$t('newDownload.subUrlRegex')" />
+                  <p class="field-hint extract-hint">
+                    <AppIcon icon="fa-lightbulb" class="extract-hint-icon" />
+                    <span>{{ $t('newDownload.subUrlRegexHint') }}</span>
                   </p>
                 </div>
               </div>
@@ -588,6 +581,47 @@ defineExpose({
   border-radius: 12px;
 }
 
+/* 底部留白由 .dialog-foot 自身撑开：页脚是 sticky 的，负下外边距会让它被吸到内容之上 */
+.modal-panel {
+  padding-bottom: 0;
+}
+
+/* URL 抓取：用琥珀色强调，但不引入硬编码浅色底，保证暗色可读 */
+.extract-card {
+  margin-bottom: 12px;
+  border-color: color-mix(in srgb, var(--accent-amber) 34%, var(--line));
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-amber) 9%, transparent),
+    color-mix(in srgb, var(--accent-rose) 6%, transparent) 70%,
+    transparent
+  );
+}
+
+.extract-icon {
+  background-color: color-mix(in srgb, var(--accent-amber) 16%, transparent);
+  color: var(--accent-amber);
+}
+
+/* 与 .field 同高，避免输入框与按钮在同行时错位 */
+.extract-btn {
+  flex: none;
+  height: 2.375rem;
+}
+
+.extract-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.extract-hint-icon {
+  flex: none;
+  margin-top: 0.15rem;
+  font-size: 10px;
+  color: var(--accent-amber);
+}
+
 .dialog-foot {
   position: sticky;
   bottom: 0;
@@ -596,8 +630,8 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 16px -12px -12px;
-  padding: 12px;
+  margin: 16px -12px 0;
+  padding: 12px 12px 14px;
   background-color: var(--surface);
   border-top: 1px solid var(--line);
 }
@@ -615,8 +649,8 @@ defineExpose({
 
 @media (min-width: 640px) {
   .dialog-foot {
-    margin: 20px -24px -24px;
-    padding: 14px 24px;
+    margin: 20px -24px 0;
+    padding: 14px 24px 18px;
   }
 }
 

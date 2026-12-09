@@ -4,7 +4,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 
 const STORAGE_KEY = 'theme';
 /** 与 main.css 的 --canvas 保持一致，用于浏览器地址栏/状态栏着色 */
-const THEME_COLOR = { light: '#f5f6f8', dark: '#0c1016' } as const;
+const THEME_COLOR = { light: '#f4f5fb', dark: '#0a0d16' } as const;
 const media = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 function readMode(): ThemeMode {

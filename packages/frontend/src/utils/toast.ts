@@ -20,10 +20,10 @@ const iconMap: Record<ToastType, string> = {
 };
 
 const colorMap: Record<ToastType, string> = {
-  success: '#15ae6c',
-  error: '#e5484d',
+  success: '#10b981',
+  error: '#f43f5e',
   warning: '#f59e0b',
-  info: 'var(--brand)',
+  info: '#8b5cf6',
 };
 
 /** 同时最多显示 3 条，超出则移除最旧的 */
@@ -48,7 +48,7 @@ export function toast(options: ToastOptions | string) {
   const stack = getStack();
 
   const el = document.createElement('div');
-  el.className = 'toast-item';
+  el.className = `toast-item is-${type}`;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
 
   const icon = document.createElement('span');

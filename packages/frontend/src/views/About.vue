@@ -4,7 +4,7 @@
     <div class="card p-6">
       <div class="space-y-6">
         <div>
-          <h3 class="text-lg font-medium text-green-700 mb-2">{{ $t('about.projectInfo') }}</h3>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.projectInfo') }}</h3>
           <div class="bg-gray-50 p-4 rounded-lg">
             <p class="text-gray-600 mb-2"><strong>{{ $t('about.license') }}：</strong>MIT</p>
             <p class="text-gray-600 mb-2">
@@ -65,7 +65,7 @@
         </div>
 
         <div>
-          <h3 class="text-lg font-medium text-green-700 mb-2">{{ $t('about.projectDescription') }}</h3>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.projectDescription') }}</h3>
           <p class="text-gray-600">
             <a
               href="https://github.com/lzwme/m3u8-dl"
@@ -79,7 +79,7 @@
         </div>
 
         <div>
-          <h3 class="text-lg font-medium text-green-700 mb-4">{{ $t('about.features') }}</h3>
+          <h3 class="text-lg font-semibold text-gradient mb-4">{{ $t('about.features') }}</h3>
 
           <div class="space-y-4">
             <!-- 核心下载功能 -->
@@ -163,7 +163,7 @@
         </div>
 
         <div>
-          <h3 class="text-lg font-medium text-green-700 mb-2">{{ $t('about.installation') }}</h3>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.installation') }}</h3>
           <div class="bg-gray-50 p-4 rounded-lg space-y-4">
             <div>
               <p class="text-gray-600 mb-2">{{ $t('about.globalInstall') }}</p>
@@ -203,7 +203,7 @@
         </div>
 
         <div>
-          <h3 class="text-lg font-medium text-green-700 mb-2">{{ $t('about.docker') }}</h3>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.docker') }}</h3>
           <div class="bg-gray-50 p-4 rounded-lg space-y-4">
             <div>
               <p class="text-gray-600 mb-2">{{ $t('about.dockerCommand') }}</p>
@@ -232,7 +232,7 @@ services:
         </div>
 
         <div>
-          <h3 class="text-lg font-medium text-green-700 mb-2">{{ $t('about.captureScript') }}</h3>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.captureScript') }}</h3>
           <div class="bg-gray-50 p-4 rounded-lg space-y-4">
             <div>
               <p class="text-gray-600 mb-2">{{ $t('about.captureScriptDescription') }}</p>

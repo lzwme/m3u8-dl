@@ -53,19 +53,23 @@
       </div>
 
       <div class="item-meta">
-        <span class="meta" :title="$t('taskItem.size')">
+        <span class="meta meta-size" :title="$t('taskItem.size')">
           <AppIcon icon="fa-file-video" />
           <span class="tnum">{{ formatSize(task.downloadedSize || 0) }}</span>
         </span>
-        <span v-if="task.tsCount" class="meta" :title="$t('taskItem.segments')">
+        <span v-if="task.tsCount" class="meta meta-segments" :title="$t('taskItem.segments')">
           <AppIcon icon="fa-clone" />
           <span class="tnum">{{ task.tsSuccess || 0 }}/{{ task.tsCount }}</span>
         </span>
-        <span v-if="task.duration" class="meta" :title="$t('taskItem.duration')">
+        <span v-if="task.duration" class="meta meta-duration" :title="$t('taskItem.duration')">
           <AppIcon icon="fa-clock" />
           <span class="tnum">{{ formatTimeCost(task.duration * 1000) }}</span>
         </span>
-        <span v-if="task.status === 'resume' && task.remainingTime" class="meta" :title="$t('taskItem.remaining')">
+        <span
+          v-if="task.status === 'resume' && task.remainingTime"
+          class="meta meta-remaining"
+          :title="$t('taskItem.remaining')"
+        >
           <AppIcon icon="fa-hourglass-half" />
           <span class="tnum">{{ formatTimeCost(task.remainingTime) }}</span>
         </span>
@@ -177,15 +181,26 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
 }
 
 .task-item:hover {
-  background-color: var(--surface-2);
+  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.06), transparent 60%);
 }
 
 .task-item.is-selected {
-  background-color: var(--brand-soft);
+  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.16), rgb(236 72 153 / 0.06) 70%, transparent);
 }
 
 .task-item.is-selected:hover {
-  background-color: color-mix(in srgb, var(--brand) 16%, var(--surface));
+  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.22), rgb(236 72 153 / 0.1) 70%, transparent);
+}
+
+.task-item.is-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-image: var(--grad-brand);
 }
 
 .item-check {
@@ -252,14 +267,33 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
 }
 
 .meta {
+  --meta-accent: var(--accent-indigo);
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
+/* 元信息图标按类别着色：大小/分片/耗时/剩余 */
+.meta-size {
+  --meta-accent: var(--accent-violet);
+}
+
+.meta-segments {
+  --meta-accent: var(--accent-indigo);
+}
+
+.meta-duration {
+  --meta-accent: var(--accent-amber);
+}
+
+.meta-remaining {
+  --meta-accent: var(--accent-cyan);
+}
+
 .meta :deep(svg) {
   font-size: 11px;
-  opacity: 0.75;
+  color: var(--meta-accent);
+  opacity: 0.9;
 }
 
 .meta-links {
@@ -276,19 +310,25 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
   padding: 2px 6px;
   border-radius: 6px;
   font-size: 12px;
-  color: var(--ink-3);
+  font-weight: 500;
+  color: var(--link);
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
 }
 
 .meta-link:hover {
-  background-color: var(--surface-3);
-  color: var(--ink);
+  background-color: var(--brand-soft);
+  color: var(--link-hover);
+}
+
+.meta-link.is-play {
+  color: var(--accent-emerald);
 }
 
 .meta-link.is-play:hover {
-  color: #0f9d63;
+  background-color: color-mix(in srgb, var(--accent-emerald) 14%, transparent);
+  color: var(--accent-emerald);
 }
 
 .item-progress {
@@ -314,8 +354,11 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
 .pct {
   min-width: 34px;
   text-align: right;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-weight: 700;
+  background-image: linear-gradient(90deg, var(--accent-indigo), var(--accent-pink));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .speed {

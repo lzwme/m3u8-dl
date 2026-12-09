@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f5f6f8">
+  <meta name="theme-color" content="#f4f5fb">
   <title>M3U8 下载器</title>
   <link rel="icon" type="image/png" href="/logo.png">
   <script>
@@ -19,7 +19,7 @@
           (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (isDark) document.documentElement.classList.add('dark');
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', isDark ? '#0c1016' : '#f5f6f8');
+        if (meta) meta.setAttribute('content', isDark ? '#0a0d16' : '#f4f5fb');
       } catch (e) {
         /* ignore */
       }
