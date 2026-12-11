@@ -32,37 +32,57 @@
     --line-strong: #d3d7ea;
     --ink: #0f1424;
     --ink-2: #3c4560;
-    --ink-3: #69738c;
+    /* 小字/提示文字需 >=4.5:1，surface-2 上实测 4.72 */
+    --ink-3: #646e88;
     --brand: #4f46e5;
     --brand-2: #8b5cf6;
-    --brand-3: #ec4899;
-    --brand-soft: rgb(99 102 241 / 0.12);
-    --ring: rgb(99 102 241 / 0.24);
+    /* RGB 通道：供各处 color-mix / rgb(var(--x) / α) 复用，避免同色不同值 */
+    --brand-rgb: 99 102 241;
+    --brand-2-rgb: 139 92 250;
+    --brand-3-rgb: 236 72 153;
+    --brand-soft: rgb(var(--brand-rgb) / 0.12);
+    --ring: rgb(var(--brand-rgb) / 0.24);
     --link: #4f46e5;
     --link-hover: #7c3aed;
 
-    /* 功能色：用于区分不同类别的信息与操作 */
+    /* 功能色：图标等图形元素（>=3:1）与文字（>=4.5:1）分档，避免同一变量混用 */
     --accent-indigo: #6366f1;
+    --accent-indigo-text: #4f46e5;
     --accent-violet: #8b5cf6;
+    --accent-violet-text: #7c3aed;
     --accent-cyan: #0891b2;
+    --accent-cyan-rgb: 6 182 212;
+    --accent-cyan-text: #0e7490;
     --accent-emerald: #059669;
+    --accent-emerald-text: #047857;
     --accent-amber: #b45309;
+    --accent-amber-text: #b45309;
     --accent-rose: #e11d48;
+    --accent-rose-text: #e11d48;
     --accent-pink: #db2777;
+    --accent-pink-text: #be185d;
 
-    /* 渐变与光晕：主视觉 */
+    /* 状态色：一组语义固定，导航/卡片等分类色不得复用，避免同一状态多种颜色 */
+    --status-active: #059669; /* 下载中/进行中：图形档 */
+    --status-active-text: #036c4f; /* 文字档，含自身 14% 浅底徽章上 5.20 */
+    --status-pending: #b45309; /* 排队/暂停：图形档 */
+    --status-pending-text: #9a4508; /* 文字档，含自身 16% 浅底徽章上 5.09 */
+    --status-error: #d21f42; /* 失败：图形档，on white 5.23 */
+    --status-error-text: #be123c; /* 文字档，surface-2 上 5.83 */
+    --status-done: #4f46e5; /* 完成 */
+    --status-done-text: #4f46e5;
+
+    /* 渐变与光晕：主视觉。渐变只保留品牌主色，状态色一律用实色 */
     --grad-brand: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
-    --grad-text: var(--grad-brand);
-    --grad-cool: linear-gradient(90deg, #6366f1 0%, #8b5cf6 48%, #06b6d4 100%);
-    --grad-success: linear-gradient(90deg, #10b981, #34d399);
-    --grad-warning: linear-gradient(90deg, #f59e0b, #fbbf24);
+    /* 用于文字的渐变：端点比 --grad-brand 深一档，浅底上仍过 AA */
+    --grad-text: linear-gradient(135deg, #4f46e5 0%, #7c3aed 52%, #be185d 100%);
     --grad-danger: linear-gradient(135deg, #f43f5e, #e11d48);
-    --glow-brand: 0 8px 24px -8px rgb(99 102 241 / 0.6);
-    --glow-strong: 0 12px 32px -10px rgb(139 92 246 / 0.7);
+    --glow-brand: 0 8px 24px -8px rgb(var(--brand-rgb) / 0.6);
+    --glow-strong: 0 12px 32px -10px rgb(var(--brand-2-rgb) / 0.7);
     --mesh:
-      radial-gradient(1100px 620px at -8% -12%, rgb(99 102 241 / 0.14), transparent 60%),
-      radial-gradient(900px 560px at 108% -4%, rgb(236 72 153 / 0.11), transparent 58%),
-      radial-gradient(1000px 720px at 64% 112%, rgb(6 182 212 / 0.1), transparent 62%);
+      radial-gradient(1100px 620px at -8% -12%, rgb(var(--brand-rgb) / 0.14), transparent 60%),
+      radial-gradient(900px 560px at 108% -4%, rgb(var(--brand-3-rgb) / 0.11), transparent 58%),
+      radial-gradient(1000px 720px at 64% 112%, rgb(var(--accent-cyan-rgb) / 0.1), transparent 62%);
   }
 
   .dark {
@@ -78,32 +98,48 @@
     --ink-3: #8591aa;
     --brand: #a5b4fc;
     --brand-2: #c4b5fd;
-    --brand-3: #f9a8d4;
-    --brand-soft: rgb(129 140 248 / 0.18);
-    --ring: rgb(129 140 248 / 0.32);
+    --brand-rgb: 129 140 248;
+    --brand-2-rgb: 196 181 253;
+    --brand-3-rgb: 249 168 212;
+    --brand-soft: rgb(var(--brand-rgb) / 0.18);
+    --ring: rgb(var(--brand-rgb) / 0.32);
     --link: #a5b4fc;
     --link-hover: #c4b5fd;
 
     --accent-indigo: #818cf8;
+    --accent-indigo-text: #a5b4fc;
     --accent-violet: #a78bfa;
+    --accent-violet-text: #c4b5fd;
     --accent-cyan: #22d3ee;
+    --accent-cyan-rgb: 6 182 212;
+    --accent-cyan-text: #22d3ee;
     --accent-emerald: #34d399;
+    --accent-emerald-text: #34d399;
     --accent-amber: #fbbf24;
+    --accent-amber-text: #fbbf24;
     --accent-rose: #fb7185;
+    --accent-rose-text: #fb7185;
     --accent-pink: #f472b6;
+    --accent-pink-text: #f9a8d4;
+
+    --status-active: #34d399;
+    --status-active-text: #34d399;
+    --status-pending: #fbbf24;
+    --status-pending-text: #fbbf24;
+    --status-error: #fb7185;
+    --status-error-text: #fb7185;
+    --status-done: #a5b4fc;
+    --status-done-text: #a5b4fc;
 
     --grad-brand: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #ec4899 100%);
     --grad-text: linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 52%, #f9a8d4 100%);
-    --grad-cool: linear-gradient(90deg, #818cf8 0%, #a78bfa 48%, #22d3ee 100%);
-    --grad-success: linear-gradient(90deg, #10b981, #6ee7b7);
-    --grad-warning: linear-gradient(90deg, #f59e0b, #fde68a);
     --grad-danger: linear-gradient(135deg, #fb7185, #f43f5e);
-    --glow-brand: 0 8px 28px -6px rgb(129 140 248 / 0.6);
-    --glow-strong: 0 14px 40px -8px rgb(167 139 250 / 0.7);
+    --glow-brand: 0 8px 28px -6px rgb(var(--brand-rgb) / 0.6);
+    --glow-strong: 0 14px 40px -8px rgb(var(--brand-2-rgb) / 0.7);
     --mesh:
-      radial-gradient(1100px 620px at -8% -12%, rgb(99 102 241 / 0.3), transparent 60%),
-      radial-gradient(900px 560px at 108% -4%, rgb(236 72 153 / 0.2), transparent 58%),
-      radial-gradient(1000px 720px at 64% 112%, rgb(6 182 212 / 0.18), transparent 62%);
+      radial-gradient(1100px 620px at -8% -12%, rgb(var(--brand-rgb) / 0.3), transparent 60%),
+      radial-gradient(900px 560px at 108% -4%, rgb(var(--brand-3-rgb) / 0.2), transparent 58%),
+      radial-gradient(1000px 720px at 64% 112%, rgb(var(--accent-cyan-rgb) / 0.18), transparent 62%);
   }
 
   html,
@@ -144,7 +180,7 @@
   }
 
   ::selection {
-    background-color: rgb(139 92 246 / 0.28);
+    background-color: rgb(var(--brand-2-rgb) / 0.28);
     color: var(--ink);
   }
 
@@ -166,7 +202,7 @@
 
   ::-webkit-scrollbar-thumb {
     background-color: var(--line-strong);
-    background-image: linear-gradient(180deg, rgb(99 102 241 / 0.35), rgb(236 72 153 / 0.35));
+    background-image: linear-gradient(180deg, rgb(var(--brand-rgb) / 0.35), rgb(var(--brand-3-rgb) / 0.35));
     background-clip: content-box;
     border: 3px solid transparent;
     border-radius: 999px;
@@ -174,7 +210,7 @@
 
   ::-webkit-scrollbar-thumb:hover {
     background-color: var(--ink-3);
-    background-image: linear-gradient(180deg, rgb(99 102 241 / 0.8), rgb(236 72 153 / 0.8));
+    background-image: linear-gradient(180deg, rgb(var(--brand-rgb) / 0.8), rgb(var(--brand-3-rgb) / 0.8));
   }
 
   input[type='checkbox'] {
@@ -207,9 +243,9 @@
 
   input[type='checkbox']:checked,
   input[type='checkbox']:indeterminate {
-    background-image: var(--grad-brand);
+    background-color: var(--brand);
     border-color: transparent;
-    box-shadow: 0 2px 8px -2px rgb(139 92 246 / 0.7);
+    box-shadow: 0 2px 8px -2px rgb(var(--brand-2-rgb) / 0.7);
   }
 
   input[type='checkbox']:checked::after {
@@ -256,7 +292,7 @@
 
   .card {
     background-color: var(--surface);
-    background-image: linear-gradient(180deg, rgb(99 102 241 / 0.035), transparent 120px);
+    background-image: linear-gradient(180deg, rgb(var(--brand-rgb) / 0.035), transparent 120px);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
@@ -325,22 +361,20 @@
   .btn-primary:hover:not(:disabled) {
     background-position: 100% 50%;
     box-shadow: var(--glow-strong);
-    transform: translateY(-1px);
   }
 
-  /* 悬停时掠过一道高光 */
+  /* 悬停时掠过一道高光：用 animation 而非 transition，鼠标停留不会反复扫 */
   .btn-primary::after {
     content: '';
     position: absolute;
     inset: 0;
-    background-image: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.32) 50%, transparent 65%);
+    background-image: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.28) 50%, transparent 65%);
     transform: translateX(-120%);
-    transition: transform 0.6s var(--ease-soft);
     pointer-events: none;
   }
 
   .btn-primary:hover:not(:disabled)::after {
-    transform: translateX(120%);
+    animation: btn-sheen 0.7s var(--ease-soft) 1;
   }
 
   .btn-secondary {
@@ -352,7 +386,7 @@
   .btn-secondary:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--brand) 55%, var(--line-strong));
     color: var(--brand);
-    box-shadow: 0 4px 14px -8px rgb(99 102 241 / 0.55);
+    box-shadow: 0 4px 14px -8px rgb(var(--brand-rgb) / 0.55);
   }
 
   .btn-ghost {
@@ -387,7 +421,6 @@
 
   .btn-danger-solid:hover:not(:disabled) {
     box-shadow: 0 12px 26px -10px rgb(225 29 72 / 0.85);
-    transform: translateY(-1px);
     filter: brightness(1.06);
   }
 
@@ -466,7 +499,7 @@
     box-shadow:
       0 0 0 1.5px var(--brand),
       0 0 0 4px var(--ring),
-      0 4px 16px -8px rgb(99 102 241 / 0.5);
+      0 4px 16px -8px rgb(var(--brand-rgb) / 0.5);
   }
 
   .field-label {
@@ -498,6 +531,32 @@
     white-space: nowrap;
   }
 
+  /* 深色容器（如播放器播放列表）内的状态徽标：用加亮档，深底上仍达 AA */
+  .badge.on-dark.badge-active {
+    background-color: color-mix(in srgb, var(--accent-emerald) 22%, transparent);
+    color: #6ee7b7;
+  }
+
+  .badge.on-dark.badge-success {
+    background-color: color-mix(in srgb, var(--accent-indigo) 22%, transparent);
+    color: #a5b4fc;
+  }
+
+  .badge.on-dark.badge-warning {
+    background-color: color-mix(in srgb, var(--accent-amber) 22%, transparent);
+    color: #fcd34d;
+  }
+
+  .badge.on-dark.badge-danger {
+    background-color: color-mix(in srgb, var(--accent-rose) 22%, transparent);
+    color: #fda4af;
+  }
+
+  .badge.on-dark.badge-neutral {
+    background-color: rgb(255 255 255 / 0.1);
+    color: #cbd5e1;
+  }
+
   .badge-dot::before {
     content: '';
     width: 5px;
@@ -507,7 +566,7 @@
   }
 
   .badge-brand {
-    background-image: linear-gradient(120deg, rgb(99 102 241 / 0.14), rgb(236 72 153 / 0.12));
+    background-color: color-mix(in srgb, var(--brand) 12%, transparent);
     color: var(--brand);
   }
 
@@ -516,31 +575,41 @@
     color: var(--ink-3);
   }
 
+  /* 状态徽标：下载中(active) / 完成(success) / 排队(pending) / 失败(error) */
+  .badge-active {
+    background-color: color-mix(in srgb, var(--status-active-text) 14%, transparent);
+    color: var(--status-active-text);
+  }
+
+  .dark .badge-active {
+    color: var(--status-active);
+  }
+
   .badge-success {
-    background-color: rgb(16 185 129 / 0.14);
-    color: #059669;
+    background-color: color-mix(in srgb, var(--status-done-text) 14%, transparent);
+    color: var(--status-done-text);
   }
 
   .dark .badge-success {
-    color: #34d399;
+    color: var(--status-done);
   }
 
   .badge-warning {
-    background-color: rgb(245 158 11 / 0.16);
-    color: #b45309;
+    background-color: color-mix(in srgb, var(--status-pending-text) 16%, transparent);
+    color: var(--status-pending-text);
   }
 
   .dark .badge-warning {
-    color: #fbbf24;
+    color: var(--status-pending);
   }
 
   .badge-danger {
-    background-color: rgb(225 29 72 / 0.12);
-    color: #e11d48;
+    background-color: color-mix(in srgb, var(--status-error-text) 12%, transparent);
+    color: var(--status-error-text);
   }
 
   .dark .badge-danger {
-    color: #fb7185;
+    color: var(--status-error);
   }
 
   /* ---------- 进度 ---------- */
@@ -558,25 +627,28 @@
     width: 100%;
     border-radius: 999px;
     overflow: hidden;
-    background-image: var(--grad-cool);
+    background-color: var(--status-active);
     transform-origin: left center;
     transform: scaleX(0);
-    transition: transform 0.6s linear, background-image 0.3s ease, box-shadow 0.3s ease;
+    transition:
+      transform 0.6s linear,
+      background-color 0.3s ease,
+      box-shadow 0.3s ease;
   }
 
   .progress-fill.is-active {
-    box-shadow: 0 0 12px -1px rgb(139 92 246 / 0.75);
+    box-shadow: 0 0 12px -1px color-mix(in srgb, var(--status-active) 75%, transparent);
   }
 
   .progress-fill.is-paused {
-    background-image: var(--grad-warning);
+    background-color: var(--status-pending);
     box-shadow: none;
     opacity: 0.55;
   }
 
   .progress-fill.is-error {
-    background-image: var(--grad-danger);
-    box-shadow: 0 0 12px -2px rgb(225 29 72 / 0.7);
+    background-color: var(--status-error);
+    box-shadow: 0 0 12px -2px color-mix(in srgb, var(--status-error) 70%, transparent);
   }
 
   .progress-fill.is-active::after {
@@ -584,7 +656,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    background-image: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
     animation: shimmer 1.8s ease-in-out infinite;
   }
 
@@ -603,14 +675,14 @@
     animation: overlay-in 0.18s ease-out both;
   }
 
-  /* 渐变描边：内层为面板底色，外层为渐变，形成 1px 彩色边框 */
+  /* 顶部主视觉条：内层面板底色，外层品牌渐变，形成 1px 彩色边框（仅顶部有色） */
   .modal-panel {
     background:
       linear-gradient(var(--surface), var(--surface)) padding-box,
-      linear-gradient(135deg, rgb(99 102 241 / 0.7), rgb(139 92 246 / 0.25) 45%, rgb(236 72 153 / 0.6)) border-box;
+      linear-gradient(135deg, rgb(var(--brand-rgb) / 0.85), rgb(var(--brand-2-rgb) / 0.35) 55%, rgb(var(--brand-2-rgb) / 0.15)) border-box;
     border: 1px solid transparent;
     border-radius: 16px;
-    box-shadow: var(--shadow-pop), 0 0 0 1px rgb(99 102 241 / 0.04);
+    box-shadow: var(--shadow-pop), 0 0 0 1px rgb(var(--brand-rgb) / 0.04);
     animation: panel-in 0.26s var(--ease-soft) both;
   }
 
@@ -652,27 +724,28 @@
     animation: toast-in 0.28s var(--ease-soft) both;
   }
 
-  /* 左侧类型色条：一眼区分成功/失败/警告 */
+  /* 左侧类型色条：实色而非渐变，一眼区分成功/失败/警告；内缩 1px 避免被圆角裁掉 */
   .toast-item::before {
     content: '';
     position: absolute;
     left: 0;
-    top: 0;
-    bottom: 0;
+    top: 1px;
+    bottom: 1px;
     width: 3px;
-    background-image: var(--grad-brand);
+    border-radius: 0 2px 2px 0;
+    background-color: var(--accent-violet);
   }
 
   .toast-item.is-error::before {
-    background-image: var(--grad-danger);
+    background-color: var(--status-error);
   }
 
   .toast-item.is-warning::before {
-    background-image: var(--grad-warning);
+    background-color: var(--status-pending);
   }
 
   .toast-item.is-success::before {
-    background-image: var(--grad-success);
+    background-color: var(--status-active);
   }
 
   .toast-item.is-leaving {
@@ -700,7 +773,7 @@
     height: 1.75rem;
     padding-inline: 0.55rem;
     border-radius: 7px;
-    background-image: var(--grad-brand);
+    background-color: var(--brand);
     color: #fff;
     font-size: 12px;
     font-weight: 500;
@@ -729,7 +802,7 @@
     bottom: 0;
     height: 2px;
     width: 100%;
-    background-image: var(--grad-cool);
+    background-color: var(--brand);
     transform-origin: left center;
     animation: toast-progress linear forwards;
   }
@@ -764,7 +837,7 @@
 
   .bg-blue-500,
   .bg-blue-600 {
-    background-image: var(--grad-brand);
+    background-color: var(--brand);
     box-shadow: var(--glow-brand);
   }
 
@@ -776,12 +849,22 @@
 
   .bg-green-500,
   .bg-green-600 {
-    background-image: var(--grad-success);
+    background-color: var(--status-active);
+  }
+
+  .hover\:bg-green-600:hover,
+  .hover\:bg-green-700:hover {
+    background-color: color-mix(in srgb, var(--status-active) 88%, #000);
   }
 
   .bg-red-500,
   .bg-red-600 {
-    background-image: var(--grad-danger);
+    background-color: var(--status-error);
+  }
+
+  .hover\:bg-red-600:hover,
+  .hover\:bg-red-700:hover {
+    background-color: color-mix(in srgb, var(--status-error) 88%, #000);
   }
 
   a {
@@ -798,7 +881,28 @@
     text-decoration-color: currentColor;
   }
 
-  /* 渐变文字：用于标题、强调数值 */
+  /* 语义文字色：状态与提示，暗色下自动取加亮档 */
+  .text-status-active {
+    color: var(--status-active-text);
+  }
+
+  .text-status-pending {
+    color: var(--status-pending-text);
+  }
+
+  .text-status-error {
+    color: var(--status-error-text);
+  }
+
+  .text-status-done {
+    color: var(--status-done-text);
+  }
+
+  .text-hint {
+    color: var(--ink-3);
+  }
+
+  /* 渐变文字：用于标题、强调数值；background-clip 失效时回退实色，避免文字隐形 */
   .text-gradient {
     background-image: var(--grad-text);
     -webkit-background-clip: text;
@@ -806,8 +910,36 @@
     color: transparent;
   }
 
+  @supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+    .text-gradient {
+      background-image: none;
+      color: var(--ink);
+    }
+  }
+
   /* 遗留组件暗色兜底：逐步收敛到 .card / .field 等语义类 */
   .dark {
+    /* 语义文字色在暗色下切到加亮档 */
+    & .text-status-active {
+      color: var(--status-active);
+    }
+
+    & .text-status-pending {
+      color: var(--status-pending);
+    }
+
+    & .text-status-error {
+      color: var(--status-error);
+    }
+
+    & .text-status-done {
+      color: var(--status-done);
+    }
+
+    & .text-hint {
+      color: var(--ink-3);
+    }
+
     & .bg-white {
       background-color: var(--surface);
     }
@@ -1036,6 +1168,15 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes btn-sheen {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
   }
 }
 

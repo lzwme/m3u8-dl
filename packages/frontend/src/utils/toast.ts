@@ -19,11 +19,15 @@ const iconMap: Record<ToastType, string> = {
   info: 'fa-info-circle',
 };
 
-const colorMap: Record<ToastType, string> = {
-  success: '#10b981',
-  error: '#f43f5e',
-  warning: '#f59e0b',
-  info: '#8b5cf6',
+/**
+ * 图标色：走 --accent-*（图形元素 >=3:1）。
+ * 直接读 CSS 变量而非写死色值，暗色主题下自动取加亮档，避免双份真相。
+ */
+const accentMap: Record<ToastType, string> = {
+  success: '--accent-emerald',
+  error: '--accent-rose',
+  warning: '--accent-amber',
+  info: '--accent-violet',
 };
 
 /** 同时最多显示 3 条，超出则移除最旧的 */
@@ -53,7 +57,7 @@ export function toast(options: ToastOptions | string) {
 
   const icon = document.createElement('span');
   icon.className = 'toast-icon';
-  icon.style.color = colorMap[type];
+  icon.style.color = `var(${accentMap[type]})`;
   icon.innerHTML = renderIconSvg(iconMap[type]);
 
   const text = document.createElement('span');

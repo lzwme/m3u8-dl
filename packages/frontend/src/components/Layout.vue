@@ -223,9 +223,8 @@ onUnmounted(() => {
   width: 264px;
   padding: 14px 12px;
   background-color: var(--surface);
-  background-image:
-    linear-gradient(180deg, rgb(99 102 241 / 0.07), transparent 38%),
-    linear-gradient(0deg, rgb(236 72 153 / 0.05), transparent 42%);
+  /* 顶部一道极淡的品牌光，避免大面积三色渐变 */
+  background-image: linear-gradient(180deg, rgb(var(--brand-rgb) / 0.06), transparent 40%);
   border-right: 1px solid var(--line);
   transition:
     width 0.24s var(--ease-soft),
@@ -248,8 +247,8 @@ onUnmounted(() => {
   border-radius: 9px;
   object-fit: contain;
   box-shadow:
-    0 0 0 1px rgb(139 92 246 / 0.35),
-    0 8px 18px -8px rgb(139 92 246 / 0.8);
+    0 0 0 1px rgb(var(--brand-2-rgb) / 0.35),
+    0 8px 18px -8px rgb(var(--brand-2-rgb) / 0.8);
 }
 
 .brand-name {
@@ -264,11 +263,18 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  .brand-name {
+    background-image: none;
+    color: var(--ink);
+  }
+}
+
 .new-btn {
   width: 100%;
   margin: 6px 0 14px;
   height: 2.4rem;
-  box-shadow: 0 6px 16px -8px rgb(79 110 247 / 0.7);
+  box-shadow: var(--glow-brand);
 }
 
 .new-btn .nav-label {
@@ -283,8 +289,9 @@ onUnmounted(() => {
 }
 
 .nav-item {
-  /* 每个入口一个主题色：图标、激活态与左侧指示条都取自它 */
+  /* 每个入口一个主题色：图标/指示条用 --nav-accent，激活态文字用 --nav-accent-text 保证 AA */
   --nav-accent: var(--accent-indigo);
+  --nav-accent-text: var(--accent-indigo-text);
   position: relative;
   display: flex;
   align-items: center;
@@ -303,22 +310,27 @@ onUnmounted(() => {
 
 .nav-web-browser {
   --nav-accent: var(--accent-cyan);
+  --nav-accent-text: var(--accent-cyan-text);
 }
 
 .nav-completed {
   --nav-accent: var(--accent-emerald);
+  --nav-accent-text: var(--accent-emerald-text);
 }
 
 .nav-config {
   --nav-accent: var(--accent-amber);
+  --nav-accent-text: var(--accent-amber-text);
 }
 
 .nav-about {
   --nav-accent: var(--accent-rose);
+  --nav-accent-text: var(--accent-rose-text);
 }
 
 .nav-ariang {
   --nav-accent: var(--accent-violet);
+  --nav-accent-text: var(--accent-violet-text);
 }
 
 .nav-item:hover {
@@ -328,7 +340,7 @@ onUnmounted(() => {
 
 .nav-item.active {
   background-image: linear-gradient(90deg, color-mix(in srgb, var(--nav-accent) 18%, transparent), transparent 88%);
-  color: var(--nav-accent);
+  color: var(--nav-accent-text);
 }
 
 .nav-item.active::before {
@@ -339,7 +351,7 @@ onUnmounted(() => {
   width: 3px;
   height: 18px;
   border-radius: 0 3px 3px 0;
-  background-image: linear-gradient(180deg, var(--nav-accent), color-mix(in srgb, var(--nav-accent) 30%, transparent));
+  background-color: var(--nav-accent);
   box-shadow: 0 0 12px color-mix(in srgb, var(--nav-accent) 70%, transparent);
   transform: translateY(-50%);
 }

@@ -144,8 +144,7 @@
           <div class="flex items-center justify-between gap-4 mb-4">
             <div class="flex items-center gap-3 min-w-0">
               <h2 class="text-base font-semibold shrink-0">{{ $t('config.ffmpeg.title') }}</h2>
-              <span class="px-2 py-1 rounded text-xs shrink-0"
-                :class="ffmpegStore.status.available ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'">
+              <span class="badge shrink-0" :class="ffmpegStore.status.available ? 'badge-active' : 'badge-warning'">
                 {{ statusBadgeLabel }}
               </span>
             </div>
@@ -159,15 +158,15 @@
 
           <div class="space-y-1.5 text-sm mb-4">
             <div>
-              <span class="text-gray-500">{{ $t('config.ffmpeg.statusSource') }}：</span>
+              <span class="text-hint">{{ $t('config.ffmpeg.statusSource') }}：</span>
               <span>{{ statusSourceLabel }}</span>
             </div>
             <div v-if="ffmpegStore.status.path" class="break-all">
-              <span class="text-gray-500">{{ $t('config.ffmpeg.path') }}：</span>
+              <span class="text-hint">{{ $t('config.ffmpeg.path') }}：</span>
               <span class="font-mono">{{ ffmpegStore.status.path }}</span>
             </div>
             <div>
-              <span class="text-gray-500">{{ $t('config.ffmpeg.version') }}：</span>
+              <span class="text-hint">{{ $t('config.ffmpeg.version') }}：</span>
               <span class="font-mono">{{ ffmpegStore.status.version || '-' }}</span>
               <button type="button" class="ml-2 text-blue-500 hover:underline disabled:opacity-60"
                 :disabled="ffmpegStore.checkingLatest" @click="checkFfmpegLatest">
@@ -194,13 +193,15 @@
               <span>{{ progressLabel }}</span>
               <span>{{ ffmpegStore.progress.percent >= 0 ? `${ffmpegStore.progress.percent}%` : '' }}</span>
             </div>
-            <div class="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-              <div class="bg-blue-500 h-2 rounded-full transition-all"
-                :style="{ width: `${Math.max(0, ffmpegStore.progress.percent)}%` }"></div>
+            <div class="w-full progress-track">
+              <div
+                class="progress-fill is-active"
+                :style="{ transform: `scaleX(${Math.max(0, Math.min(100, ffmpegStore.progress.percent)) / 100})` }"
+              ></div>
             </div>
           </div>
 
-          <div v-if="ffmpegStore.progress?.status === 'error'" class="mt-4 text-sm text-red-500">
+          <div v-if="ffmpegStore.progress?.status === 'error'" class="mt-4 text-sm text-status-error">
             <span class="break-all">{{ ffmpegStore.progress.message || $t('config.ffmpeg.downloadFailedShort') }}</span>
             <button type="button" class="ml-2 text-blue-500 hover:underline" @click="startFfmpegDownload(false)">
               {{ $t('config.ffmpeg.retry') }}
@@ -227,7 +228,7 @@
                 <p v-if="customPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
                   {{ $t('config.ffmpeg.customPrefixPreview', { url: customPrefixPreview }) }}
                 </p>
-                <p v-else class="mt-1 text-xs text-gray-500">{{ $t('config.ffmpeg.customPrefixHint') }}</p>
+                <p v-else class="mt-1 text-xs text-hint">{{ $t('config.ffmpeg.customPrefixHint') }}</p>
               </div>
 
               <div>
@@ -235,7 +236,7 @@
                 <input v-model="customUrl" type="text"
                   class="field font-mono text-xs"
                   :placeholder="$t('config.ffmpeg.customUrlPlaceholder')" />
-                <p class="mt-1 text-xs text-gray-500">{{ $t('config.ffmpeg.downloadHint') }}</p>
+                <p class="mt-1 text-xs text-hint">{{ $t('config.ffmpeg.downloadHint') }}</p>
               </div>
             </div>
 
@@ -250,7 +251,7 @@
           <details class="mt-4 border-t border-gray-100 pt-4">
             <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ffmpeg.useExisting') }}</summary>
             <div class="mt-3">
-              <p v-if="detectedSystemPath" class="text-sm text-gray-500 mb-2 break-all">
+              <p v-if="detectedSystemPath" class="text-sm text-hint mb-2 break-all">
                 {{ $t('config.ffmpeg.detectedSystem', { path: detectedSystemPath }) }}
                 <button type="button" class="ml-1 text-blue-500 hover:underline" @click="fillDetectedPath">
                   {{ $t('config.ffmpeg.fill') }}
@@ -375,9 +376,9 @@ const updateHint = computed(() => {
   return t('config.ffmpeg.upToDate');
 });
 const updateHintClass = computed(() => {
-  if (ffmpegStore.latestCheckState === 'failed') return 'text-orange-500';
-  if (versionCompare.value === null) return 'text-gray-500';
-  return hasUpdate.value ? 'text-orange-500' : 'text-green-600';
+  if (ffmpegStore.latestCheckState === 'failed') return 'text-status-error';
+  if (versionCompare.value === null) return 'text-hint';
+  return hasUpdate.value ? 'text-status-pending' : 'text-status-active';
 });
 const installConfirmTitle = computed(() =>
   ffmpegStore.status.source === 'managed' ? t('config.ffmpeg.reinstallManaged') : t('config.ffmpeg.installManaged')

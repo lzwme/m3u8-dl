@@ -85,8 +85,7 @@
                       </button>
                     </div>
                     <div class="text-xs text-gray-400 flex items-center gap-2 flex-wrap">
-                      <span v-if="task.status" class="px-1.5 py-0.5 rounded text-xs"
-                        :class="getStatusClass(task.status)">
+                      <span v-if="task.status" class="badge on-dark" :class="getStatusClass(task.status)">
                         {{ getStatusText(task.status) }}
                       </span>
                       <span>{{ task.progress || 0 }}%</span>
@@ -342,14 +341,15 @@ function getStatusText(status: string): string {
 }
 
 function getStatusClass(status: string): string {
+  // 统一走主套件状态色，避免播放器内第三套映射
   const classMap: Record<string, string> = {
-    resume: 'bg-green-500/20 text-green-300',
-    pending: 'bg-yellow-500/20 text-yellow-300',
-    pause: 'bg-gray-500/20 text-gray-300',
-    error: 'bg-red-500/20 text-red-300',
-    done: 'bg-blue-500/20 text-blue-300',
+    resume: 'badge-active',
+    pending: 'badge-warning',
+    pause: 'badge-neutral',
+    error: 'badge-danger',
+    done: 'badge-success',
   };
-  return classMap[status] || 'bg-gray-500/20 text-gray-300';
+  return classMap[status] || 'badge-neutral';
 }
 
 // 监听消息

@@ -136,8 +136,9 @@ const statusText = computed(() => {
 const statusBadgeClass = computed(() => {
   switch (props.task.status) {
     case 'resume':
-      return 'badge-brand';
+      return 'badge-active';
     case 'pending':
+    case 'pause':
       return 'badge-warning';
     case 'error':
       return 'badge-danger';
@@ -181,15 +182,15 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
 }
 
 .task-item:hover {
-  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.06), transparent 60%);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--brand) 7%, transparent), transparent 60%);
 }
 
 .task-item.is-selected {
-  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.16), rgb(236 72 153 / 0.06) 70%, transparent);
+  background-image: linear-gradient(90deg, var(--brand-soft), transparent 70%);
 }
 
 .task-item.is-selected:hover {
-  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.22), rgb(236 72 153 / 0.1) 70%, transparent);
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--brand) 20%, transparent), transparent 70%);
 }
 
 .task-item.is-selected::before {
@@ -200,7 +201,7 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
   bottom: 10px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background-image: var(--grad-brand);
+  background-image: linear-gradient(180deg, var(--brand), var(--brand-2));
 }
 
 .item-check {
@@ -355,10 +356,18 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
   min-width: 34px;
   text-align: right;
   font-weight: 700;
-  background-image: linear-gradient(90deg, var(--accent-indigo), var(--accent-pink));
+  /* 两端均取 -text 档：11.5px 小字需 >=4.5:1 */
+  background-image: linear-gradient(90deg, var(--accent-indigo-text), var(--accent-pink-text));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  .pct {
+    background-image: none;
+    color: var(--ink-2);
+  }
 }
 
 .speed {
@@ -371,7 +380,7 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #e5484d;
+  color: var(--status-error-text);
 }
 
 .live-dot {

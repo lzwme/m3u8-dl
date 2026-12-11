@@ -1,9 +1,9 @@
 <template>
   <div class="flex items-center justify-center p-8">
     <div class="relative">
-      <div class="w-12 h-12 border-4 border-blue-200 border-t-blue-500 rounded-full animate-spin"></div>
+      <div class="spinner-ring"></div>
     </div>
-    <span v-if="text" class="ml-3 text-gray-600">{{ text }}</span>
+    <span v-if="text" class="ml-3 spinner-text">{{ text }}</span>
   </div>
 </template>
 
@@ -14,13 +14,22 @@ defineProps<{
 </script>
 
 <style scoped>
-@keyframes spin {
+.spinner-ring {
+  width: 3rem;
+  height: 3rem;
+  border: 4px solid color-mix(in srgb, var(--brand) 20%, transparent);
+  border-top-color: var(--brand);
+  border-radius: 9999px;
+  animation: spinner-rotate 0.9s linear infinite;
+}
+
+.spinner-text {
+  color: var(--ink-2);
+}
+
+@keyframes spinner-rotate {
   to {
     transform: rotate(360deg);
   }
-}
-
-.animate-spin {
-  animation: spin 1s linear infinite;
 }
 </style>

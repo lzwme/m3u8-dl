@@ -41,9 +41,9 @@
             <div v-if="task.tsCount" class="detail-row">
               <span class="k">{{ $t('taskDetail.segments') }}</span>
               <span class="v tnum">
-                <span class="text-green-600">{{ task.tsSuccess || 0 }}</span>
+                <span class="seg-ok">{{ task.tsSuccess || 0 }}</span>
                 /
-                <span class="text-red-500">{{ task.tsFailed || 0 }}</span>
+                <span class="seg-fail">{{ task.tsFailed || 0 }}</span>
                 /
                 {{ task.tsCount }}
               </span>
@@ -164,8 +164,9 @@ const statusText = computed(() => {
 const statusClass = computed(() => {
   switch (props.task?.status) {
     case 'resume':
-      return 'badge-brand';
+      return 'badge-active';
     case 'pending':
+    case 'pause':
       return 'badge-warning';
     case 'error':
       return 'badge-danger';
@@ -278,10 +279,18 @@ useModalClose(
   padding: 10px 12px;
   font-size: 12.5px;
   line-height: 1.6;
-  color: #e5484d;
-  background-color: rgb(229 72 77 / 0.08);
+  color: var(--status-error-text);
+  background-color: color-mix(in srgb, var(--status-error-text) 8%, transparent);
   border-radius: 10px;
   word-break: break-word;
+}
+
+.seg-ok {
+  color: var(--status-active-text);
+}
+
+.seg-fail {
+  color: var(--status-error-text);
 }
 
 .detail-foot {

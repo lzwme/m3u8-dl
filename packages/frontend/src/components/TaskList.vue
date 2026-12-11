@@ -297,7 +297,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .stat {
-  --stat-accent: var(--accent-indigo);
+  --stat-accent: var(--status-active);
+  --stat-accent-text: var(--status-active-text);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -306,11 +307,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
   overflow: hidden;
   transition:
     box-shadow 0.2s ease,
-    transform 0.2s var(--ease-soft),
     border-color 0.2s ease;
 }
 
-/* 顶部彩色光带：每张指标卡一个主题色 */
+/* 顶部状态色带：每张指标卡一个状态色 */
 .stat::before {
   content: '';
   position: absolute;
@@ -334,19 +334,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 .stat:hover {
   border-color: color-mix(in srgb, var(--stat-accent) 45%, var(--line));
   box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--stat-accent) 70%, transparent);
-  transform: translateY(-2px);
 }
 
 .stat-total {
-  --stat-accent: var(--accent-violet);
+  --stat-accent: var(--status-done);
 }
 
 .stat-active {
-  --stat-accent: var(--accent-emerald);
+  --stat-accent: var(--status-active);
 }
 
 .stat-idle {
-  --stat-accent: var(--accent-amber);
+  --stat-accent: var(--status-pending);
 }
 
 .stat-speed {
@@ -374,10 +373,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 .speed-value {
   font-size: 16px;
   padding-top: 3px;
-  background-image: linear-gradient(90deg, var(--accent-indigo), var(--accent-cyan));
+  /* 单一状态色，避免与「速度」语义无关的双色渐变；16px/700 大字需 >=3:1 */
+  background-image: linear-gradient(90deg, var(--status-active-text), var(--accent-cyan-text));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  .speed-value {
+    background-image: none;
+    color: var(--ink);
+  }
 }
 
 .dot {
@@ -387,13 +394,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .dot-active {
-  color: var(--accent-emerald);
-  background-color: var(--accent-emerald);
+  color: var(--status-active);
+  background-color: var(--status-active);
   animation: pulse-dot 1.8s ease-in-out infinite;
 }
 
 .dot-idle {
-  background-color: var(--accent-amber);
+  background-color: var(--status-pending);
   opacity: 0.8;
 }
 
@@ -474,7 +481,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
   align-items: center;
   gap: 12px;
   padding: 8px 16px;
-  background-image: linear-gradient(90deg, rgb(99 102 241 / 0.16), rgb(236 72 153 / 0.1));
+  background-image: linear-gradient(90deg, var(--brand-soft), transparent 80%);
   border-bottom: 1px solid var(--line);
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <span :class="badgeClass" class="px-2 py-0.5 rounded text-xs font-medium">
+  <span class="badge" :class="badgeClass">
     {{ statusText }}
     <AppIcon icon="fa-info-circle" v-if="status === 'error' && errmsg" class="ml-1" />
   </span>
@@ -29,12 +29,12 @@ const statusText = computed(() => {
 
 const badgeClass = computed(() => {
   const classMap: Record<string, string> = {
-    pending: 'bg-yellow-100 text-yellow-800',
-    resume: 'bg-green-100 text-green-800',
-    pause: 'bg-gray-100 text-gray-800',
-    error: 'bg-red-100 text-red-600',
-    done: 'bg-blue-100 text-blue-800',
+    resume: 'badge-active',
+    pending: 'badge-warning',
+    pause: 'badge-warning',
+    error: 'badge-danger',
+    done: 'badge-success',
   };
-  return classMap[props.status] || 'bg-gray-100 text-gray-800';
+  return classMap[props.status] || 'badge-neutral';
 });
 </script>

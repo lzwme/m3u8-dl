@@ -590,12 +590,7 @@ defineExpose({
 .extract-card {
   margin-bottom: 12px;
   border-color: color-mix(in srgb, var(--accent-amber) 34%, var(--line));
-  background-image: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--accent-amber) 9%, transparent),
-    color-mix(in srgb, var(--accent-rose) 6%, transparent) 70%,
-    transparent
-  );
+  background-color: color-mix(in srgb, var(--accent-amber) 8%, transparent);
 }
 
 .extract-icon {

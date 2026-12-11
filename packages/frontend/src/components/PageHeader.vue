@@ -43,11 +43,19 @@ defineProps<{
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  background-image: linear-gradient(100deg, var(--ink) 20%, var(--accent-indigo) 55%, var(--accent-pink) 95%);
+  /* 亮色端点用 -text 档（pink #be185d），避免 #ec4899 在浅底仅 3.53 */
+  background-image: linear-gradient(100deg, var(--ink) 20%, var(--accent-indigo-text) 55%, var(--accent-pink-text) 95%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   line-height: 1.3;
+}
+
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  .header-title {
+    background-image: none;
+    color: var(--ink);
+  }
 }
 
 .header-desc {

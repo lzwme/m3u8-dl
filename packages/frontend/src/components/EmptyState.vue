@@ -63,16 +63,15 @@ defineEmits<{
   height: 64px;
   border-radius: 20px;
   background-image: var(--grad-brand);
-  background-size: 150% 150%;
   color: #fff;
   font-size: 24px;
   box-shadow: var(--glow-strong);
-  animation: core-float 4s ease-in-out infinite;
+  /* 空状态是长停留页面：用极慢的呼吸感，不做快速浮动 */
+  animation: core-float 9s ease-in-out infinite;
 }
 
 .art-core.is-filtered {
   background-image: linear-gradient(135deg, var(--accent-cyan), var(--accent-indigo));
-  background-size: auto;
   color: #fff;
   box-shadow: 0 16px 32px -16px rgb(8 145 178 / 0.7);
   animation: none;
@@ -84,11 +83,12 @@ defineEmits<{
   border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
+/* 极慢旋转，只做氛围不做焦点；reduced-motion 下由全局规则停掉 */
 .art-ring-1 {
   inset: 8px;
   border-style: dashed;
   border-color: color-mix(in srgb, var(--accent-pink) 45%, transparent);
-  animation: ring-spin 28s linear infinite;
+  animation: ring-spin 90s linear infinite;
 }
 
 .art-ring-2 {
@@ -96,7 +96,7 @@ defineEmits<{
   border-style: dashed;
   opacity: 0.7;
   border-color: color-mix(in srgb, var(--accent-cyan) 45%, transparent);
-  animation: ring-spin 40s linear infinite reverse;
+  animation: ring-spin 120s linear infinite reverse;
 }
 
 @keyframes ring-spin {
@@ -111,7 +111,7 @@ defineEmits<{
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-5px);
+    transform: translateY(-3px);
   }
 }
 
