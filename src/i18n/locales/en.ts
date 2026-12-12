@@ -28,6 +28,7 @@ export default {
       subtitle: 'HLS subtitle track: default, a track name, language, or groupId:name',
       embedSubtitle: 'Embed subtitles into MP4; otherwise save a sibling WebVTT file',
       ytDlpPath: 'yt-dlp executable path for unknown platforms and parser fallback. Defaults to system PATH',
+      bilibiliPages: 'Bilibili page selection: all or a range such as 1,3-5. Defaults to the URL p parameter or the first page',
       downloadBackend: 'Regular file download backend: builtin or aria2. Defaults to builtin',
       aria2RpcUrl: 'aria2 JSON-RPC URL. Defaults to http://127.0.0.1:6800/jsonrpc',
       aria2Secret: 'aria2 RPC secret matching the rpc-secret setting',

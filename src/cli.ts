@@ -64,6 +64,7 @@ program
   .option('--no-convert', t('cli.option.noConvert', initialLang))
   .option('--ffmpeg-path <path>', t('cli.option.ffmpegPath', initialLang))
   .option('--ytdlp-path <path>', t('cli.option.ytDlpPath', initialLang))
+  .option('--bilibili-pages <pages>', t('cli.option.bilibiliPages', initialLang))
   .option('--download-backend <backend>', t('cli.option.downloadBackend', initialLang))
   .option('--aria2-rpc-url <url>', t('cli.option.aria2RpcUrl', initialLang))
   .option('--aria2-secret <secret>', t('cli.option.aria2Secret', initialLang))

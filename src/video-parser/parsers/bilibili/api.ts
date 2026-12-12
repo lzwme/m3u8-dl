@@ -133,6 +133,52 @@ export async function getVideoInfo(bvid: string, headers: Record<string, string>
   };
 }
 
+export interface BiliListVideo {
+  bvid: string;
+  title: string;
+}
+
+interface BiliFavoriteData {
+  medias?: Array<{ bvid?: string; title?: string }>;
+  has_more?: boolean;
+}
+
+/** 获取用户默认收藏夹 id，用于不带 fid 的收藏主页 */
+export async function getDefaultFavoriteId(mid: string, headers: Record<string, string>): Promise<string> {
+  const qs = new URLSearchParams({ up_mid: mid, pn: '1', ps: '1', type: '0' }).toString();
+  const data = await biliGet<{ list?: Array<{ id?: number; fid?: number }> }>(`${BILI_API}/x/v3/fav/folder/created/list?${qs}`, headers);
+  const mediaId = data.list?.[0]?.id || data.list?.[0]?.fid;
+  if (!mediaId) throw new Error('未找到 B 站默认收藏夹');
+  return String(mediaId);
+}
+
+/** 获取收藏夹中的视频，按接口分页直到取完 */
+export async function getFavoriteVideos(mediaId: string, headers: Record<string, string>): Promise<BiliListVideo[]> {
+  const videos: BiliListVideo[] = [];
+  let page = 1;
+
+  while (true) {
+    const qs = new URLSearchParams({ media_id: mediaId, pn: String(page), ps: '40', platform: 'web' }).toString();
+    const data = await biliGet<BiliFavoriteData>(`${BILI_API}/x/v3/fav/resource/list?${qs}`, headers);
+    const medias = data.medias || [];
+    videos.push(...medias.filter(item => item.bvid).map(item => ({ bvid: item.bvid, title: item.title || item.bvid })));
+    if (!data.has_more || !medias.length) break;
+    page++;
+  }
+
+  return videos;
+}
+
+/** 获取当前登录账号的稍后再看列表 */
+export async function getWatchLaterVideos(headers: Record<string, string>): Promise<BiliListVideo[]> {
+  if (!/(?:^|;\s*)SESSDATA=/i.test(headers.cookie || '')) {
+    throw new Error('获取 B 站稍后再看列表需要登录 Cookie（SESSDATA）');
+  }
+
+  const data = await biliGet<{ list?: Array<{ bvid?: string; title?: string }> }>(`${BILI_API}/x/v2/history/toview`, headers);
+  return (data.list || []).filter(item => item.bvid).map(item => ({ bvid: item.bvid, title: item.title || item.bvid }));
+}
+
 /** 从流信息中取出可用的地址列表 */
 function getStreamUrls(stream: BiliStream) {
   const primary = stream.baseUrl || stream.base_url || '';

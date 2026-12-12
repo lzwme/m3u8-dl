@@ -7,7 +7,7 @@
  * @Description: 这是默认设置,请设置`customMade`, 打开koroFileHeader查看配置 进行设置: https://github.com/OBKoro1/koro1FileHeader/wiki/%E9%85%8D%E7%BD%AE
  */
 import { existsSync, promises } from 'node:fs';
-import { basename } from 'node:path';
+import { basename, extname } from 'node:path';
 import { gray, red } from 'console-log-colors';
 import { fileDownload } from './lib/file-download';
 import { formatOptions } from './lib/format-options';
@@ -18,12 +18,10 @@ import { VideoParser } from './video-parser';
 
 async function formatUrls(urls: string[], options: M3u8DLOptions): Promise<Map<string, M3u8DLOptions>> {
   const taskset = new Map<string, M3u8DLOptions>();
-  for (const [index, url] of urls.entries()) {
+  let episodeOffset = 0;
+
+  for (const url of urls) {
     if (!url) continue;
-    const urlOptions =
-      urls.length > 1 && options.library
-        ? { ...options, library: { ...options.library, episode: (Number(options.library.episode) || 1) + index } }
-        : options;
     if (existsSync(url)) {
       const content = await promises.readFile(url, 'utf8');
       if (content.includes('.m3u8')) {
@@ -37,15 +35,30 @@ async function formatUrls(urls: string[], options: M3u8DLOptions): Promise<Map<s
             const prefix = options.filename ? '' : `${basename(url).split('.')[0]}-`;
             return `${prefix}${idx}$${href}`;
           });
-        const t = await formatUrls(list, { ...urlOptions });
+        const t = await formatUrls(list, { ...options });
         for (const d of t.entries()) taskset.set(d[0], d[1]);
+        episodeOffset += t.size;
 
         continue;
       }
     }
 
-    const r = await formatOptions(url, urlOptions);
-    taskset.set(r.url, r.options);
+    const sources = await VideoParser.expand(url, options.headers, options.bilibiliPages);
+    for (const source of sources) {
+      const urlOptions: M3u8DLOptions = { ...options, library: options.library ? { ...options.library } : undefined };
+      if ((urls.length > 1 || sources.length > 1) && urlOptions.library) {
+        urlOptions.library.episode = (Number(options.library.episode) || 1) + episodeOffset;
+      }
+      if (sources.length > 1 && urlOptions.filename) {
+        const ext = extname(urlOptions.filename);
+        const name = ext ? urlOptions.filename.slice(0, -ext.length) : urlOptions.filename;
+        urlOptions.filename = `${name}-${episodeOffset + 1}${ext}`;
+      }
+
+      const r = await formatOptions(source.url, urlOptions);
+      taskset.set(r.url, r.options);
+      episodeOffset++;
+    }
   }
 
   return taskset;

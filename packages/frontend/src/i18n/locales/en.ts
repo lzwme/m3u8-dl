@@ -134,6 +134,9 @@ export default {
     headersPlaceholder:
       'One per line (Weibo videos require Cookie), format: Key: Value. Example:\nReferer: https://example.com\nCookie: token=123',
     headersHint: 'Default headers are applied automatically; clear the box to not use them',
+    bilibiliPages: 'Bilibili Pages',
+    bilibiliPagesPlaceholder: 'e.g. all or 1,3-5',
+    bilibiliPagesHint: 'Supports multi-part videos, favorites and Watch Later; add SESSDATA to Cookie when the list requires login',
     saveAsDefault: 'Save as default',
     saveAsDefaultHint: 'Save the current headers as default headers for new download tasks',
     saveAsDefaultConfirm: 'Save the current headers as default headers?',

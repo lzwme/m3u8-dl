@@ -6,7 +6,15 @@ import { dashDownload } from '../lib/dash-download';
 import { fileDownload } from '../lib/file-download';
 import { getLang, t } from '../lib/i18n.js';
 import { formatHeaders, isExpiredUrlStatus, logger } from '../lib/utils';
-import type { ApiResponse, M3u8DLOptions, M3u8DLResult, VideoInfo, VideoParserPlugin, VideoParserPluginLoadResult } from '../types';
+import type {
+  ApiResponse,
+  M3u8DLOptions,
+  M3u8DLResult,
+  VideoInfo,
+  VideoParserPlugin,
+  VideoParserPluginLoadResult,
+  VideoSource,
+} from '../types';
 import { BaseParser } from './parsers/base-parser';
 import { BilibiliParser } from './parsers/bilibili-parser';
 import { DouyinParser } from './parsers/douyin-parser';
@@ -140,6 +148,13 @@ export class VideoParser {
     const fallback = await YtDlpParser.parse(info.url, headers, options.ytDlpPath);
     if (!fallback.code) return fallback;
     return { ...result, message: `${result.message}; ${fallback.message}` };
+  }
+
+  /** 展开支持的视频列表与多分 P 地址；其他平台保持单任务 */
+  public static async expand(url: string, headers: M3u8DLOptions['headers'] = {}, bilibiliPages?: string): Promise<VideoSource[]> {
+    const info = VideoParser.getPlatform(url);
+    if (info.platform === 'bilibili') return BilibiliParser.expand(info.url, formatHeaders(headers), bilibiliPages);
+    return [{ url }];
   }
 
   public static async download(url: string, options: M3u8DLOptions): Promise<M3u8DLResult> {

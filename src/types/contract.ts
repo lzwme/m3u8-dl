@@ -90,6 +90,8 @@ export interface TaskOptions {
   audioTrack?: string;
   /** HLS 字幕轨名称、语言、groupId:name 或 default */
   subtitle?: string;
+  /** B 站分 P 选择：all 或 1,3-5 */
+  bilibiliPages?: string;
   /** 是否内嵌字幕到 MP4；否则保存同名 WebVTT 文件 */
   embedSubtitle?: boolean;
   /** 是否按 HLS 直播模式持续录制 */

@@ -27,6 +27,7 @@ export default {
       subtitle: 'HLS 字幕轨，可填写 default、字幕名称、语言或 groupId:name',
       embedSubtitle: '将字幕内嵌到 MP4；不设置时保存为同名 WebVTT 文件',
       ytDlpPath: 'yt-dlp 可执行文件路径，用于未知平台及内置解析失败时兜底。默认使用系统 PATH',
+      bilibiliPages: 'B 站分 P 范围，可选 all 或 1,3-5。默认使用 URL 的 p 参数，未指定时为第一 P',
       downloadBackend: '普通文件下载后端，可选 builtin 或 aria2。默认 builtin',
       aria2RpcUrl: 'aria2 JSON-RPC 地址。默认 http://127.0.0.1:6800/jsonrpc',
       aria2Secret: 'aria2 RPC 密钥，对应 aria2 的 rpc-secret 配置',

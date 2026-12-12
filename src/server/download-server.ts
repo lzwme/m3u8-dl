@@ -1021,33 +1021,59 @@ export class DLServer {
       try {
         let duplicateCount = 0;
         let startedCount = 0;
-        const downloadPromises: Promise<unknown>[] = [];
+        let failedCount = 0;
+        let firstError = '';
+        const downloadList: Array<{ url: string; options: M3u8DLOptions }> = [];
 
-        // 检查并统计重复的 URL，但仍允许下载
         for (const item of list) {
           const { url, ...options } = item;
-          if (url) {
-            if (this.dlCache.has(url)) {
-              duplicateCount++;
-            } else {
-              startedCount++;
+          if (!url) continue;
+
+          try {
+            const headers = resolveHeaders(options.headers, this.cfg.dlOptions.headers);
+            const sources = await VideoParser.expand(url, headers, options.bilibiliPages);
+            for (const [sourceIndex, source] of sources.entries()) {
+              const taskOptions: M3u8DLOptions = { ...options };
+              if (sources.length > 1 && taskOptions.filename) {
+                const ext = extname(taskOptions.filename);
+                const name = ext ? taskOptions.filename.slice(0, -ext.length) : taskOptions.filename;
+                taskOptions.filename = `${name}-${sourceIndex + 1}${ext}`;
+              }
+              if (sources.length > 1 && taskOptions.library?.episode != null) {
+                taskOptions.library = { ...taskOptions.library, episode: Number(taskOptions.library.episode) + sourceIndex };
+              }
+              downloadList.push({ url: source.url, options: taskOptions });
             }
-            // 必须等待任务写入 dlCache 后再广播，否则前端收不到新任务
-            downloadPromises.push(this.startDownload(url, options));
+          } catch (error) {
+            failedCount++;
+            firstError ||= (error as Error)?.message || String(error);
           }
         }
 
+        const expandFailedCount = failedCount;
+
+        // 检查并统计重复的 URL，但仍允许下载
+        const downloadPromises = downloadList.map(({ url, options }) => {
+          if (this.dlCache.has(url)) duplicateCount++;
+          else startedCount++;
+          // 必须等待任务写入 dlCache 后再广播，否则前端收不到新任务
+          return this.startDownload(url, options);
+        });
+
         // 使用 allSettled：部分失败时仍广播已入库任务，避免整批 500 导致前端回滚/丢状态
         const settled = await Promise.allSettled(downloadPromises);
-        const failed = settled.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
-        const failedCount = failed.length;
+        for (const result of settled) {
+          if (result.status === 'rejected') {
+            failedCount++;
+            firstError ||= result.reason instanceof Error ? result.reason.message : String(result.reason || '');
+          }
+        }
 
-        if (failedCount === settled.length && settled.length > 0) {
-          const firstError = failed[0].reason;
-          const errMsg = firstError instanceof Error ? firstError.message : String(firstError || '');
+        const totalCount = downloadList.length + expandFailedCount;
+        if (failedCount === totalCount && totalCount > 0) {
           res.status(500).json({
             code: 1,
-            message: `${t('api.error.downloadFailed', lang)}: ${errMsg}`,
+            message: `${t('api.error.downloadFailed', lang)}: ${firstError}`,
             failedCount,
           });
           return;
@@ -1055,9 +1081,9 @@ export class DLServer {
 
         let message = '';
         if (duplicateCount > 0) {
-          message = `${t('api.success.downloadStarted', lang, { count: list.length })}，${t('api.error.duplicateDownload', lang, { count: duplicateCount })}`;
+          message = `${t('api.success.downloadStarted', lang, { count: downloadList.length })}，${t('api.error.duplicateDownload', lang, { count: duplicateCount })}`;
         } else {
-          message = t('api.success.downloadStarted', lang, { count: list.length });
+          message = t('api.success.downloadStarted', lang, { count: downloadList.length });
         }
         if (failedCount > 0) {
           message = `${message}，${t('api.error.downloadFailed', lang)}: ${failedCount}`;

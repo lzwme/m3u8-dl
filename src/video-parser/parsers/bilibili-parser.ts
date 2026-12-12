@@ -1,7 +1,17 @@
 import { formatHeaders, getLocation, logger } from '../../lib/utils.js';
-import type { ApiResponse, VideoInfo } from '../../types';
+import type { ApiResponse, VideoInfo, VideoSource } from '../../types';
 import { BaseParser } from './base-parser';
-import { BILI_REFERER, BILI_UA, getDashStreams, getDurlStream, getVideoInfo } from './bilibili/api.js';
+import type { BiliListVideo, BiliPage, BiliVideoInfo } from './bilibili/api.js';
+import {
+  BILI_REFERER,
+  BILI_UA,
+  getDashStreams,
+  getDefaultFavoriteId,
+  getDurlStream,
+  getFavoriteVideos,
+  getVideoInfo,
+  getWatchLaterVideos,
+} from './bilibili/api.js';
 
 /**
  * B 站视频解析器
@@ -28,12 +38,103 @@ export class BilibiliParser extends BaseParser {
     return /sessdata|bili_jct|buvid3/i.test(headers.cookie || '');
   }
 
+  /** 识别收藏夹与稍后再看地址 */
+  private static resolveListTarget(target: string) {
+    if (/\/watchlater(?:\/|$)/i.test(target)) return { type: 'watchlater' as const };
+
+    const mediaId = /[?&]fid=(\d+)/.exec(target)?.[1] || /\/(?:list|medialist\/detail)\/ml(\d+)/i.exec(target)?.[1];
+    if (mediaId) return { type: 'favorite' as const, mediaId };
+
+    const mid = /space\.bilibili\.com\/(\d+)\/favlist(?:[/?#]|$)/i.exec(target)?.[1];
+    return mid ? { type: 'favoriteHome' as const, mid } : null;
+  }
+
+  /** 将 all 或 1,3-5 形式的选择器转换为实际分 P */
+  private static selectPages(pages: BiliPage[], selector: string) {
+    const value = selector.trim().toLowerCase();
+    if (value === 'all' || value === '*') return pages;
+
+    const wanted = new Set<number>();
+    for (const part of value.split(',')) {
+      const match = /^(\d+)(?:-(\d+))?$/.exec(part.trim());
+      if (!match) throw new Error(`无效的 B 站分 P 范围：${selector}`);
+      const start = Number(match[1]);
+      const end = Number(match[2] || match[1]);
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start) {
+        throw new Error(`无效的 B 站分 P 范围：${selector}`);
+      }
+      const lastPage = Math.min(end, pages.at(-1)?.page || end);
+      for (let page = start; page <= lastPage; page++) wanted.add(page);
+    }
+
+    const selected = pages.filter(page => wanted.has(page.page));
+    if (!selected.length) throw new Error(`未找到指定的 B 站分 P：${selector}`);
+    return selected;
+  }
+
+  private static expandVideoPages(info: BiliVideoInfo, selector: string): VideoSource[] {
+    if (!info.pages.length) throw new Error(`B 站视频没有可分 P 的内容：${info.bvid}`);
+    return BilibiliParser.selectPages(info.pages, selector).map(page => ({
+      url: `https://www.bilibili.com/video/${info.bvid}?p=${page.page}`,
+      title: info.pages.length > 1 && page.part ? `${info.title} - ${page.part}` : info.title,
+    }));
+  }
+
+  /**
+   * 展开多分 P、收藏夹与稍后再看地址。
+   * 普通单 P 地址原样返回，避免增加额外接口请求。
+   */
+  public static async expand(url: string, headers: Record<string, string> = {}, bilibiliPages?: string): Promise<VideoSource[]> {
+    const reqHeaders = BilibiliParser.getHeaders(headers);
+    const { target, bvid, pageParam } = await BilibiliParser.resolveTarget(url);
+    const listTarget = BilibiliParser.resolveListTarget(target);
+    const optionSelector = bilibiliPages?.trim() || '';
+    const urlSelector = pageParam && !/^\d+$/.test(pageParam) ? decodeURIComponent(pageParam) : '';
+    const selector = optionSelector || urlSelector;
+
+    if (!listTarget && (!bvid || !selector)) return [{ url }];
+
+    let sources: VideoSource[] = [];
+    if (listTarget) {
+      let videos: BiliListVideo[];
+      if (listTarget.type === 'watchlater') {
+        videos = await getWatchLaterVideos(reqHeaders);
+      } else {
+        const mediaId = listTarget.type === 'favoriteHome' ? await getDefaultFavoriteId(listTarget.mid, reqHeaders) : listTarget.mediaId;
+        videos = await getFavoriteVideos(mediaId, reqHeaders);
+      }
+      if (!videos.length) throw new Error('B 站列表中没有可下载的视频');
+
+      if (!selector) {
+        sources = videos.map(video => ({ url: `https://www.bilibili.com/video/${video.bvid}`, title: video.title }));
+      } else {
+        let firstError: Error | null = null;
+        for (const video of videos) {
+          try {
+            const info = await getVideoInfo(video.bvid, reqHeaders);
+            sources.push(...BilibiliParser.expandVideoPages(info, selector));
+          } catch (error) {
+            firstError ||= error as Error;
+            logger.warn('[bilibili]跳过列表视频:', video.bvid, (error as Error)?.message || error);
+          }
+        }
+        if (!sources.length && firstError) throw firstError;
+      }
+    } else {
+      if (!bvid) throw new Error('无法识别 B 站视频、收藏夹或稍后再看地址');
+      const info = await getVideoInfo(bvid, reqHeaders);
+      sources = BilibiliParser.expandVideoPages(info, selector);
+    }
+
+    return [...new Map(sources.map(source => [source.url, source])).values()];
+  }
+
   /**
    * 从输入中提取 BV 号与分P序号。
    * `b23.tv` 短链需先展开为真实地址。
    */
   private static async resolveTarget(url: string) {
-    let target = url;
+    let target = /https?:\/\/[^\s|$]+/.exec(url)?.[0] || url;
 
     if (/b23\.tv/i.test(target)) {
       try {
@@ -44,9 +145,11 @@ export class BilibiliParser extends BaseParser {
     }
 
     const bvid = /\/video\/(BV[0-9A-Za-z]{10})/.exec(target)?.[1] || /BV[0-9A-Za-z]{10}/.exec(target)?.[0] || '';
-    const page = Math.max(1, Number(/[?&]p=(\d+)/.exec(target)?.[1] || 1));
+    const pageParam = /[?&]p=([^&#]+)/.exec(target)?.[1] || '';
+    const parsedPage = Number(pageParam);
+    const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
-    return { target, bvid, page };
+    return { target, bvid, page, pageParam };
   }
 
   public static override async parse(url: string, headers: Record<string, string> = {}): Promise<ApiResponse<VideoInfo>> {
@@ -89,7 +192,7 @@ export class BilibiliParser extends BaseParser {
 
       if (!streams?.videoUrl) return BilibiliParser.error(201, `未获取到 B 站视频流地址: ${bvid}`);
 
-      const title = page > 1 && currentPage?.part ? `${info.title} - ${currentPage.part}` : info.title;
+      const title = info.pages.length > 1 && currentPage?.part ? `${info.title} - ${currentPage.part}` : info.title;
 
       logger.debug('[bilibili]解析结果', {
         bvid,

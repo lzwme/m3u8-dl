@@ -30,6 +30,12 @@ export interface VideoInfo {
   audioBackupUrls?: string[];
 }
 
+/** 展开后的视频下载来源。列表页和多分 P 视频可对应多个来源 */
+export interface VideoSource {
+  url: string;
+  title?: string;
+}
+
 /** 外部解析器插件。模块可默认导出单个插件或插件数组 */
 export interface VideoParserPlugin {
   /** 平台唯一标识；重复注册同名平台时覆盖原解析器 */

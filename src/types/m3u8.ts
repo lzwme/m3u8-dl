@@ -254,6 +254,8 @@ export interface M3u8DLOptions {
   ffmpegPath?: string;
   /** yt-dlp 可执行文件路径。如果未指定，则尝试使用系统 PATH 中的 'yt-dlp' */
   ytDlpPath?: string;
+  /** B 站分 P 选择：all 或 1,3-5；默认使用 URL 的 p 参数，未指定时为第一 P */
+  bilibiliPages?: string;
   /** 普通文件与解析器直链下载后端，默认使用内置下载器 */
   downloadBackend?: DownloadBackend;
   /** aria2 JSON-RPC 地址 */

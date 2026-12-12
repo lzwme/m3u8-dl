@@ -207,6 +207,11 @@
               </div>
             </div>
             <div>
+              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.bilibiliPages') }}</label>
+              <input v-model="bilibiliPages" class="field font-mono" :placeholder="$t('newDownload.bilibiliPagesPlaceholder')" />
+              <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.bilibiliPagesHint') }}</p>
+            </div>
+            <div>
               <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.ignoreSegments') }}</label>
               <input
                 v-model="ignoreSegments"
@@ -413,6 +418,7 @@ const downloadUrls = ref('');
 const filename = ref('');
 const saveDir = ref(configStore.config.saveDir || '');
 const ignoreSegments = ref('');
+const bilibiliPages = ref('');
 const quality = ref('best');
 const audioTrack = ref('');
 const subtitle = ref('');
@@ -454,6 +460,7 @@ const resetToDefault = () => {
   downloadUrls.value = '';
   filename.value = '';
   ignoreSegments.value = '';
+  bilibiliPages.value = '';
   quality.value = 'best';
   audioTrack.value = '';
   subtitle.value = '';
@@ -510,6 +517,7 @@ watch(
         if (props.initialData.ignoreSegments) {
           ignoreSegments.value = props.initialData.ignoreSegments;
         }
+        bilibiliPages.value = props.initialData.bilibiliPages || '';
         quality.value = String(props.initialData.quality || 'best');
         audioTrack.value = props.initialData.audioTrack || '';
         subtitle.value = props.initialData.subtitle || '';
@@ -662,6 +670,7 @@ async function handleSubmit() {
     // 提交空串以表示「不使用默认请求头」；服务端据此与「未填写」区分
     headers: headers.value.trim(),
     ignoreSegments: ignoreSegments.value.trim() || undefined,
+    bilibiliPages: bilibiliPages.value.trim() || undefined,
     quality: quality.value || 'best',
     audioTrack: audioTrack.value.trim() || undefined,
     subtitle: subtitle.value.trim() || undefined,
