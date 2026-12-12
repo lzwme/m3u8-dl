@@ -7,6 +7,7 @@ import { fetchConfig, updateConfig as updateConfigApi } from '@/utils/request';
 export const useConfigStore = defineStore('config', () => {
   const config = ref<DownloadConfig>({
     threadNum: 0,
+    maxSpeed: 0,
     saveDir: '',
     delCache: true,
     convert: true,

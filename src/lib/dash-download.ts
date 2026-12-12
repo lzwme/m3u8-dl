@@ -1,11 +1,13 @@
 import { createWriteStream, existsSync, promises as fsPromises, unlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { formatByteSize, formatTimeCost, md5, mkdirp } from '@lzwme/fe-utils';
 import { blueBright, cyan, gray, greenBright, magentaBright, yellowBright } from 'console-log-colors';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types/m3u8';
 import type { VideoInfo } from '../types/video-parser.js';
 import { getLang, t } from './i18n.js';
 import { execFfmpeg } from './m3u8-convert.js';
+import { createSpeedLimitStream, parseSpeedLimit, SpeedLimiter } from './speed-limiter.js';
 import { formatHeaders, isSupportFfmpeg, logger, request } from './utils.js';
 
 /** 单个分片的最小大小 */
@@ -54,7 +56,8 @@ async function downloadRanged(
   filepath: string,
   headers: Record<string, string>,
   options: M3u8DLOptions,
-  onProgress: (downloaded: number, total: number) => void
+  onProgress: (downloaded: number, total: number) => void,
+  speedLimiter: SpeedLimiter
 ) {
   const urls = [url, ...backupUrls].filter(Boolean);
 
@@ -78,13 +81,7 @@ async function downloadRanged(
     // 服务器不支持分段下载：退化为整包流式下载
     logger.warn('[dash]服务器不支持分段下载，退化为整包下载');
     const { res } = await request.req(url, null, { headers, rejectUnauthorized: false, timeout: REQUEST_TIMEOUT }, false);
-    await new Promise<void>((rs, rj) => {
-      const out = createWriteStream(filepath);
-      res.on('error', rj);
-      out.on('error', rj);
-      out.on('finish', () => rs());
-      res.pipe(out);
-    });
+    await pipeline(res, createSpeedLimitStream(speedLimiter), createWriteStream(filepath));
     const size = (await fsPromises.stat(filepath)).size;
     onProgress(size, size);
     return { size, isExist: false };
@@ -130,6 +127,7 @@ async function downloadRanged(
             { rejectUnauthorized: false, timeout: REQUEST_TIMEOUT }
           );
           if (!r.buffer?.length) throw new Error('分片内容为空');
+          await speedLimiter.consume(r.buffer.length);
           await handle.write(r.buffer, 0, r.buffer.length, start);
           downloaded += r.buffer.length;
           onProgress(downloaded, total);
@@ -191,6 +189,7 @@ export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promis
   const filename = options.filename || 'video.mp4';
   const filepath = resolve(options.saveDir || process.cwd(), filename);
   const cacheDir = options.cacheDir || resolve(process.cwd(), 'cache');
+  const speedLimiter = new SpeedLimiter(parseSpeedLimit(options.maxSpeed));
   const startTime = Date.now();
 
   const stats: M3u8DLProgressStats = {
@@ -257,18 +256,34 @@ export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promis
     mkdirp(cacheDir);
     logger.info(t('download.status.dashDownloading', lang), gray(info.url));
 
-    const video = await downloadRanged(info.url, info.backupUrls || [], videoFile, headers, options, (downloaded, size) => {
-      videoDownloaded = downloaded;
-      videoSize = size;
-      report();
-    });
+    const video = await downloadRanged(
+      info.url,
+      info.backupUrls || [],
+      videoFile,
+      headers,
+      options,
+      (downloaded, size) => {
+        videoDownloaded = downloaded;
+        videoSize = size;
+        report();
+      },
+      speedLimiter
+    );
 
     if (info.audioUrl) {
-      const audio = await downloadRanged(info.audioUrl, info.audioBackupUrls || [], audioFile, headers, options, (downloaded, size) => {
-        audioDownloaded = downloaded;
-        audioSize = size;
-        report();
-      });
+      const audio = await downloadRanged(
+        info.audioUrl,
+        info.audioBackupUrls || [],
+        audioFile,
+        headers,
+        options,
+        (downloaded, size) => {
+          audioDownloaded = downloaded;
+          audioSize = size;
+          report();
+        },
+        speedLimiter
+      );
       stats.tsSuccess = 2;
       logger.debug('[dash]audio size', audio.size);
     } else {

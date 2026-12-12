@@ -30,6 +30,13 @@
               </div>
 
               <div>
+                <label class="field-label">{{ $t('config.maxSpeed') }}</label>
+                <input v-model.number="maxSpeedKB" type="number" min="0" step="128"
+                  class="field" :placeholder="$t('config.maxSpeedPlaceholder')" />
+                <p class="field-hint">{{ $t('config.maxSpeedHint') }}</p>
+              </div>
+
+              <div>
                 <label class="field-label">{{ $t('config.saveDir') }}</label>
                 <div class="flex">
                   <input v-model="configStore.config.saveDir" type="text"
@@ -323,6 +330,12 @@ const token = ref(configStore.token || '');
 const { connect } = useWebSocket('');
 
 const quickHeaders = computed(() => getHeaderTemplates(t));
+const maxSpeedKB = computed({
+  get: () => Math.round((Number(configStore.config.maxSpeed) || 0) / 1024),
+  set: (value: number) => {
+    configStore.config.maxSpeed = value > 0 ? Math.floor(value * 1024) : 0;
+  },
+});
 
 const manualPath = ref('');
 const sourceId = ref('gh-proxy');

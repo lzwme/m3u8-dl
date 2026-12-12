@@ -159,6 +159,8 @@ export interface M3u8DLOptions {
   onComplete?: (result: M3u8DLResult) => void;
   /** 并发下载线程数。取决于服务器限制，过多可能会容易下载失败。一般建议不超过 8 个。默认为 cpu数 * 2，但不超过 8 */
   threadNum?: number;
+  /** 单任务平均下载速度上限，单位字节/秒。0 或不设置表示不限速 */
+  maxSpeed?: number | string;
   /** 最大并发下载任务数 */
   maxDownloads?: number;
   /** 下载优先级，数字越大优先级越高 */

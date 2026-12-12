@@ -4,6 +4,7 @@ import { md5 } from '@lzwme/fe-utils';
 import type { M3u8DLOptions } from '../types';
 import { VideoParser } from '../video-parser';
 import { VIDEO_EXT_RE } from './container.js';
+import { parseSpeedLimit } from './speed-limiter.js';
 import { formatHeaders, logger } from './utils';
 
 const fileSupportExtList = [
@@ -134,6 +135,7 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   if (!options.cacheDir) options.cacheDir = 'cache';
   if (options.headers) options.headers = formatHeaders(options.headers);
   if (!options.threadNum || +options.threadNum <= 0) options.threadNum = Math.min(cpus().length * 2, 8);
+  options.maxSpeed = parseSpeedLimit(options.maxSpeed);
 
   // CLI 传入的是字符串；非法值一律回退为 0（必须全部分片成功才合并）
   const maxFailedRatio = Number(options.maxFailedRatio);

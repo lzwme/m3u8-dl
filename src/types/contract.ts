@@ -94,6 +94,8 @@ export interface ServerInfo {
 /** 服务端配置。`GET|POST /api/config`，为 webOptions 与 dlOptions 的扁平合并 */
 export interface ServerConfig {
   threadNum: number;
+  /** 单任务平均下载速度上限，单位字节/秒。0 表示不限速 */
+  maxSpeed: number;
   saveDir: string;
   delCache: boolean;
   convert: boolean;

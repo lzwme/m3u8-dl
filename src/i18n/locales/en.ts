@@ -22,6 +22,7 @@ export default {
       filename:
         'Specify the save name of the downloaded file. Default is url md5 value. If multiple url addresses are specified, sequence numbers will be added at the end',
       threadNum: 'Concurrent download thread count. Default is cpu * 2. Can set different values to observe download effects',
+      maxSpeed: 'Average download speed limit per task. Accepts bytes or K/M/G suffixes, e.g. 500K or 2M. Unlimited by default',
       force: 'Enable force execution mode. Whether to continue downloading and generating when file already exists',
       maxFailedRatio: 'Failed segment ratio allowed for partial merge (0-1). Default 0 requires all segments',
       noProgress: 'Whether not to print progress information',

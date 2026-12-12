@@ -201,6 +201,9 @@ export default {
     maxDownloads: 'Maximum concurrent downloads',
     maxDownloadsPlaceholder: 'Enter max concurrent downloads (1-10)',
     maxDownloadsHint: 'Maximum number of concurrent download tasks, default is 3',
+    maxSpeed: 'Download speed limit per task (KiB/s)',
+    maxSpeedPlaceholder: '0 means unlimited',
+    maxSpeedHint: 'Limits the average speed of HLS, DASH and regular file downloads; all threads share this limit',
     maxFailedRatio: 'Failed segment ratio allowed for partial merge',
     maxFailedRatioPlaceholder: 'Enter a ratio between 0 and 1 (default 0)',
     maxFailedRatioHint:
