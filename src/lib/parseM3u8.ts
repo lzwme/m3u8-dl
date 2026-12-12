@@ -3,7 +3,16 @@ import type { OutgoingHttpHeaders } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { md5, mkdirp } from '@lzwme/fe-utils';
 import { Parser } from 'm3u8-parser';
-import type { M3u8ContainerType, M3u8Crypto, M3u8Info, M3u8MapInfo, TsItemInfo } from '../types/m3u8.js';
+import type {
+  M3u8AudioTrack,
+  M3u8ContainerType,
+  M3u8Crypto,
+  M3u8DLOptions,
+  M3u8Info,
+  M3u8MapInfo,
+  M3u8Variant,
+  TsItemInfo,
+} from '../types/m3u8.js';
 import { detectContainerByFile, detectContainerByHeader, detectContainerType, getSegmentExt } from './container.js';
 import { decryptSegmentData } from './crypto.js';
 import { getRetry, isOkStatus, logger, sliceByterange, withRangeHeader } from './utils.js';
@@ -16,7 +25,12 @@ type MapInfoRaw = { uri: string; byterange?: { length: number; offset: number };
  * @param content m3u8 文件的内容，可为 http 远程地址、本地文件路径
  * @param cacheDir 缓存文件保存目录
  */
-export async function parseM3U8(content: string, cacheDir = './cache', headers?: OutgoingHttpHeaders | string) {
+export async function parseM3U8(
+  content: string,
+  cacheDir = './cache',
+  headers?: OutgoingHttpHeaders | string,
+  options: Pick<M3u8DLOptions, 'quality' | 'audioTrack'> = {}
+) {
   let url = process.cwd();
 
   if (content.startsWith('http')) {
@@ -38,16 +52,28 @@ export async function parseM3U8(content: string, cacheDir = './cache', headers?:
   parser.end();
   logger.debug('parser.manifest', parser.manifest);
 
-  if (parser.manifest.playlists?.length > 0) {
-    let maxBandwidthItem = parser.manifest.playlists[0];
-    for (const item of parser.manifest.playlists) {
-      if (!maxBandwidthItem || (item.attributes?.BANDWIDTH || 0) > (maxBandwidthItem.attributes?.BANDWIDTH || 0)) {
-        maxBandwidthItem = item;
-      }
-    }
+  let variants: M3u8Variant[] = [];
+  let audioTracks: M3u8AudioTrack[] = [];
+  let selectedVariant: M3u8Variant | undefined;
+  let selectedAudio: M3u8AudioTrack | undefined;
 
-    url = new URL((maxBandwidthItem as unknown as { uri: string }).uri, url).toString();
-    logger.debug('maxBandwidthItem', maxBandwidthItem, url);
+  if (parser.manifest.playlists?.length > 0) {
+    variants = parser.manifest.playlists.map(item => {
+      const resolution = item.attributes?.RESOLUTION as { width?: number; height?: number } | undefined;
+      return {
+        uri: new URL((item as unknown as { uri: string }).uri, url).toString(),
+        bandwidth: Number(item.attributes?.BANDWIDTH) || 0,
+        width: resolution?.width,
+        height: resolution?.height,
+        audioGroup: item.attributes?.AUDIO as string | undefined,
+      };
+    });
+    selectedVariant = selectVariant(variants, options.quality);
+    audioTracks = getAudioTracks(parser.manifest.mediaGroups, url, selectedVariant.audioGroup);
+    selectedAudio = selectAudioTrack(audioTracks, options.audioTrack);
+
+    url = selectedVariant.uri;
+    logger.debug('selectedVariant', selectedVariant, 'selectedAudio', selectedAudio);
 
     content = (await getRetry<string>(url, headers)).data;
     parser = new Parser();
@@ -58,6 +84,10 @@ export async function parseM3U8(content: string, cacheDir = './cache', headers?:
   const tsList = parser.manifest.segments || [];
   const result: M3u8Info = {
     manifest: parser.manifest,
+    variants,
+    audioTracks,
+    selectedVariant,
+    audioTrack: selectedAudio,
     /** ts 文件数量 */
     tsCount: tsList.length,
     /** 总时长 */
@@ -134,6 +164,60 @@ export async function parseM3U8(content: string, cacheDir = './cache', headers?:
   }
   result.duration = +Number(result.duration).toFixed(2);
   return result;
+}
+
+function selectVariant(variants: M3u8Variant[], quality?: string | number) {
+  const sorted = [...variants].sort((a, b) => a.bandwidth - b.bandwidth);
+  const value = String(quality ?? 'best')
+    .trim()
+    .toLowerCase();
+  if (!value || value === 'best' || value === 'high') return sorted.at(-1);
+  if (value === 'worst' || value === 'low') return sorted[0];
+
+  const numeric = Number(value.replace(/p$/, ''));
+  const selected = Number.isFinite(numeric)
+    ? sorted.find(item => item.height === numeric) || sorted.find(item => item.bandwidth === numeric)
+    : undefined;
+  if (!selected) {
+    const available = variants.map(item => (item.height ? `${item.height}p(${item.bandwidth})` : String(item.bandwidth))).join(', ');
+    throw new Error(`未找到清晰度 ${value}，可选值：best, worst, ${available}`);
+  }
+  return selected;
+}
+
+function getAudioTracks(mediaGroups: unknown, baseUrl: string, selectedGroup?: string): M3u8AudioTrack[] {
+  const groups = (mediaGroups as { AUDIO?: Record<string, Record<string, { uri?: string; language?: string; default?: unknown }>> })?.AUDIO;
+  const result: M3u8AudioTrack[] = [];
+  for (const [groupId, tracks] of Object.entries(groups || {})) {
+    if (selectedGroup && groupId !== selectedGroup) continue;
+    for (const [name, track] of Object.entries(tracks)) {
+      if (!track.uri) continue;
+      result.push({
+        id: `${groupId}:${name}`,
+        groupId,
+        name,
+        language: track.language,
+        uri: new URL(track.uri, baseUrl).toString(),
+        isDefault: track.default === true || String(track.default).toUpperCase() === 'YES',
+      });
+    }
+  }
+  return result;
+}
+
+function selectAudioTrack(tracks: M3u8AudioTrack[], audioTrack?: string) {
+  const value = audioTrack?.trim();
+  if (value?.toLowerCase() === 'none') return undefined;
+  if (!tracks.length) {
+    if (value) throw new Error(`未找到外挂音轨 ${value}`);
+    return undefined;
+  }
+  if (!value || value.toLowerCase() === 'default') return tracks.find(track => track.isDefault) || tracks[0];
+
+  const normalized = value.toLowerCase();
+  const selected = tracks.find(track => [track.id, track.name, track.language].some(key => key?.toLowerCase() === normalized));
+  if (!selected) throw new Error(`未找到音轨 ${value}，可选值：${tracks.map(track => track.id).join(', ')}`);
+  return selected;
 }
 
 /** 确定分片的容器类型。优先以初始化段的实际文件头为准，其次依据 url 后缀推断 */

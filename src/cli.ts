@@ -37,6 +37,8 @@ program
   .option('-f, --filename <name>', t('cli.option.filename', initialLang))
   .option('-n, --thread-num <number>', t('cli.option.threadNum', initialLang))
   .option('--max-speed <speed>', t('cli.option.maxSpeed', initialLang))
+  .option('--quality <quality>', t('cli.option.quality', initialLang))
+  .option('--audio-track <name>', t('cli.option.audioTrack', initialLang))
   .option('-F, --force', t('cli.option.force', initialLang))
   .option('--max-failed-ratio <ratio>', t('cli.option.maxFailedRatio', initialLang))
   .option('--no-progress', t('cli.option.noProgress', initialLang))

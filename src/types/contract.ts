@@ -61,6 +61,10 @@ export interface TaskOptions {
   title?: string;
   saveDir?: string;
   ignoreSegments?: string;
+  /** HLS 清晰度：best/worst、分辨率高度或 BANDWIDTH */
+  quality?: string | number;
+  /** HLS 外挂音轨名称、语言或 groupId:name；none 表示禁用 */
+  audioTrack?: string;
   /** 请求头，`Key: Value` 每行一条。任务显式提供时以任务为准，留空串表示不使用全局默认 */
   headers?: string;
 }

@@ -218,6 +218,24 @@
                 <span class="sm:inline">{{ $t('newDownload.ignoreSegmentsHint') }}</span>
               </p>
             </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.quality') }}</label>
+              <select v-model="quality" class="field">
+                <option value="best">Best</option>
+                <option value="2160">2160p</option>
+                <option value="1440">1440p</option>
+                <option value="1080">1080p</option>
+                <option value="720">720p</option>
+                <option value="480">480p</option>
+                <option value="360">360p</option>
+                <option value="worst">Worst</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.audioTrack') }}</label>
+              <input v-model="audioTrack" class="field" :placeholder="$t('newDownload.audioTrackPlaceholder')" />
+              <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.audioTrackHint') }}</p>
+            </div>
           </Collapse>
         </div>
 
@@ -317,6 +335,8 @@ const downloadUrls = ref('');
 const filename = ref('');
 const saveDir = ref(configStore.config.saveDir || '');
 const ignoreSegments = ref('');
+const quality = ref('best');
+const audioTrack = ref('');
 const headers = ref(configStore.config.headers || '');
 const subUrlRegex = ref('');
 const extracting = ref(false);
@@ -341,6 +361,8 @@ const resetToDefault = () => {
   downloadUrls.value = '';
   filename.value = '';
   ignoreSegments.value = '';
+  quality.value = 'best';
+  audioTrack.value = '';
   // 恢复为全局默认请求头，避免每次都要重新填写
   headers.value = defaultHeaders.value;
   subUrlRegex.value = '';
@@ -380,6 +402,8 @@ watch(
         if (props.initialData.ignoreSegments) {
           ignoreSegments.value = props.initialData.ignoreSegments;
         }
+        quality.value = String(props.initialData.quality || 'best');
+        audioTrack.value = props.initialData.audioTrack || '';
         // 请求头：以全局默认请求头为基础，任务自带请求头覆盖同名项
         headers.value = mergeHeaderText(defaultHeaders.value, props.initialData.headers);
       } else {
@@ -500,6 +524,8 @@ async function handleSubmit() {
     // 提交空串以表示「不使用默认请求头」；服务端据此与「未填写」区分
     headers: headers.value.trim(),
     ignoreSegments: ignoreSegments.value.trim() || undefined,
+    quality: quality.value || 'best',
+    audioTrack: audioTrack.value.trim() || undefined,
   }));
 
   // 内置下载逻辑处理

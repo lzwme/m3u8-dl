@@ -72,7 +72,35 @@ export interface TsItemInfo {
   // ignore?: boolean;
 }
 
+export interface M3u8Variant {
+  /** 子播放列表绝对地址 */
+  uri: string;
+  bandwidth: number;
+  width?: number;
+  height?: number;
+  /** 关联的 EXT-X-MEDIA 音频组 */
+  audioGroup?: string;
+}
+
+export interface M3u8AudioTrack {
+  /** 稳定标识，格式为 groupId:name */
+  id: string;
+  groupId: string;
+  name: string;
+  language?: string;
+  uri: string;
+  isDefault: boolean;
+}
+
 export interface M3u8Info {
+  /** master playlist 中的清晰度列表 */
+  variants?: M3u8Variant[];
+  /** 当前清晰度可用的外挂音轨列表 */
+  audioTracks?: M3u8AudioTrack[];
+  /** 实际选中的清晰度 */
+  selectedVariant?: M3u8Variant;
+  /** 实际选中的外挂音轨 */
+  audioTrack?: M3u8AudioTrack;
   /** ts 文件数量 */
   tsCount: number;
   /** 总时长 */
@@ -161,6 +189,10 @@ export interface M3u8DLOptions {
   threadNum?: number;
   /** 单任务平均下载速度上限，单位字节/秒。0 或不设置表示不限速 */
   maxSpeed?: number | string;
+  /** master playlist 清晰度：best/worst、竖向分辨率(如 1080/1080p)或 BANDWIDTH。默认 best */
+  quality?: string | number;
+  /** 外挂音轨：名称、语言、groupId:name；default 自动选择默认音轨，none 禁用外挂音轨 */
+  audioTrack?: string;
   /** 最大并发下载任务数 */
   maxDownloads?: number;
   /** 下载优先级，数字越大优先级越高 */

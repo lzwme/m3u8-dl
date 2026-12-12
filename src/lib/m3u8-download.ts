@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { IncomingHttpHeaders } from 'node:http';
 import { dirname, resolve, sep } from 'node:path';
-import { Barrier, formatTimeCost, rmrfAsync } from '@lzwme/fe-utils';
+import { Barrier, formatTimeCost, md5, rmrfAsync } from '@lzwme/fe-utils';
 import { formatByteSize } from '@lzwme/fe-utils/cjs/common/helper';
 import { blueBright, cyan, cyanBright, green, greenBright, magenta, magentaBright, yellowBright } from 'console-log-colors';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
@@ -10,7 +10,7 @@ import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
 import { localPlay, toLocalM3u8 } from './local-play.js';
-import { m3u8Convert } from './m3u8-convert.js';
+import { execFfmpeg, m3u8Convert } from './m3u8-convert.js';
 import { parseM3U8 } from './parseM3u8.js';
 import { isSupportFfmpeg, logger } from './utils.js';
 import { WorkerPool } from './worker_pool.js';
@@ -117,7 +117,7 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
   if (!options.force && existsSync(filepath)) return result;
 
   const lang = getLang(o.lang);
-  const m3u8Info = await parseM3U8(url, resolve(options.cacheDir, urlMd5), options.headers as IncomingHttpHeaders).catch(e => {
+  const m3u8Info = await parseM3U8(url, resolve(options.cacheDir, urlMd5), options.headers as IncomingHttpHeaders, options).catch(e => {
     logger.error(t('download.status.parseFailed', lang), e?.message);
     if (e) console.log(e);
     // 透传具体失败原因，避免上层只显示「未知错误」
@@ -233,6 +233,58 @@ export async function preDownLoad(url: string, options: M3u8DLOptions, wp = work
   }
 
   await Promise.all(pending);
+}
+
+async function mergeSelectedAudio(result: M3u8DLResult, options: M3u8DLOptions, lang: string) {
+  const track = result.m3u8Info?.audioTrack;
+  if (!track?.uri || !result.filepath || !existsSync(result.filepath)) return;
+
+  const ffmpegBin = options.ffmpegPath || 'ffmpeg';
+  if (!isSupportFfmpeg(ffmpegBin)) {
+    result.errmsg = t('download.status.audioFfmpegRequired', lang);
+    return;
+  }
+
+  const audioDir = resolve(options.cacheDir, md5(track.uri));
+  const audioResult = await m3u8Download(track.uri, {
+    ...options,
+    type: 'm3u8',
+    filename: `${md5(track.uri)}.audio.mp4`,
+    saveDir: audioDir,
+    cacheDir: audioDir,
+    quality: undefined,
+    audioTrack: undefined,
+    maxDownloads: undefined,
+    showProgress: options.debug,
+    play: false,
+    convert: true,
+    delCache: true,
+    onInited: undefined,
+    onProgress: undefined,
+    onComplete: undefined,
+  });
+  if (audioResult.errmsg || !audioResult.filepath || !existsSync(audioResult.filepath)) {
+    result.errmsg = audioResult.errmsg || t('download.status.audioDownloadFailed', lang);
+    return;
+  }
+
+  const output = result.filepath.replace(VIDEO_EXT_RE, '.mp4');
+  const tmpFile = `${output}.${randomUUID()}.tmp.mp4`;
+  const ffmpegResult = await execFfmpeg(
+    `"${ffmpegBin}" -y -i "${result.filepath}" -i "${audioResult.filepath}" -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart "${tmpFile}"`,
+    ffmpegBin
+  );
+  if (ffmpegResult.error || !existsSync(tmpFile)) {
+    result.errmsg = t('download.status.audioMergeFailed', lang);
+    return;
+  }
+
+  if (output !== result.filepath && existsSync(output)) unlinkSync(output);
+  if (existsSync(result.filepath)) unlinkSync(result.filepath);
+  renameSync(tmpFile, output);
+  result.filepath = output;
+  if (result.stats) result.stats.size = statSync(output).size;
+  unlinkSync(audioResult.filepath);
 }
 
 export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
@@ -429,6 +481,8 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
         result.errmsg = partial ? `${result.errmsg} ${mergeError}` : mergeError;
       }
     }
+
+    await mergeSelectedAudio(result, options, lang);
 
     stats.errmsg = result.errmsg;
     if (options.onProgress) options.onProgress(stats.tsCount, m3u8Info.tsCount, null, stats);

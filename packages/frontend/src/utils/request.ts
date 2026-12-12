@@ -129,7 +129,15 @@ export async function fetchTasks(): Promise<Record<string, DownloadTask>> {
  * 开始下载
  */
 export async function startDownload(
-  list: Array<{ url: string; filename?: string; saveDir?: string; headers?: string; ignoreSegments?: string }>
+  list: Array<{
+    url: string;
+    filename?: string;
+    saveDir?: string;
+    headers?: string;
+    ignoreSegments?: string;
+    quality?: string | number;
+    audioTrack?: string;
+  }>
 ): Promise<OperationResponse> {
   return post<never>('/api/download', { list }) as Promise<OperationResponse>;
 }
