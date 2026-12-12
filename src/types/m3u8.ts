@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { AnyObject, DownloadResult } from '@lzwme/fe-utils';
 import type { WorkerPool } from '../lib/worker_pool';
-import type { DownloadStats, MediaLibraryOptions } from './contract.js';
+import type { DownloadBackend, DownloadStats, MediaLibraryOptions } from './contract.js';
 
 /**
  * 分片容器类型
@@ -254,6 +254,12 @@ export interface M3u8DLOptions {
   ffmpegPath?: string;
   /** yt-dlp 可执行文件路径。如果未指定，则尝试使用系统 PATH 中的 'yt-dlp' */
   ytDlpPath?: string;
+  /** 普通文件与解析器直链下载后端，默认使用内置下载器 */
+  downloadBackend?: DownloadBackend;
+  /** aria2 JSON-RPC 地址 */
+  aria2RpcUrl?: string;
+  /** aria2 RPC 密钥 */
+  aria2Secret?: string;
   /** 语言。可选值：zh-CN, en */
   lang?: 'zh-CN' | 'en';
   /** 代理模式。可选值：custom, system, disabled */
@@ -267,6 +273,8 @@ export interface M3u8DLOptions {
 export interface M3u8DLResult extends Partial<DownloadResult> {
   /** 导致下载失败的 HTTP 状态码 */
   statusCode?: number;
+  /** 用户暂停或删除任务后，下载后端已停止且保留续传现场 */
+  paused?: boolean;
   /** 下载成功的外挂字幕路径 */
   subtitlePath?: string;
   /** 生成的同名 NFO 文件路径 */

@@ -37,6 +37,29 @@
               </div>
 
               <div>
+                <label class="field-label">{{ $t('config.downloadBackend') }}</label>
+                <select v-model="configStore.config.downloadBackend" class="field">
+                  <option value="builtin">{{ $t('config.downloadBackendBuiltin') }}</option>
+                  <option value="aria2">{{ $t('config.downloadBackendAria2') }}</option>
+                </select>
+                <p class="field-hint">{{ $t('config.downloadBackendHint') }}</p>
+              </div>
+
+              <template v-if="configStore.config.downloadBackend === 'aria2'">
+                <div>
+                  <label class="field-label">{{ $t('config.aria2RpcUrl') }}</label>
+                  <input v-model="configStore.config.aria2RpcUrl" type="url" class="field font-mono text-xs"
+                    :placeholder="$t('config.aria2RpcUrlPlaceholder')" />
+                  <p class="field-hint">{{ $t('config.aria2RpcUrlHint') }}</p>
+                </div>
+                <div>
+                  <label class="field-label">{{ $t('config.aria2Secret') }}</label>
+                  <input v-model="configStore.config.aria2Secret" type="password" class="field font-mono text-xs"
+                    :placeholder="$t('config.aria2SecretPlaceholder')" />
+                </div>
+              </template>
+
+              <div>
                 <label class="field-label">{{ $t('config.ytDlpPath') }}</label>
                 <input v-model="configStore.config.ytDlpPath" type="text" class="field font-mono text-xs"
                   :placeholder="$t('config.ytDlpPathPlaceholder')" />

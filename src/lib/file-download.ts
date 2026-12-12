@@ -4,6 +4,7 @@ import { pipeline } from 'node:stream/promises';
 import { download, formatByteSize, formatTimeCost, mkdirp } from '@lzwme/fe-utils';
 import { blueBright, cyan, gray, greenBright, magentaBright, yellowBright } from 'console-log-colors';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types';
+import { aria2Download } from './aria2-download.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
 import { processMediaLibrary } from './media-library.js';
@@ -105,17 +106,21 @@ export async function fileDownload(u: string, opts: M3u8DLOptions): Promise<M3u8
   };
 
   try {
-    const r = parseSpeedLimit(options.maxSpeed)
-      ? await downloadLimited()
-      : await download({
-          url,
-          filepath: stats.localVideo,
-          paralelism: options.threadNum,
-          force: options.force,
-          requestOptions: { headers, rejectUnauthorized: false },
-          onProgress: reportProgress,
-        });
+    const r: M3u8DLResult =
+      options.downloadBackend === 'aria2'
+        ? await aria2Download(url, stats.localVideo, headers, options, reportProgress)
+        : parseSpeedLimit(options.maxSpeed)
+          ? await downloadLimited()
+          : await download({
+              url,
+              filepath: stats.localVideo,
+              paralelism: options.threadNum,
+              force: options.force,
+              requestOptions: { headers, rejectUnauthorized: false },
+              onProgress: reportProgress,
+            });
 
+    if (r.paused) return { ...r, stats, options };
     stats.endTime = Date.now();
 
     const result: M3u8DLResult = {

@@ -54,6 +54,9 @@ export interface DownloadStats {
 /** 任务状态 */
 export type TaskStatus = 'pause' | 'resume' | 'done' | 'pending' | 'error';
 
+/** 普通文件下载后端 */
+export type DownloadBackend = 'builtin' | 'aria2';
+
 /** 媒体库归集、命名与 NFO 元数据选项 */
 export interface MediaLibraryOptions {
   /** 剧集名称，同时作为默认归集目录 */
@@ -97,6 +100,10 @@ export interface TaskOptions {
   library?: MediaLibraryOptions;
   /** 请求头，`Key: Value` 每行一条。任务显式提供时以任务为准，留空串表示不使用全局默认 */
   headers?: string;
+  /** 普通文件下载后端；未设置时使用服务端全局配置 */
+  downloadBackend?: DownloadBackend;
+  aria2RpcUrl?: string;
+  aria2Secret?: string;
 }
 
 /** 服务端下发到客户端的任务数据（CacheItem 去除内部字段后的形态） */
@@ -177,6 +184,12 @@ export interface ServerConfig {
   ffmpegPath: string;
   /** yt-dlp 可执行文件路径，留空使用系统 PATH */
   ytDlpPath?: string;
+  /** 普通文件与解析器直链下载后端 */
+  downloadBackend?: DownloadBackend;
+  /** aria2 JSON-RPC 地址 */
+  aria2RpcUrl?: string;
+  /** aria2 RPC 密钥 */
+  aria2Secret?: string;
   /** 全局默认请求头。`Key: Value` 每行一条；任务未填写时生效，任务显式填写（含空串）时以任务为准 */
   headers?: string;
   /** 代理模式。可选值：custom, system, disabled */

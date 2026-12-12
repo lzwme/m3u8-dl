@@ -143,6 +143,9 @@ export class DLServer {
       maxFailedRatio: 0,
       ffmpegPath: process.env.DS_FFMPEG_PATH || undefined,
       ytDlpPath: process.env.DS_YTDLP_PATH || process.env.YTDLP_PATH || undefined,
+      downloadBackend: process.env.DS_DOWNLOAD_BACKEND === 'aria2' ? 'aria2' : 'builtin',
+      aria2RpcUrl: process.env.DS_ARIA2_RPC_URL || 'http://127.0.0.1:6800/jsonrpc',
+      aria2Secret: process.env.DS_ARIA2_SECRET || '',
       // 代理配置改为字符串模式：'custom', 'system', 'disabled'
       proxyMode: process.env.DS_PROXY_MODE || 'system',
       proxyUrl: process.env.DS_PROXY_URL || undefined,
@@ -578,6 +581,21 @@ export class DLServer {
       },
     };
     const afterDownload = async (r: M3u8DLResult, url: string) => {
+      // aria2 等外部后端在暂停/删除后异步退出：保留暂停状态，且不要把已删除任务重新写回队列
+      if (r.paused) {
+        const current = this.dlCache.get(url);
+        if (current) {
+          current.status = 'pause';
+          current.errmsg = '';
+          delete current.endTime;
+          this.dlCache.set(url, current);
+          this.wsSend('progress', url);
+          this.saveCache(true);
+        }
+        this.startNextPending();
+        return;
+      }
+
       const item = this.dlCache.get(url) || cacheItem;
 
       if (r.filepath && (await checkFileExists(r.filepath))) {

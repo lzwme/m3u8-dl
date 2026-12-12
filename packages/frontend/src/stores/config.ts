@@ -23,6 +23,9 @@ export const useConfigStore = defineStore('config', () => {
     notifyTelegramChatId: '',
     ffmpegPath: '',
     ytDlpPath: '',
+    downloadBackend: 'builtin',
+    aria2RpcUrl: 'http://127.0.0.1:6800/jsonrpc',
+    aria2Secret: '',
     ffmpegMirrorPrefix: '',
     // 全局默认请求头，新建任务时自动带上
     headers: '',
