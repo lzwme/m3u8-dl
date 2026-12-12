@@ -181,6 +181,64 @@
           </form>
         </div>
 
+        <!-- 磁盘与分片缓存治理 -->
+        <div class="card p-6">
+          <div class="flex items-center justify-between gap-4 mb-2">
+            <h2 class="text-base font-semibold">{{ $t('config.storage.title') }}</h2>
+            <button type="button" class="text-sm text-blue-500 hover:underline shrink-0"
+              :disabled="storageLoading || cacheCleaning" @click="loadStorage">
+              {{ storageLoading ? $t('config.storage.refreshing') : $t('config.storage.refresh') }}
+            </button>
+          </div>
+          <p class="text-sm text-gray-600 mb-6">{{ $t('config.storage.desc') }}</p>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('config.storage.cacheSize') }}</div>
+              <div class="text-lg font-semibold tnum">{{ formatSize(storageUsage?.cacheSize || 0) }}</div>
+              <div class="text-xs text-hint mt-1">
+                {{ $t('config.storage.directories', { count: storageUsage?.cacheDirectoryCount || 0 }) }}
+              </div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('config.storage.protectedSize') }}</div>
+              <div class="text-lg font-semibold tnum">{{ formatSize(storageUsage?.protectedSize || 0) }}</div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('config.storage.cleanableSize') }}</div>
+              <div class="text-lg font-semibold tnum">{{ formatSize(storageUsage?.cleanableSize || 0) }}</div>
+              <div class="text-xs text-hint mt-1">
+                {{ $t('config.storage.directories', { count: storageUsage?.cleanableDirectoryCount || 0 }) }}
+              </div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('config.storage.diskFree') }}</div>
+              <div class="text-lg font-semibold tnum">{{ formatSize(storageUsage?.diskFree || 0) }}</div>
+              <div class="text-xs text-hint mt-1">
+                {{ $t('config.storage.diskTotal', { size: formatSize(storageUsage?.diskTotal || 0) }) }}
+              </div>
+            </div>
+          </div>
+
+          <form @submit.prevent="handleUpdateStorageConfig" class="flex flex-col md:flex-row md:items-end gap-4">
+            <div class="flex-1">
+              <label class="field-label">{{ $t('config.storage.retentionDays') }}</label>
+              <input v-model.number="configStore.config.cacheRetentionDays" type="number" min="0" max="3650" step="1"
+                class="field" />
+              <p class="field-hint">{{ $t('config.storage.retentionHint') }}</p>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button type="submit" class="btn btn-secondary" :disabled="cacheCleaning">
+                {{ $t('config.storage.save') }}
+              </button>
+              <button type="button" class="btn btn-danger-solid" :disabled="cacheCleaning || storageLoading"
+                @click="requestCacheCleanup">
+                {{ cacheCleaning ? $t('config.storage.cleaning') : $t('config.storage.cleanup') }}
+              </button>
+            </div>
+          </form>
+        </div>
+
         <!-- 任务终态通知 -->
         <div class="card p-6">
           <h2 class="text-base font-semibold mb-2">{{ $t('config.notification.title') }}</h2>
@@ -399,19 +457,28 @@
       @close="showFfmpegInstallConfirm = false"
       @confirm="confirmManagedInstall"
     />
+    <ConfirmDialog
+      :visible="showCacheCleanupConfirm"
+      danger
+      :title="$t('config.storage.cleanupConfirmTitle')"
+      :message="cacheCleanupConfirmMessage"
+      @close="showCacheCleanupConfirm = false"
+      @confirm="handleCacheCleanup"
+    />
   </Layout>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type { YtDlpStatus } from '@lzwme/m3u8-dl/contract';
+import type { CacheCleanupResult, StorageUsage, YtDlpStatus } from '@lzwme/m3u8-dl/contract';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket } from '@/composables/useWebSocket';
+import { formatSize } from '@/utils/format';
 import { getHeaderTemplates, readHeaderTemplateValue } from '@/utils/headers';
 import { get, post } from '@/utils/request';
 import { toast } from '@/utils/toast';
@@ -423,6 +490,10 @@ const ffmpegStore = useFfmpegStore();
 const token = ref(configStore.token || '');
 const testingNotification = ref(false);
 const ytDlpStatus = ref<YtDlpStatus>({ available: false, version: '', path: 'yt-dlp' });
+const storageUsage = ref<StorageUsage | null>(null);
+const storageLoading = ref(false);
+const cacheCleaning = ref(false);
+const showCacheCleanupConfirm = ref(false);
 
 const { connect } = useWebSocket('');
 
@@ -433,6 +504,13 @@ const maxSpeedKB = computed({
     configStore.config.maxSpeed = value > 0 ? Math.floor(value * 1024) : 0;
   },
 });
+const cacheCleanupConfirmMessage = computed(() =>
+  t('config.storage.cleanupConfirm', {
+    count: storageUsage.value?.cleanableDirectoryCount || 0,
+    days: storageUsage.value?.retentionDays || 0,
+    size: formatSize(storageUsage.value?.cleanableSize || 0),
+  })
+);
 
 const manualPath = ref('');
 const sourceId = ref('gh-proxy');
@@ -519,6 +597,66 @@ async function loadYtDlpStatus() {
   if (result.code === 0 && result.data) ytDlpStatus.value = result.data;
 }
 
+async function loadStorage() {
+  if (storageLoading.value) return false;
+  storageLoading.value = true;
+  try {
+    const result = await get<StorageUsage>('/api/storage');
+    if (result.code === 0 && result.data) {
+      storageUsage.value = result.data;
+      return true;
+    }
+    toast({ text: result.message || t('config.storage.loadFailed'), type: 'error' });
+    return false;
+  } finally {
+    storageLoading.value = false;
+  }
+}
+
+async function handleUpdateStorageConfig() {
+  const result = await handleUpdateConfig();
+  if (result?.code === 0) await loadStorage();
+}
+
+async function requestCacheCleanup() {
+  if (Number(configStore.config.cacheRetentionDays) <= 0) {
+    toast({ text: t('config.storage.cleanupDisabled'), type: 'error' });
+    return;
+  }
+
+  cacheCleaning.value = true;
+  try {
+    // 手动清理与界面统计必须使用同一份已保存策略
+    const saved = await configStore.updateConfig();
+    if (saved.code) {
+      toast({ text: saved.message || t('config.saveFailed'), type: 'error' });
+      return;
+    }
+    if (!(await loadStorage())) return;
+    if (!storageUsage.value?.cleanableDirectoryCount) {
+      toast({ text: t('config.storage.noCleanable'), type: 'success' });
+      return;
+    }
+    showCacheCleanupConfirm.value = true;
+  } finally {
+    cacheCleaning.value = false;
+  }
+}
+
+async function handleCacheCleanup() {
+  cacheCleaning.value = true;
+  try {
+    const result = await post<CacheCleanupResult>('/api/storage/cleanup');
+    if (result.data?.usage) storageUsage.value = result.data.usage;
+    toast({
+      text: result.message || t(result.code ? 'config.storage.cleanupFailed' : 'config.storage.cleanupSuccess'),
+      type: result.code ? 'error' : 'success',
+    });
+  } finally {
+    cacheCleaning.value = false;
+  }
+}
+
 async function loadFfmpegStatus() {
   await ffmpegStore.loadStatus();
   // 输入框只回填用户显式配置的路径；系统 PATH 检测结果通过 placeholder / 「填入」展示
@@ -603,6 +741,7 @@ onMounted(async () => {
 
   void loadFfmpegStatus();
   void loadYtDlpStatus();
+  void loadStorage();
   void ffmpegStore.loadSources().then(list => {
     if (!list.length) return;
     // 首次加载优先选第一个源（配置了自定义前缀时它就是 custom-prefix）
@@ -632,6 +771,7 @@ async function handleUpdateConfig() {
   });
   void refreshFfmpegSources();
   void loadYtDlpStatus();
+  return result;
 }
 
 async function handleTestNotification() {

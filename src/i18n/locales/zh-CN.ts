@@ -89,6 +89,8 @@ export default {
       ffmpegPathInvalid: 'ffmpeg 路径不可用，请检查后重试',
       ffmpegBusy: 'ffmpeg 正在下载中，请稍候',
       ffmpegCanceled: '已取消 ffmpeg 下载',
+      cacheCleanupDisabled: '请先设置大于 0 的缓存保留天数',
+      storageStatsFailed: '获取缓存与磁盘用量失败',
     },
     success: {
       configUpdated: '配置更新成功',
@@ -101,6 +103,7 @@ export default {
       deleted: '已删除 {count} 个下载任务',
       renamed: '重命名成功',
       ffmpegDownloadStarted: '已开始下载 ffmpeg，可在设置页查看进度',
+      cacheCleaned: '已清理 {count} 个过期缓存目录，释放 {size}',
     },
   },
   download: {

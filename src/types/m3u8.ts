@@ -155,6 +155,8 @@ export interface M3u8Crypto {
  * 以保证与 WebUI 侧 `TaskItem` 的结构同源。
  */
 export interface M3u8DLProgressStats extends DownloadStats {
+  /** 当前任务实际使用的分片缓存目录，用于安全清理解除占用 */
+  cacheDir?: string;
   /** 开始下载的时间 */
   startTime: number;
   /** 下载进度百分比 */
@@ -193,6 +195,8 @@ export interface M3u8DLOptions {
   showProgress?: boolean;
   /** 当初始化完成、下载开始时回调 */
   onInited?: (stats: M3u8DLProgressStats, m3u8Info: M3u8Info, workPoll: M3u8WorkerPool) => void;
+  /** 主视频或附属音轨实际使用缓存目录时回调，用于服务端登记保护路径 */
+  onCacheDir?: (cacheDir: string) => void;
   /** 每当 ts 文件下载完成时回调，可用于自定义进度控制 */
   onProgress?: (finished: number, total: number, currentInfo: TsItemInfo, stats: M3u8DLProgressStats) => void | boolean;
   /** 下载完成时回调，主要用于内部多任务管理 */

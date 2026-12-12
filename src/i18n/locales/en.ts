@@ -92,6 +92,8 @@ export default {
       ffmpegPathInvalid: 'FFmpeg path is not usable, please check and retry',
       ffmpegBusy: 'FFmpeg is downloading, please wait',
       ffmpegCanceled: 'FFmpeg download canceled',
+      cacheCleanupDisabled: 'Set cache retention to a positive number of days first',
+      storageStatsFailed: 'Failed to read cache and disk usage',
     },
     success: {
       configUpdated: 'Config updated successfully',
@@ -104,6 +106,7 @@ export default {
       deleted: 'Deleted {count} download task(s)',
       renamed: 'Renamed successfully',
       ffmpegDownloadStarted: 'FFmpeg download started. Check progress in settings',
+      cacheCleaned: 'Removed {count} expired cache directories, freeing {size}',
     },
   },
   download: {

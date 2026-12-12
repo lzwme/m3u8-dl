@@ -1,5 +1,5 @@
-import { createWriteStream, existsSync, promises as fsPromises, unlinkSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { createWriteStream, existsSync, promises as fsPromises, renameSync, unlinkSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { formatByteSize, formatTimeCost, md5, mkdirp } from '@lzwme/fe-utils';
 import { blueBright, cyan, gray, greenBright, magentaBright, yellowBright } from 'console-log-colors';
@@ -199,7 +199,7 @@ async function downloadRanged(
  *
  * 典型场景是 B 站的 DASH 格式：视频流与音频流分开提供，需要用 ffmpeg 封装为一个 mp4。
  */
-export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promise<M3u8DLResult> {
+export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions, legacyCacheDir?: string): Promise<M3u8DLResult> {
   const lang = getLang(opts.lang);
   const options: M3u8DLOptions = {
     saveDir: process.cwd(),
@@ -217,6 +217,7 @@ export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promis
 
   const stats: M3u8DLProgressStats = {
     url: info.url,
+    cacheDir,
     startTime,
     progress: 0,
     tsSuccess: 0,
@@ -240,6 +241,15 @@ export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promis
   const headers = { referer: info.referer || info.url, ...formatHeaders(options.headers) };
   const videoFile = resolve(cacheDir, `${md5(info.url)}.video.m4s`);
   const audioFile = resolve(cacheDir, `${md5(info.audioUrl || '')}.audio.m4s`);
+
+  // 旧版本把 m4s 直接放在缓存根目录。首次恢复时迁移到任务目录，保留已有下载进度。
+  if (legacyCacheDir && resolve(legacyCacheDir) !== cacheDir) {
+    mkdirp(cacheDir);
+    for (const file of [videoFile, audioFile]) {
+      const legacyFile = resolve(legacyCacheDir, basename(file));
+      if (!existsSync(file) && existsSync(legacyFile)) renameSync(legacyFile, file);
+    }
+  }
 
   /** 视频流占 90% 进度，音频流占 10% */
   let videoSize = 0;

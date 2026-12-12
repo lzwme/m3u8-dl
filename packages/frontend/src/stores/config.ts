@@ -14,6 +14,7 @@ export const useConfigStore = defineStore('config', () => {
     showPreview: true,
     showLocalPlay: true,
     maxDownloads: 3,
+    cacheRetentionDays: 0,
     maxFailedRatio: 0,
     notifyType: '',
     notifyEvents: 'all',

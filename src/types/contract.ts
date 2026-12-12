@@ -113,8 +113,10 @@ export interface TaskItem extends DownloadStats {
   /** 任务地址，同时作为任务的唯一标识 */
   url: string;
   status: TaskStatus;
-  /** 当前任务的 ts 缓存目录 */
+  /** 当前任务的主缓存目录 */
   cacheDir?: string;
+  /** 主视频与附属音轨实际使用的缓存目录，可能包含嵌套路径 */
+  cacheDirs?: string[];
   /** 用户设置的参数 */
   options?: TaskOptions;
   /** 格式化后实际下载使用的参数 */
@@ -173,6 +175,8 @@ export interface ServerConfig {
   showPreview: boolean;
   showLocalPlay: boolean;
   maxDownloads: number;
+  /** 过期分片缓存保留天数。0 表示不自动清理，手动清理也需先设置正数 */
+  cacheRetentionDays: number;
   /** 任务终态通知渠道。空字符串表示关闭通知 */
   notifyType: '' | 'webhook' | 'bark' | 'telegram';
   /** 触发通知的任务事件 */
@@ -200,6 +204,30 @@ export interface ServerConfig {
   proxyMode?: 'custom' | 'system' | 'disabled';
   proxyUrl?: string;
   noProxy?: string;
+}
+
+/** 分片缓存与所在文件系统的用量。`GET /api/storage` */
+export interface StorageUsage {
+  /** 所有任务分片目录的总大小（字节） */
+  cacheSize: number;
+  cacheDirectoryCount: number;
+  /** 未完成任务占用、禁止清理的缓存大小（字节） */
+  protectedSize: number;
+  /** 按当前保留天数可清理的缓存大小（字节） */
+  cleanableSize: number;
+  cleanableDirectoryCount: number;
+  /** 当前生效的缓存保留天数；0 时不计算可清理项 */
+  retentionDays: number;
+  diskFree: number;
+  diskTotal: number;
+}
+
+/** 过期缓存清理结果。`POST /api/storage/cleanup` */
+export interface CacheCleanupResult {
+  usage: StorageUsage;
+  removedSize: number;
+  removedDirectoryCount: number;
+  errors: string[];
 }
 
 export interface CollectionSearchItem {

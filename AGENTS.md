@@ -51,7 +51,7 @@ ffmpeg 是**可选组件**，按需获取，不随包发布（`packages/m3u8dl-a
 - **路由与广播**：所有 REST 路由集中在 `initRouters()`（`/healthcheck`、`/api/config`、`/api/tasks`、`/api/queue/*`、`/api/download|pause|resume|delete|rename|getM3u8Urls`、`/localplay/*`、`/api/ffmpeg/*`）。新增下载以外的能力时，路由加在 `initRouters()`，需要主动推送的状态经 `wsSend(type, data)` 广播；WS 鉴权失败 `close(1008)`。
 - **鉴权与文件访问**：token 比对 `md5(token).slice(0,8)`；`limitFileAccess` 限制 `/localplay` 仅可读 cacheDir/saveDir。
 - **持久化**：`config.json`（`webOptions` + `dlOptions`，载入时 `assign` 合并）与 `cache.json`（`[url, CacheItem][]`，`resume→pause`，防抖 1s 落盘，`immediate` 跳过窗口）。并发上限 `webOptions.maxDownloads`。
-- **环境变量**：在 `DLServer.options` 与 `cfg.dlOptions`/`cfg.webOptions` 的默认值中读取（如 `DS_PORT`、`DS_SECRET`、`DS_SAVE_DIR`、`DS_CACHE_DIR`、`DS_FFMPEG_PATH`、`DS_FFMPEG_MIRROR_PREFIX`、`DS_DEBUG`、`DS_PROXY_*`、`DS_LIMTE_FILE_ACCESS`——注意 `LIMTE` 为原样拼写）。新增环境变量时同步在此登记。
+- **环境变量**：在 `DLServer.options` 与 `cfg.dlOptions`/`cfg.webOptions` 的默认值中读取（如 `DS_PORT`、`DS_SECRET`、`DS_SAVE_DIR`、`DS_CACHE_DIR`、`DS_CACHE_RETENTION_DAYS`、`DS_FFMPEG_PATH`、`DS_FFMPEG_MIRROR_PREFIX`、`DS_DEBUG`、`DS_PROXY_*`、`DS_LIMTE_FILE_ACCESS`——注意 `LIMTE` 为原样拼写）。新增环境变量时同步在此登记。
 
 ### CLI（`src/cli.ts`）
 

@@ -1,7 +1,7 @@
 import { existsSync, promises as fsPromises, renameSync, writeFileSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
-import { basename, dirname, extname, resolve } from 'node:path';
-import { assign, concurrency, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils';
+import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { assign, concurrency, formatByteSize, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils';
 import { cyan, gray, green, red } from 'console-log-colors';
 import type { Express, Request } from 'express';
 import type { WebSocketServer } from 'ws';
@@ -25,7 +25,7 @@ import { initProxy } from '../lib/init-proxy.js';
 import { m3u8DLStop, m3u8Download } from '../lib/m3u8-download.js';
 import { sendNotification } from '../lib/notifier.js';
 import { checkFileExists, clearFfmpegTestCache, headersToText, logger, resolveHeaders } from '../lib/utils.js';
-import type { FfmpegProgress, ServerConfig, ServerInfo, TaskItem } from '../types/contract.js';
+import type { CacheCleanupResult, FfmpegProgress, ServerConfig, ServerInfo, StorageUsage, TaskItem } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
 import { getYtDlpVersion } from '../video-parser/parsers/ytdlp-parser.js';
@@ -58,10 +58,43 @@ interface CacheItem extends Omit<TaskItem, 'options' | 'dlOptions'> {
 const rootDir = resolve(__dirname, '../..');
 /** 队列落盘最小间隔：批量任务/分片进度会高频触发变更，窗口内合并为一次写 */
 const CACHE_SAVE_INTERVAL = 1000;
+const CACHE_CLEANUP_INTERVAL = 6 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CACHE_DIR_NAME_RE = /^[a-f0-9]{32}$/i;
 
 /** 是否为系统命令名（如 `ffmpeg`）：无路径分隔符的单个词。用于区分「命令名」与「文件路径」两种 ffmpegPath 写法。 */
 function isCommandName(value: string) {
   return !/[\\/]/.test(value) && /^[\w.-]+$/.test(value);
+}
+
+interface CacheDirectoryUsage {
+  path: string;
+  size: number;
+  lastModified: number;
+}
+
+/** 统计目录真实文件大小与最近修改时间；不跟随符号链接，避免扫描到缓存目录之外。 */
+async function inspectCacheDirectory(directory: string): Promise<CacheDirectoryUsage> {
+  let size = 0;
+  let lastModified = 0;
+
+  async function walk(path: string) {
+    try {
+      const stats = await fsPromises.lstat(path);
+      lastModified = Math.max(lastModified, stats.mtimeMs);
+      if (stats.isFile()) size += stats.size;
+      if (!stats.isDirectory()) return;
+
+      const entries = await fsPromises.readdir(path);
+      for (const entry of entries) await walk(resolve(path, entry));
+    } catch (error) {
+      // 下载完成或并行清理可能使文件在扫描期间消失
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+
+  await walk(directory);
+  return { path: directory, size, lastModified };
 }
 
 /** 返回其他设备可访问的本机地址；排除回环、链路本地与通配地址。 */
@@ -137,6 +170,8 @@ export class DLServer {
     webOptions: {
       /** 最多同时下载数量。超过改值则设置为 pending */
       maxDownloads: 3,
+      /** 过期分片缓存保留天数，0 表示不自动清理 */
+      cacheRetentionDays: Math.max(0, Math.floor(Number(process.env.DS_CACHE_RETENTION_DAYS) || 0)),
       /** 是否显示预览按钮 */
       showPreview: true,
       /** 是否显示边下边播按钮 */
@@ -178,6 +213,8 @@ export class DLServer {
   private subscriptionManager: SubscriptionManager;
   /** ffmpeg 有效路径解析缓存：key 为配置的 ffmpegPath，避免每个下载任务重复探测 */
   private ffmpegBinCache = new Map<string, string>();
+  /** 手动与定时清理共享同一任务，避免并发扫描和重复删除 */
+  private cacheCleanupPromise: Promise<CacheCleanupResult> | null = null;
   /** 正在下载的任务数量 */
   private get downloading() {
     return Array.from(this.dlCache.values()).filter(item => item.status === 'resume').length;
@@ -222,6 +259,22 @@ export class DLServer {
     // 重启后 pending 任务无人触发：主动调度一次，后续由完成回调接力（issue #47）
     this.startNextPending();
     this.subscriptionManager.startScheduler();
+
+    const runCacheCleanup = () => {
+      if (this.cfg.webOptions.cacheRetentionDays <= 0) return;
+      void this.cleanupExpiredCache()
+        .then(result => {
+          if (result.removedDirectoryCount) {
+            logger.info(`已清理 ${result.removedDirectoryCount} 个过期缓存目录，释放 ${formatByteSize(result.removedSize)}`);
+          }
+          for (const error of result.errors) logger.error('[cache:cleanup]', error);
+        })
+        .catch(error => logger.error('[cache:cleanup]', (error as Error).message));
+    };
+    runCacheCleanup();
+    const cacheCleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
+    cacheCleanupTimer.unref();
+
     logger.debug('Server initialized', 'cacheSize:', this.dlCache.size, this.options, this.cfg.dlOptions);
 
     // 初始化 global-agent 代理
@@ -379,8 +432,14 @@ export class DLServer {
       logger.error('Load config failed:', error);
     }
   }
-  async saveConfig(config: M3u8DLOptions, configPath?: string) {
+  async saveConfig(config: M3u8DLOptions & { cacheRetentionDays?: number }, configPath?: string) {
     if (!configPath) configPath = this.options.configPath;
+
+    if (config.cacheRetentionDays !== undefined) {
+      const days = Number(config.cacheRetentionDays);
+      if (!Number.isFinite(days) || days < 0 || days > 3650) throw new Error('缓存保留天数必须为 0-3650 之间的数字');
+      config.cacheRetentionDays = Math.floor(days);
+    }
 
     // 验证 ffmpegPath 是否存在。允许 `ffmpeg` 这类系统命令名（无路径分隔符）
     if (config.ffmpegPath?.trim()) {
@@ -419,6 +478,111 @@ export class DLServer {
 
     return result;
   }
+
+  /** 未完成任务可恢复下载所需的缓存。仅接受缓存根目录下的 URL 哈希目录，避免误保护或误删其他文件。 */
+  private getProtectedCachePaths() {
+    const root = resolve(this.options.cacheDir);
+    const protectedPaths = new Set<string>();
+    const addPath = (path: string) => {
+      if (!path) return;
+      const relativePath = relative(root, resolve(path));
+      const cacheDirName = relativePath.split(sep)[0];
+      // 附属音轨会登记嵌套目录，实际删除单位是其缓存根下的顶层哈希目录
+      if (
+        !cacheDirName ||
+        relativePath === '..' ||
+        relativePath.startsWith(`..${sep}`) ||
+        isAbsolute(relativePath) ||
+        !CACHE_DIR_NAME_RE.test(cacheDirName)
+      ) {
+        return;
+      }
+      protectedPaths.add(resolve(root, cacheDirName));
+    };
+
+    for (const item of this.dlCache.values()) {
+      if (item.status === 'done') continue;
+      addPath(item.cacheDir);
+      for (const path of item.cacheDirs || []) addPath(path);
+      // 尚未产生首个进度回调时还没有实际路径，先按原始任务地址保护默认目录
+      addPath(resolve(root, md5(item.url, false)));
+    }
+    return protectedPaths;
+  }
+
+  private async inspectStorage(): Promise<{ usage: StorageUsage; cleanable: CacheDirectoryUsage[] }> {
+    const root = resolve(this.options.cacheDir);
+    mkdirp(root);
+    const retentionDays = Math.max(0, Math.floor(Number(this.cfg.webOptions.cacheRetentionDays) || 0));
+    const cutoff = Date.now() - retentionDays * DAY_MS;
+    const protectedPaths = this.getProtectedCachePaths();
+    const cleanable: CacheDirectoryUsage[] = [];
+    let cacheSize = 0;
+    let cacheDirectoryCount = 0;
+    let protectedSize = 0;
+    let cleanableSize = 0;
+
+    const entries = await fsPromises.readdir(root, { withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !CACHE_DIR_NAME_RE.test(entry.name)) continue;
+      const directory = await inspectCacheDirectory(resolve(root, entry.name));
+      cacheSize += directory.size;
+      cacheDirectoryCount++;
+
+      if (protectedPaths.has(directory.path)) {
+        protectedSize += directory.size;
+      } else if (retentionDays > 0 && directory.lastModified < cutoff) {
+        cleanable.push(directory);
+        cleanableSize += directory.size;
+      }
+    }
+
+    const disk = await fsPromises.statfs(root);
+    return {
+      usage: {
+        cacheSize,
+        cacheDirectoryCount,
+        protectedSize,
+        cleanableSize,
+        cleanableDirectoryCount: cleanable.length,
+        retentionDays,
+        diskFree: disk.bavail * disk.bsize,
+        diskTotal: disk.blocks * disk.bsize,
+      },
+      cleanable,
+    };
+  }
+
+  private cleanupExpiredCache(): Promise<CacheCleanupResult> {
+    if (this.cacheCleanupPromise) return this.cacheCleanupPromise;
+
+    this.cacheCleanupPromise = (async () => {
+      const { cleanable } = await this.inspectStorage();
+      let removedSize = 0;
+      let removedDirectoryCount = 0;
+      const errors: string[] = [];
+
+      for (const directory of cleanable) {
+        // 扫描可能耗时较长，删除前再次确认任务没有开始复用该目录
+        if (this.getProtectedCachePaths().has(directory.path)) continue;
+        try {
+          await fsPromises.rm(directory.path, { recursive: true, force: true });
+          removedSize += directory.size;
+          removedDirectoryCount++;
+        } catch (error) {
+          errors.push(`${directory.path}: ${(error as Error).message}`);
+        }
+      }
+
+      const { usage } = await this.inspectStorage();
+      return { usage, removedSize, removedDirectoryCount, errors };
+    })().finally(() => {
+      this.cacheCleanupPromise = null;
+    });
+
+    return this.cacheCleanupPromise;
+  }
+
   private async createApp() {
     const { default: express } = await import('express');
     const { WebSocketServer } = await import('ws');
@@ -586,8 +750,18 @@ export class DLServer {
     const opts: M3u8DLOptions = {
       ...dlOptions,
       showProgress: dlOptions.debug || this.options.debug,
-      onInited: (_s, _i, wp) => {
+      onCacheDir: cacheDir => {
+        const item = this.dlCache.get(url);
+        if (!item) return;
+        if (!item.cacheDirs) item.cacheDirs = [];
+        if (item.cacheDirs.includes(cacheDir)) return;
+        item.cacheDirs.push(cacheDir);
+        this.saveCache(true);
+      },
+      onInited: (stats, _i, wp) => {
         workPoll = wp;
+        const item = this.dlCache.get(url);
+        if (item && stats.cacheDir) item.cacheDir = stats.cacheDir;
       },
       onProgress: (_finished, _total, current, stats) => {
         const item = this.dlCache.get(url);
@@ -787,6 +961,41 @@ export class DLServer {
 
     app.get('/api/config', (_req, res) => {
       res.json({ code: 0, data: { ...this.cfg.dlOptions, ...this.cfg.webOptions, headers: headersToText(this.cfg.dlOptions.headers) } });
+    });
+
+    app.get('/api/storage', async (_req, res) => {
+      const lang = this.getLangFromRequest(_req);
+      try {
+        const { usage } = await this.inspectStorage();
+        res.json({ code: 0, data: usage });
+      } catch (error) {
+        logger.error('[storage:stats]', error);
+        res.status(500).json({ code: 1, message: `${t('api.error.storageStatsFailed', lang)}: ${(error as Error).message}` });
+      }
+    });
+
+    app.post('/api/storage/cleanup', async (_req, res) => {
+      const lang = this.getLangFromRequest(_req);
+      if (this.cfg.webOptions.cacheRetentionDays <= 0) {
+        res.status(400).json({ code: 1, message: t('api.error.cacheCleanupDisabled', lang) });
+        return;
+      }
+
+      try {
+        const result = await this.cleanupExpiredCache();
+        const message = t('api.success.cacheCleaned', lang, {
+          count: result.removedDirectoryCount,
+          size: formatByteSize(result.removedSize),
+        });
+        res.json({
+          code: result.errors.length ? 1 : 0,
+          message: result.errors.length ? `${message}: ${result.errors.join('; ')}` : message,
+          data: result,
+        });
+      } catch (error) {
+        logger.error('[storage:cleanup]', error);
+        res.status(500).json({ code: 1, message: (error as Error).message });
+      }
     });
 
     app.post('/api/notify/test', async (req, res) => {

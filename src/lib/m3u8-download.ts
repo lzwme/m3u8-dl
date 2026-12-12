@@ -337,8 +337,11 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     const barrier = new Barrier();
     /** 本地开始播放最少需要下载的 ts 文件数量 */
     const playStart = Math.min(options.threadNum + 2, m3u8Info.tsCount);
+    const taskCacheDir = dirname(m3u8Info.data[0].tsOut);
+    options.onCacheDir?.(taskCacheDir);
     const stats: M3u8DLProgressStats = {
       url,
+      cacheDir: taskCacheDir,
       startTime,
       progress: 0,
       tsCount: m3u8Info.tsCount,

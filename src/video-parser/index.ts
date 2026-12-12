@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { isAbsolute, resolve } from 'node:path';
 import { pathToFileURL, URL } from 'node:url';
+import { md5 } from '@lzwme/fe-utils';
 import { VIDEO_EXT_RE } from '../lib/container.js';
 import { dashDownload } from '../lib/dash-download';
 import { fileDownload } from '../lib/file-download';
@@ -205,8 +206,15 @@ export class VideoParser {
         const { m3u8Download } = await import('../lib/m3u8-download.js');
         result = await m3u8Download(info.data.url, { ...downloadOptions, type: 'm3u8' });
       } else if (info.data.audioUrl) {
-        // 音视频分离的平台（如 B 站 DASH）返回两条流，需要下载后合并
-        result = await dashDownload(info.data, downloadOptions);
+        // DASH 中间文件按原始任务地址隔离，便于暂停保护与过期缓存清理
+        result = await dashDownload(
+          info.data,
+          {
+            ...downloadOptions,
+            cacheDir: resolve(downloadOptions.cacheDir || 'cache', md5(url, false)),
+          },
+          downloadOptions.cacheDir || 'cache'
+        );
       } else {
         result = await fileDownload(info.data.url, downloadOptions);
       }
