@@ -10,6 +10,7 @@ import type {
   M3u8DLOptions,
   M3u8Info,
   M3u8MapInfo,
+  M3u8SubtitleTrack,
   M3u8Variant,
   TsItemInfo,
 } from '../types/m3u8.js';
@@ -29,7 +30,7 @@ export async function parseM3U8(
   content: string,
   cacheDir = './cache',
   headers?: OutgoingHttpHeaders | string,
-  options: Pick<M3u8DLOptions, 'quality' | 'audioTrack'> = {}
+  options: Pick<M3u8DLOptions, 'quality' | 'audioTrack' | 'subtitle'> = {}
 ) {
   let url = process.cwd();
 
@@ -56,6 +57,8 @@ export async function parseM3U8(
   let audioTracks: M3u8AudioTrack[] = [];
   let selectedVariant: M3u8Variant | undefined;
   let selectedAudio: M3u8AudioTrack | undefined;
+  let subtitleTracks: M3u8SubtitleTrack[] = [];
+  let selectedSubtitle: M3u8SubtitleTrack | undefined;
 
   if (parser.manifest.playlists?.length > 0) {
     variants = parser.manifest.playlists.map(item => {
@@ -66,11 +69,14 @@ export async function parseM3U8(
         width: resolution?.width,
         height: resolution?.height,
         audioGroup: item.attributes?.AUDIO as string | undefined,
+        subtitleGroup: item.attributes?.SUBTITLES as string | undefined,
       };
     });
     selectedVariant = selectVariant(variants, options.quality);
     audioTracks = getAudioTracks(parser.manifest.mediaGroups, url, selectedVariant.audioGroup);
     selectedAudio = selectAudioTrack(audioTracks, options.audioTrack);
+    subtitleTracks = getSubtitleTracks(parser.manifest.mediaGroups, url, selectedVariant.subtitleGroup);
+    selectedSubtitle = selectSubtitleTrack(subtitleTracks, options.subtitle);
 
     url = selectedVariant.uri;
     logger.debug('selectedVariant', selectedVariant, 'selectedAudio', selectedAudio);
@@ -88,6 +94,8 @@ export async function parseM3U8(
     audioTracks,
     selectedVariant,
     audioTrack: selectedAudio,
+    subtitleTracks,
+    subtitle: selectedSubtitle,
     /** ts 文件数量 */
     tsCount: tsList.length,
     /** 总时长 */
@@ -217,6 +225,43 @@ function selectAudioTrack(tracks: M3u8AudioTrack[], audioTrack?: string) {
   const normalized = value.toLowerCase();
   const selected = tracks.find(track => [track.id, track.name, track.language].some(key => key?.toLowerCase() === normalized));
   if (!selected) throw new Error(`未找到音轨 ${value}，可选值：${tracks.map(track => track.id).join(', ')}`);
+  return selected;
+}
+
+function getSubtitleTracks(mediaGroups: unknown, baseUrl: string, selectedGroup?: string): M3u8SubtitleTrack[] {
+  const groups = (
+    mediaGroups as {
+      SUBTITLES?: Record<string, Record<string, { uri?: string; language?: string; default?: unknown; forced?: unknown }>>;
+    }
+  )?.SUBTITLES;
+  const result: M3u8SubtitleTrack[] = [];
+  for (const [groupId, tracks] of Object.entries(groups || {})) {
+    if (selectedGroup && groupId !== selectedGroup) continue;
+    for (const [name, track] of Object.entries(tracks)) {
+      if (!track.uri) continue;
+      result.push({
+        id: `${groupId}:${name}`,
+        groupId,
+        name,
+        language: track.language,
+        uri: new URL(track.uri, baseUrl).toString(),
+        isDefault: track.default === true || String(track.default).toUpperCase() === 'YES',
+        forced: track.forced === true || String(track.forced).toUpperCase() === 'YES',
+      });
+    }
+  }
+  return result;
+}
+
+function selectSubtitleTrack(tracks: M3u8SubtitleTrack[], subtitle?: string) {
+  const value = subtitle?.trim();
+  if (!value || value.toLowerCase() === 'none') return undefined;
+  if (!tracks.length) throw new Error(`未找到字幕轨 ${value}`);
+  if (value.toLowerCase() === 'default') return tracks.find(track => track.isDefault) || tracks[0];
+
+  const normalized = value.toLowerCase();
+  const selected = tracks.find(track => [track.id, track.name, track.language].some(key => key?.toLowerCase() === normalized));
+  if (!selected) throw new Error(`未找到字幕 ${value}，可选值：${tracks.map(track => track.id).join(', ')}`);
   return selected;
 }
 

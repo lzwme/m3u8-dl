@@ -12,6 +12,7 @@ import { getLang, t } from './i18n.js';
 import { localPlay, toLocalM3u8 } from './local-play.js';
 import { execFfmpeg, m3u8Convert } from './m3u8-convert.js';
 import { parseM3U8 } from './parseM3u8.js';
+import { processSubtitle } from './subtitle.js';
 import { isSupportFfmpeg, logger } from './utils.js';
 import { WorkerPool } from './worker_pool.js';
 
@@ -254,6 +255,8 @@ async function mergeSelectedAudio(result: M3u8DLResult, options: M3u8DLOptions, 
     cacheDir: audioDir,
     quality: undefined,
     audioTrack: undefined,
+    subtitle: undefined,
+    embedSubtitle: false,
     maxDownloads: undefined,
     showProgress: options.debug,
     play: false,
@@ -483,6 +486,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     }
 
     await mergeSelectedAudio(result, options, lang);
+    if (!result.errmsg) await processSubtitle(result, options);
 
     stats.errmsg = result.errmsg;
     if (options.onProgress) options.onProgress(stats.tsCount, m3u8Info.tsCount, null, stats);

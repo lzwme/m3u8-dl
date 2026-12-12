@@ -80,6 +80,8 @@ export interface M3u8Variant {
   height?: number;
   /** 关联的 EXT-X-MEDIA 音频组 */
   audioGroup?: string;
+  /** 关联的 EXT-X-MEDIA 字幕组 */
+  subtitleGroup?: string;
 }
 
 export interface M3u8AudioTrack {
@@ -92,6 +94,10 @@ export interface M3u8AudioTrack {
   isDefault: boolean;
 }
 
+export interface M3u8SubtitleTrack extends M3u8AudioTrack {
+  forced: boolean;
+}
+
 export interface M3u8Info {
   /** master playlist 中的清晰度列表 */
   variants?: M3u8Variant[];
@@ -101,6 +107,10 @@ export interface M3u8Info {
   selectedVariant?: M3u8Variant;
   /** 实际选中的外挂音轨 */
   audioTrack?: M3u8AudioTrack;
+  /** 当前清晰度可用的字幕轨列表 */
+  subtitleTracks?: M3u8SubtitleTrack[];
+  /** 实际选中的字幕轨 */
+  subtitle?: M3u8SubtitleTrack;
   /** ts 文件数量 */
   tsCount: number;
   /** 总时长 */
@@ -193,6 +203,10 @@ export interface M3u8DLOptions {
   quality?: string | number;
   /** 外挂音轨：名称、语言、groupId:name；default 自动选择默认音轨，none 禁用外挂音轨 */
   audioTrack?: string;
+  /** 字幕轨：名称、语言、groupId:name 或 default。默认不下载字幕 */
+  subtitle?: string;
+  /** 是否将选中的字幕内嵌到 MP4；false 时保存为同名 WebVTT 字幕 */
+  embedSubtitle?: boolean;
   /** 最大并发下载任务数 */
   maxDownloads?: number;
   /** 下载优先级，数字越大优先级越高 */
@@ -241,6 +255,8 @@ export interface M3u8DLOptions {
 }
 
 export interface M3u8DLResult extends Partial<DownloadResult> {
+  /** 下载成功的外挂字幕路径 */
+  subtitlePath?: string;
   /** 下载进度统计 */
   stats?: M3u8DLProgressStats;
   /** 下载选项 */

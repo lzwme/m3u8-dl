@@ -137,6 +137,8 @@ export async function startDownload(
     ignoreSegments?: string;
     quality?: string | number;
     audioTrack?: string;
+    subtitle?: string;
+    embedSubtitle?: boolean;
   }>
 ): Promise<OperationResponse> {
   return post<never>('/api/download', { list }) as Promise<OperationResponse>;

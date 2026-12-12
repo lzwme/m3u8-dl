@@ -39,6 +39,8 @@ program
   .option('--max-speed <speed>', t('cli.option.maxSpeed', initialLang))
   .option('--quality <quality>', t('cli.option.quality', initialLang))
   .option('--audio-track <name>', t('cli.option.audioTrack', initialLang))
+  .option('--subtitle <name>', t('cli.option.subtitle', initialLang))
+  .option('--embed-subtitle', t('cli.option.embedSubtitle', initialLang))
   .option('-F, --force', t('cli.option.force', initialLang))
   .option('--max-failed-ratio <ratio>', t('cli.option.maxFailedRatio', initialLang))
   .option('--no-progress', t('cli.option.noProgress', initialLang))

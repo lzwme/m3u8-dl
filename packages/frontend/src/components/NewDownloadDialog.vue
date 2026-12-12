@@ -236,6 +236,14 @@
               <input v-model="audioTrack" class="field" :placeholder="$t('newDownload.audioTrackPlaceholder')" />
               <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.audioTrackHint') }}</p>
             </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.subtitle') }}</label>
+              <input v-model="subtitle" class="field" :placeholder="$t('newDownload.subtitlePlaceholder')" />
+              <label class="mt-2 inline-flex items-center text-xs text-gray-600">
+                <input v-model="embedSubtitle" type="checkbox" :disabled="!subtitle" />
+                <span class="ml-2">{{ $t('newDownload.embedSubtitle') }}</span>
+              </label>
+            </div>
           </Collapse>
         </div>
 
@@ -337,6 +345,8 @@ const saveDir = ref(configStore.config.saveDir || '');
 const ignoreSegments = ref('');
 const quality = ref('best');
 const audioTrack = ref('');
+const subtitle = ref('');
+const embedSubtitle = ref(false);
 const headers = ref(configStore.config.headers || '');
 const subUrlRegex = ref('');
 const extracting = ref(false);
@@ -363,6 +373,8 @@ const resetToDefault = () => {
   ignoreSegments.value = '';
   quality.value = 'best';
   audioTrack.value = '';
+  subtitle.value = '';
+  embedSubtitle.value = false;
   // 恢复为全局默认请求头，避免每次都要重新填写
   headers.value = defaultHeaders.value;
   subUrlRegex.value = '';
@@ -404,6 +416,8 @@ watch(
         }
         quality.value = String(props.initialData.quality || 'best');
         audioTrack.value = props.initialData.audioTrack || '';
+        subtitle.value = props.initialData.subtitle || '';
+        embedSubtitle.value = props.initialData.embedSubtitle || false;
         // 请求头：以全局默认请求头为基础，任务自带请求头覆盖同名项
         headers.value = mergeHeaderText(defaultHeaders.value, props.initialData.headers);
       } else {
@@ -526,6 +540,8 @@ async function handleSubmit() {
     ignoreSegments: ignoreSegments.value.trim() || undefined,
     quality: quality.value || 'best',
     audioTrack: audioTrack.value.trim() || undefined,
+    subtitle: subtitle.value.trim() || undefined,
+    embedSubtitle: subtitle.value ? embedSubtitle.value : undefined,
   }));
 
   // 内置下载逻辑处理

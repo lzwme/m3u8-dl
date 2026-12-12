@@ -65,6 +65,10 @@ export interface TaskOptions {
   quality?: string | number;
   /** HLS 外挂音轨名称、语言或 groupId:name；none 表示禁用 */
   audioTrack?: string;
+  /** HLS 字幕轨名称、语言、groupId:name 或 default */
+  subtitle?: string;
+  /** 是否内嵌字幕到 MP4；否则保存同名 WebVTT 文件 */
+  embedSubtitle?: boolean;
   /** 请求头，`Key: Value` 每行一条。任务显式提供时以任务为准，留空串表示不使用全局默认 */
   headers?: string;
 }
