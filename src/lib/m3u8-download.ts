@@ -12,6 +12,7 @@ import { getLang, t } from './i18n.js';
 import { liveDownload, stopLiveDownload } from './live-download.js';
 import { localPlay, toLocalM3u8 } from './local-play.js';
 import { execFfmpeg, m3u8Convert } from './m3u8-convert.js';
+import { processMediaLibrary } from './media-library.js';
 import { parseM3U8 } from './parseM3u8.js';
 import { processSubtitle } from './subtitle.js';
 import { getHttpStatusCode, isSupportFfmpeg, logger } from './utils.js';
@@ -264,6 +265,7 @@ async function mergeSelectedAudio(result: M3u8DLResult, options: M3u8DLOptions, 
     quality: undefined,
     audioTrack: undefined,
     subtitle: undefined,
+    library: undefined,
     embedSubtitle: false,
     maxDownloads: undefined,
     showProgress: options.debug,
@@ -325,7 +327,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
   if (!options.force && existsSync(result.filepath) && !result.m3u8Info) {
     logger.info(t('download.status.fileExists', lang), result.filepath);
     result.isExist = true;
-    return result;
+    return processMediaLibrary(result, options);
   }
 
   if (result.m3u8Info?.tsCount > 0) {
@@ -504,7 +506,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
   }
 
   logger.debug('Done!', url, result.m3u8Info);
-  return result;
+  return processMediaLibrary(result, options);
 }
 
 export function m3u8DLStop(url: string, wp = workPollPublic) {

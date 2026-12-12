@@ -6,6 +6,7 @@ import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types/
 import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
+import { processMediaLibrary } from './media-library.js';
 import { formatHeaders, isSupportFfmpeg, logger } from './utils.js';
 
 interface LiveProcess {
@@ -37,7 +38,7 @@ export async function liveDownload(url: string, opts: M3u8DLOptions): Promise<M3
   const result: M3u8DLResult = { filepath, options };
   if (existsSync(filepath) && !options.force) {
     result.isExist = true;
-    return result;
+    return processMediaLibrary(result, options);
   }
 
   const ffmpegBin = options.ffmpegPath || 'ffmpeg';
@@ -158,7 +159,7 @@ export async function liveDownload(url: string, opts: M3u8DLOptions): Promise<M3
       }
       stats.errmsg = result.errmsg || '';
       options.onProgress?.(0, 0, null, stats);
-      resolveResult(result);
+      resolveResult(processMediaLibrary(result, options));
     });
   });
 }

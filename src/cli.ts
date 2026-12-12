@@ -6,6 +6,7 @@ import { getLang, setLanguage, t } from './lib/i18n.js';
 import { logger } from './lib/utils.js';
 import { VideoSerachAndDL } from './lib/video-search.js';
 import { m3u8BatchDownload } from './m3u8-batch-download';
+import type { MediaLibraryOptions } from './types/contract.js';
 import type { CliOptions } from './types/m3u8';
 import { VideoParser } from './video-parser/index.js';
 
@@ -43,6 +44,16 @@ program
   .option('--embed-subtitle', t('cli.option.embedSubtitle', initialLang))
   .option('--live', t('cli.option.live', initialLang))
   .option('--live-duration <seconds>', t('cli.option.liveDuration', initialLang))
+  .option('--series <name>', t('cli.option.series', initialLang))
+  .option('--season <number>', t('cli.option.season', initialLang))
+  .option('--episode <number>', t('cli.option.episode', initialLang))
+  .option('--episode-title <title>', t('cli.option.episodeTitle', initialLang))
+  .option('--name-template <template>', t('cli.option.nameTemplate', initialLang))
+  .option('--nfo', t('cli.option.nfo', initialLang))
+  .option('--plot <text>', t('cli.option.plot', initialLang))
+  .option('--year <year>', t('cli.option.year', initialLang))
+  .option('--cover <url>', t('cli.option.cover', initialLang))
+  .option('--author <name>', t('cli.option.author', initialLang))
   .option('-F, --force', t('cli.option.force', initialLang))
   .option('--max-failed-ratio <ratio>', t('cli.option.maxFailedRatio', initialLang))
   .option('--no-progress', t('cli.option.noProgress', initialLang))
@@ -126,7 +137,7 @@ program
 program.parse(process.argv);
 
 function getOptions() {
-  const options = program.opts<CliOptions & { lang?: string }>();
+  const options = program.opts<CliOptions & MediaLibraryOptions & { nameTemplate?: string; lang?: string }>();
 
   // Set global language if specified
   if (options.lang) {
@@ -138,6 +149,24 @@ function getOptions() {
   } else if (options.silent) {
     logger.updateOptions({ levelType: 'silent' });
     options.progress = false;
+  }
+
+  const { series, season, episode, episodeTitle, nameTemplate, nfo, plot, year, cover, author } = options;
+  const library: MediaLibraryOptions = {
+    series,
+    season: season == null ? undefined : Number(season),
+    episode: episode == null ? undefined : Number(episode),
+    episodeTitle,
+    template: nameTemplate,
+    nfo,
+    plot,
+    year: year == null ? undefined : Number(year),
+    cover,
+    author,
+  };
+  if (Object.values(library).some(value => value !== undefined)) options.library = library;
+  for (const key of ['series', 'season', 'episode', 'episodeTitle', 'nameTemplate', 'nfo', 'plot', 'year', 'cover', 'author']) {
+    delete (options as unknown as Record<string, unknown>)[key];
   }
 
   return options;

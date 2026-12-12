@@ -54,6 +54,26 @@ export interface DownloadStats {
 /** 任务状态 */
 export type TaskStatus = 'pause' | 'resume' | 'done' | 'pending' | 'error';
 
+/** 媒体库归集、命名与 NFO 元数据选项 */
+export interface MediaLibraryOptions {
+  /** 剧集名称，同时作为默认归集目录 */
+  series?: string;
+  /** 季号，默认 1 */
+  season?: number;
+  /** 集号，批量下载时可作为起始集号递增 */
+  episode?: number;
+  /** 单集标题，默认使用原文件名 */
+  episodeTitle?: string;
+  /** 命名模板，支持 {series}、{season:02}、{episode:02}、{title}、{year}、{author} */
+  template?: string;
+  /** 下载成功后生成同名 Kodi NFO */
+  nfo?: boolean;
+  plot?: string;
+  year?: number;
+  cover?: string;
+  author?: string;
+}
+
 /** 任务参数。为 M3u8DLOptions 的传输子集，避免 WebUI 依赖 Node 类型 */
 export interface TaskOptions {
   filename?: string;
@@ -73,6 +93,8 @@ export interface TaskOptions {
   live?: boolean;
   /** 直播录制时长（秒），0 表示直到手动停止 */
   liveDuration?: number;
+  /** 媒体库归集、命名模板与 NFO 元数据 */
+  library?: MediaLibraryOptions;
   /** 请求头，`Key: Value` 每行一条。任务显式提供时以任务为准，留空串表示不使用全局默认 */
   headers?: string;
 }

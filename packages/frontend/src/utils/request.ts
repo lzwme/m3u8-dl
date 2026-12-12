@@ -11,7 +11,7 @@ import type {
   QueueStatus,
 } from '@/types/api';
 import type { DownloadConfig } from '@/types/config';
-import type { DownloadTask } from '@/types/task';
+import type { DownloadTask, DownloadTaskOptions } from '@/types/task';
 
 const BASE_URL = '';
 
@@ -128,21 +128,7 @@ export async function fetchTasks(): Promise<Record<string, DownloadTask>> {
 /**
  * 开始下载
  */
-export async function startDownload(
-  list: Array<{
-    url: string;
-    filename?: string;
-    saveDir?: string;
-    headers?: string;
-    ignoreSegments?: string;
-    quality?: string | number;
-    audioTrack?: string;
-    subtitle?: string;
-    embedSubtitle?: boolean;
-    live?: boolean;
-    liveDuration?: number;
-  }>
-): Promise<OperationResponse> {
+export async function startDownload(list: Array<DownloadTaskOptions & { url: string }>): Promise<OperationResponse> {
   return post<never>('/api/download', { list }) as Promise<OperationResponse>;
 }
 

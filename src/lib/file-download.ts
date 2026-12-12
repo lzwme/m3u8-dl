@@ -6,6 +6,7 @@ import { blueBright, cyan, gray, greenBright, magentaBright, yellowBright } from
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
+import { processMediaLibrary } from './media-library.js';
 import { createSpeedLimitStream, parseSpeedLimit, SpeedLimiter } from './speed-limiter.js';
 import { formatHeaders, getHttpStatusCode, isOkStatus, logger, request } from './utils.js';
 
@@ -117,12 +118,14 @@ export async function fileDownload(u: string, opts: M3u8DLOptions): Promise<M3u8
 
     stats.endTime = Date.now();
 
-    return {
+    const result: M3u8DLResult = {
       errmsg: r.errmsg || (r.filepath ? '' : t('download.status.failed', lang)),
       ...r,
       statusCode: getHttpStatusCode(r.errmsg),
       stats,
+      options,
     };
+    return processMediaLibrary(result, options);
   } catch (error) {
     const errorMessage = (error as Error).message;
     logger.error(t('download.status.failed', lang), errorMessage, gray(url));

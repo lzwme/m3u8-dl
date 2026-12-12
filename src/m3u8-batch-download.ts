@@ -18,8 +18,12 @@ import { VideoParser } from './video-parser';
 
 async function formatUrls(urls: string[], options: M3u8DLOptions): Promise<Map<string, M3u8DLOptions>> {
   const taskset = new Map<string, M3u8DLOptions>();
-  for (const url of urls) {
+  for (const [index, url] of urls.entries()) {
     if (!url) continue;
+    const urlOptions =
+      urls.length > 1 && options.library
+        ? { ...options, library: { ...options.library, episode: (Number(options.library.episode) || 1) + index } }
+        : options;
     if (existsSync(url)) {
       const content = await promises.readFile(url, 'utf8');
       if (content.includes('.m3u8')) {
@@ -33,14 +37,14 @@ async function formatUrls(urls: string[], options: M3u8DLOptions): Promise<Map<s
             const prefix = options.filename ? '' : `${basename(url).split('.')[0]}-`;
             return `${prefix}${idx}$${href}`;
           });
-        const t = await formatUrls(list, { ...options });
+        const t = await formatUrls(list, { ...urlOptions });
         for (const d of t.entries()) taskset.set(d[0], d[1]);
 
         continue;
       }
     }
 
-    const r = await formatOptions(url, options);
+    const r = await formatOptions(url, urlOptions);
     taskset.set(r.url, r.options);
   }
 
@@ -116,7 +120,7 @@ export async function m3u8BatchDownload(urls: string[], options: M3u8DLOptions) 
             preDLing = true;
             // 用独立的公共池预下载：当前集的池会在本集结束时 close()，
             // 共用会让进行中的预下载任务被 terminate，留下 .part 残留文件
-            preDLTask = preDownLoad(urlNext, options, workPollPublic, workPoll?.freeNum || 1)
+            preDLTask = preDownLoad(urlNext, tasks.get(urlNext) || options, workPollPublic, workPoll?.freeNum || 1)
               .catch(e => logger.warn('[预下载下一集]异常:', (e as Error)?.message || e))
               .finally(() => {
                 preDLing = false;

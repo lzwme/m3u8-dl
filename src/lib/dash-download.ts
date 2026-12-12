@@ -7,6 +7,7 @@ import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types/
 import type { VideoInfo } from '../types/video-parser.js';
 import { getLang, t } from './i18n.js';
 import { execFfmpeg } from './m3u8-convert.js';
+import { applyMediaLibraryOptions, processMediaLibrary } from './media-library.js';
 import { createSpeedLimitStream, parseSpeedLimit, SpeedLimiter } from './speed-limiter.js';
 import {
   createHttpError,
@@ -200,8 +201,15 @@ async function downloadRanged(
  */
 export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promise<M3u8DLResult> {
   const lang = getLang(opts.lang);
-  const options: M3u8DLOptions = { saveDir: process.cwd(), showProgress: true, ...opts };
-  const filename = options.filename || 'video.mp4';
+  const options: M3u8DLOptions = {
+    saveDir: process.cwd(),
+    showProgress: true,
+    filename: 'video.mp4',
+    ...opts,
+    library: opts.library ? { ...opts.library } : undefined,
+  };
+  applyMediaLibraryOptions(options);
+  const filename = options.filename;
   const filepath = resolve(options.saveDir || process.cwd(), filename);
   const cacheDir = options.cacheDir || resolve(process.cwd(), 'cache');
   const speedLimiter = new SpeedLimiter(parseSpeedLimit(options.maxSpeed));
@@ -343,7 +351,7 @@ export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promis
       }
     }
 
-    return { filepath, size: video.size, stats, options };
+    return processMediaLibrary({ filepath, size: video.size, stats, options }, options);
   } catch (error) {
     const errmsg = t('download.status.downloadFailedWithMessage', lang, { message: (error as Error).message });
     logger.error(errmsg, gray(info.url));

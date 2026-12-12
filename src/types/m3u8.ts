@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { AnyObject, DownloadResult } from '@lzwme/fe-utils';
 import type { WorkerPool } from '../lib/worker_pool';
-import type { DownloadStats } from './contract.js';
+import type { DownloadStats, MediaLibraryOptions } from './contract.js';
 
 /**
  * 分片容器类型
@@ -215,6 +215,8 @@ export interface M3u8DLOptions {
   priority?: number;
   /** 要保存的文件名(路径) */
   filename?: string;
+  /** 媒体库归集、命名模板与 NFO 元数据 */
+  library?: MediaLibraryOptions;
   /** 下载文件保存的路径。默认为当前目录 */
   saveDir?: string;
   /** 临时文件保存目录。默认为 cache/<md5(url)> */
@@ -267,6 +269,8 @@ export interface M3u8DLResult extends Partial<DownloadResult> {
   statusCode?: number;
   /** 下载成功的外挂字幕路径 */
   subtitlePath?: string;
+  /** 生成的同名 NFO 文件路径 */
+  nfoPath?: string;
   /** 下载进度统计 */
   stats?: M3u8DLProgressStats;
   /** 下载选项 */

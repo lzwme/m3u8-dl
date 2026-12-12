@@ -257,6 +257,66 @@
           </Collapse>
         </div>
 
+        <div class="mt-3 sm:mt-4">
+          <Collapse
+            :title="$t('newDownload.mediaLibrary')"
+            icon="fa-folder-open"
+            icon-bg-class="bg-purple-600"
+            wrapper-class=""
+            button-class="hover:bg-white/50"
+            content-class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-2"
+            :default-expanded="false"
+            section-key="media_library"
+            v-model:expanded="showMediaLibrary"
+          >
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.series') }}</label>
+              <input v-model="series" class="field" :placeholder="$t('newDownload.seriesPlaceholder')" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.season') }}</label>
+                <input v-model.number="season" type="number" min="1" class="field" :placeholder="$t('newDownload.auto')" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.episode') }}</label>
+                <input v-model.number="episode" type="number" min="1" class="field" :placeholder="$t('newDownload.autoIncrement')" />
+              </div>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.nameTemplate') }}</label>
+              <input v-model="nameTemplate" class="field font-mono text-xs" :placeholder="$t('newDownload.nameTemplatePlaceholder')" />
+              <p class="mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.nameTemplateHint') }}</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.episodeTitle') }}</label>
+              <input v-model="episodeTitle" class="field" :placeholder="$t('newDownload.episodeTitlePlaceholder')" />
+            </div>
+            <div class="flex items-end pb-2">
+              <label class="inline-flex items-center text-xs text-gray-600">
+                <input v-model="nfo" type="checkbox" />
+                <span class="ml-2">{{ $t('newDownload.generateNfo') }}</span>
+              </label>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.plot') }}</label>
+              <textarea v-model="plot" class="field" rows="2" :placeholder="$t('newDownload.plotPlaceholder')"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.year') }}</label>
+              <input v-model.number="year" type="number" min="0" class="field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.author') }}</label>
+              <input v-model="author" class="field" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.cover') }}</label>
+              <input v-model="cover" type="url" class="field" :placeholder="$t('newDownload.coverPlaceholder')" />
+            </div>
+          </Collapse>
+        </div>
+
         <!-- 高级选项区域 - 可折叠 -->
         <div class="mt-3 sm:mt-4">
           <Collapse
@@ -359,12 +419,23 @@ const subtitle = ref('');
 const embedSubtitle = ref(false);
 const live = ref(false);
 const liveDuration = ref(0);
+const series = ref('');
+const season = ref<number | null>(null);
+const episode = ref<number | null>(null);
+const episodeTitle = ref('');
+const nameTemplate = ref('');
+const nfo = ref(false);
+const plot = ref('');
+const year = ref<number | null>(null);
+const cover = ref('');
+const author = ref('');
 const headers = ref(configStore.config.headers || '');
 const subUrlRegex = ref('');
 const extracting = ref(false);
 const submitting = ref(false);
 const showAdvanced = ref(false);
 const showBasicSettings = ref(true);
+const showMediaLibrary = ref(false);
 
 // 智能提示相关
 const showUrlHelp = ref(false);
@@ -389,11 +460,22 @@ const resetToDefault = () => {
   embedSubtitle.value = false;
   live.value = false;
   liveDuration.value = 0;
+  series.value = '';
+  season.value = null;
+  episode.value = null;
+  episodeTitle.value = '';
+  nameTemplate.value = '';
+  nfo.value = false;
+  plot.value = '';
+  year.value = null;
+  cover.value = '';
+  author.value = '';
   // 恢复为全局默认请求头，避免每次都要重新填写
   headers.value = defaultHeaders.value;
   subUrlRegex.value = '';
   saveDir.value = configStore.config.saveDir || '';
   showAdvanced.value = false;
+  showMediaLibrary.value = false;
   // showBasicSettings 不重置，保持用户偏好
 };
 
@@ -434,6 +516,18 @@ watch(
         embedSubtitle.value = props.initialData.embedSubtitle || false;
         live.value = props.initialData.live || false;
         liveDuration.value = props.initialData.liveDuration || 0;
+        const library = props.initialData.library;
+        series.value = library?.series || '';
+        season.value = library?.season ?? null;
+        episode.value = library?.episode ?? null;
+        episodeTitle.value = library?.episodeTitle || '';
+        nameTemplate.value = library?.template || '';
+        nfo.value = library?.nfo || false;
+        plot.value = library?.plot || '';
+        year.value = library?.year ?? null;
+        cover.value = library?.cover || '';
+        author.value = library?.author || '';
+        showMediaLibrary.value = Boolean(library);
         // 请求头：以全局默认请求头为基础，任务自带请求头覆盖同名项
         headers.value = mergeHeaderText(defaultHeaders.value, props.initialData.headers);
       } else {
@@ -541,8 +635,22 @@ async function handleSubmit() {
     return;
   }
 
+  const hasLibrary = Boolean(
+    series.value.trim() ||
+      nameTemplate.value.trim() ||
+      nfo.value ||
+      episodeTitle.value.trim() ||
+      plot.value.trim() ||
+      year.value ||
+      cover.value.trim() ||
+      author.value.trim() ||
+      season.value ||
+      episode.value
+  );
+  const structuredNaming = Boolean(series.value.trim() || nameTemplate.value.trim());
+
   let finalSaveDir = saveDir.value;
-  if (urls.length > 1 && filename.value && !finalSaveDir.includes(filename.value)) {
+  if (urls.length > 1 && filename.value && !structuredNaming && !finalSaveDir.includes(filename.value)) {
     if (!finalSaveDir) finalSaveDir = configStore.config.saveDir;
     finalSaveDir = finalSaveDir.replace(/\/?$/, '') + '/' + filename.value;
   }
@@ -560,6 +668,20 @@ async function handleSubmit() {
     embedSubtitle: subtitle.value ? embedSubtitle.value : undefined,
     live: live.value || undefined,
     liveDuration: live.value ? Math.max(0, liveDuration.value || 0) : undefined,
+    library: hasLibrary
+      ? {
+          series: series.value.trim() || undefined,
+          season: structuredNaming ? season.value || 1 : season.value || undefined,
+          episode: structuredNaming ? (episode.value || 1) + idx : episode.value != null ? episode.value + idx : undefined,
+          episodeTitle: item.name || episodeTitle.value.trim() || undefined,
+          template: nameTemplate.value.trim() || undefined,
+          nfo: nfo.value || undefined,
+          plot: plot.value.trim() || undefined,
+          year: year.value || undefined,
+          cover: cover.value.trim() || undefined,
+          author: author.value.trim() || undefined,
+        }
+      : undefined,
   }));
 
   // 内置下载逻辑处理

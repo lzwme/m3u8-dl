@@ -89,6 +89,14 @@ export class VideoParser {
         options.filename += `.${ext}`;
       }
 
+      if (options.library) {
+        options.library = {
+          ...options.library,
+          author: options.library.author || info.data.author,
+          cover: options.library.cover || info.data.cover,
+        };
+      }
+
       const downloadOptions: M3u8DLOptions = {
         ...options,
         headers: {

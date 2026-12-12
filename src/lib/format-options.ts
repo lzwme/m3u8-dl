@@ -5,6 +5,7 @@ import type { M3u8DLOptions } from '../types';
 import { VideoParser } from '../video-parser';
 import { getYtDlpVersion } from '../video-parser/parsers/ytdlp-parser.js';
 import { VIDEO_EXT_RE } from './container.js';
+import { applyMediaLibraryOptions } from './media-library.js';
 import { parseSpeedLimit } from './speed-limiter.js';
 import { formatHeaders, logger } from './utils';
 
@@ -83,6 +84,7 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
     saveDir: process.cwd(),
     showProgress: true,
     ...opts,
+    library: opts.library ? { ...opts.library } : undefined,
   };
 
   // 先分离 `url|filename`（或 `filename|url`）：后续平台判断、扩展名推断都应基于真正的 url
@@ -143,6 +145,8 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
     if (options.type !== 'file') options.filename += '.mp4';
     else if (!extname(options.filename) && urlExt) options.filename += urlExt;
   }
+
+  applyMediaLibraryOptions(options);
 
   if (!options.cacheDir) options.cacheDir = 'cache';
   if (options.headers) options.headers = formatHeaders(options.headers);
