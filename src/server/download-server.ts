@@ -5,6 +5,7 @@ import { assign, concurrency, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils'
 import { cyan, gray, green, red } from 'console-log-colors';
 import type { Express, Request } from 'express';
 import type { WebSocketServer } from 'ws';
+import { getCollectionDetail, searchCollection } from '../lib/collection-search.js';
 import {
   buildSourceUrl,
   downloadFfmpeg,
@@ -758,6 +759,25 @@ export class DLServer {
         res.json({ code: 0, message: t('api.success.notificationSent', lang) });
       } catch (error) {
         logger.error('[notification:test]', error);
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+
+    app.post('/api/search', async (req, res) => {
+      try {
+        const data = await searchCollection(req.body.api, req.body.keyword);
+        res.json({ code: 0, data });
+      } catch (error) {
+        logger.error('[collection:search]', error);
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+    app.post('/api/search/detail', async (req, res) => {
+      try {
+        const data = await getCollectionDetail(req.body.api, req.body.id);
+        res.json({ code: 0, data });
+      } catch (error) {
+        logger.error('[collection:detail]', error);
         res.status(400).json({ code: 1, message: (error as Error).message });
       }
     });

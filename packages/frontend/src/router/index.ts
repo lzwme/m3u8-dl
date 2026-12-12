@@ -3,6 +3,7 @@ import About from '@/views/About.vue';
 import Completed from '@/views/Completed.vue';
 import Config from '@/views/Config.vue';
 import Download from '@/views/Download.vue';
+import Search from '@/views/Search.vue';
 import Subscriptions from '@/views/Subscriptions.vue';
 import WebBrowser from '@/views/WebBrowser.vue';
 
@@ -17,6 +18,11 @@ const router = createRouter({
       path: '/page/download',
       name: 'download',
       component: Download,
+    },
+    {
+      path: '/page/search',
+      name: 'search',
+      component: Search,
     },
     {
       path: '/page/web-browser',

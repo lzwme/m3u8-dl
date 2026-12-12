@@ -125,6 +125,7 @@ const showGlobalNewDownload = inject<(data?: { url?: string; title?: string }) =
 
 const navItems = computed(() => [
   { key: 'download', icon: 'fa-download', label: t('layout.downloadManagement') },
+  { key: 'search', icon: 'fa-search', label: t('layout.search') },
   ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser') }] : []),
   { key: 'completed', icon: 'fa-check-circle', label: t('layout.completed') },
   { key: 'subscriptions', icon: 'fa-rss', label: t('layout.subscriptions') },

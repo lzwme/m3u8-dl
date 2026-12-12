@@ -159,6 +159,29 @@ export interface ServerConfig {
   noProxy?: string;
 }
 
+export interface CollectionSearchItem {
+  vod_id: number | string;
+  vod_name: string;
+  type_name?: string;
+  vod_remarks?: string;
+  vod_time?: string;
+  vod_pic?: string;
+  vod_content?: string;
+  vod_play_url?: string;
+  vod_play_from?: string;
+}
+
+export interface CollectionEpisode {
+  name: string;
+  url: string;
+  source?: string;
+}
+
+export interface CollectionDetail {
+  info: CollectionSearchItem;
+  episodes: CollectionEpisode[];
+}
+
 export interface YtDlpStatus {
   available: boolean;
   version: string;
