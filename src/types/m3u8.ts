@@ -293,4 +293,6 @@ export interface WorkerTaskInfo {
 export interface CliOptions extends M3u8DLOptions {
   silent?: boolean;
   progress?: boolean;
+  /** 外部解析器插件模块路径或包名 */
+  parserPlugin?: string[];
 }

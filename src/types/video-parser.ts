@@ -1,3 +1,5 @@
+import type { ApiResponse } from './common.js';
+
 export interface VideoInfo {
   url: string;
   title: string;
@@ -26,4 +28,21 @@ export interface VideoInfo {
   backupUrls?: string[];
   /** 备用音频流地址 */
   audioBackupUrls?: string[];
+}
+
+/** 外部解析器插件。模块可默认导出单个插件或插件数组 */
+export interface VideoParserPlugin {
+  /** 平台唯一标识；重复注册同名平台时覆盖原解析器 */
+  name: string;
+  /** 匹配的域名片段，例如 example.com */
+  domains: string[];
+  /** 解析页面并返回可直接下载的视频信息 */
+  parse(url: string, headers?: Record<string, string>): Promise<ApiResponse<VideoInfo>> | ApiResponse<VideoInfo>;
+}
+
+export interface VideoParserPluginLoadResult {
+  specifier: string;
+  name?: string;
+  loaded: boolean;
+  error?: string;
 }

@@ -64,6 +64,7 @@ program
   .option('--no-convert', t('cli.option.noConvert', initialLang))
   .option('--ffmpeg-path <path>', t('cli.option.ffmpegPath', initialLang))
   .option('--ytdlp-path <path>', t('cli.option.ytDlpPath', initialLang))
+  .option('--parser-plugin <paths...>', t('cli.option.parserPlugin', initialLang))
   .option('-H, --headers <headers>', t('cli.option.headers', initialLang))
   .option('-T, --type <type>', t('cli.option.type', initialLang))
   .option('-I, --ignore-segments <time-segments>', t('cli.option.ignoreSegments', initialLang))
@@ -134,10 +135,21 @@ program
     process.exit();
   });
 
+program.hook('preAction', async () => {
+  const options = program.opts<CliOptions>();
+  const results = await VideoParser.loadPlugins(options.parserPlugin || []);
+  const lang = getLang(options.lang);
+  for (const result of results) {
+    if (result.loaded) logger.debug(t('parser.plugin.loaded', lang, { name: result.name, specifier: result.specifier }));
+    else logger.error(t('parser.plugin.loadFailed', lang, { specifier: result.specifier, error: result.error }));
+  }
+});
+
 program.parse(process.argv);
 
 function getOptions() {
   const options = program.opts<CliOptions & MediaLibraryOptions & { nameTemplate?: string; lang?: string }>();
+  delete options.parserPlugin;
 
   // Set global language if specified
   if (options.lang) {

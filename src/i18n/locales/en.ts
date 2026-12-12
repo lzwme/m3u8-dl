@@ -28,6 +28,7 @@ export default {
       subtitle: 'HLS subtitle track: default, a track name, language, or groupId:name',
       embedSubtitle: 'Embed subtitles into MP4; otherwise save a sibling WebVTT file',
       ytDlpPath: 'yt-dlp executable path for unknown platforms and parser fallback. Defaults to system PATH',
+      parserPlugin: 'Load external video parser plugins from local module paths or npm package names, separated by spaces',
       live: 'Continuously record HLS live streams to fragmented MP4 (requires ffmpeg)',
       liveDuration: 'Live recording duration in seconds; 0 records until stopped or the stream ends',
       series: 'Series name used for library grouping; episode numbers increment for batch downloads',
@@ -59,6 +60,12 @@ export default {
       url: 'Video search API address (m3u8 collection site standard API)',
       apidir: 'Specify the directory or specific path where custom video search API is located',
       lang: 'Specify language. Options: zh-CN, en',
+    },
+  },
+  parser: {
+    plugin: {
+      loaded: 'Parser plugin loaded: {name} ({specifier})',
+      loadFailed: 'Failed to load parser plugin: {specifier}; {error}',
     },
   },
   api: {

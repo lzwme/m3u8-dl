@@ -1,10 +1,12 @@
-import { URL } from 'node:url';
+import { createRequire } from 'node:module';
+import { isAbsolute, resolve } from 'node:path';
+import { pathToFileURL, URL } from 'node:url';
 import { VIDEO_EXT_RE } from '../lib/container.js';
 import { dashDownload } from '../lib/dash-download';
 import { fileDownload } from '../lib/file-download';
 import { getLang, t } from '../lib/i18n.js';
 import { formatHeaders, isExpiredUrlStatus, logger } from '../lib/utils';
-import type { ApiResponse, M3u8DLOptions, M3u8DLResult, VideoInfo } from '../types';
+import type { ApiResponse, M3u8DLOptions, M3u8DLResult, VideoInfo, VideoParserPlugin, VideoParserPluginLoadResult } from '../types';
 import { BaseParser } from './parsers/base-parser';
 import { BilibiliParser } from './parsers/bilibili-parser';
 import { DouyinParser } from './parsers/douyin-parser';
@@ -12,9 +14,12 @@ import { PipixiaParser } from './parsers/pipixia-parser';
 import { WeiboParser } from './parsers/weibo-parser';
 import { YtDlpParser } from './parsers/ytdlp-parser.js';
 
+export type { VideoParserPlugin, VideoParserPluginLoadResult } from '../types/video-parser.js';
+export { BaseParser };
+
 type Platforms = {
   [key: string]: {
-    class: typeof BaseParser;
+    class: Pick<VideoParserPlugin, 'parse'>;
     domains: string[];
   };
 };
@@ -42,6 +47,72 @@ export class VideoParser {
       domains: ['**'],
     },
   };
+  /** 注册外部解析器。同名平台会被覆盖，unknown 为内置兜底平台，不可覆盖 */
+  public static registerPlugin(plugin: VideoParserPlugin): void {
+    if (!plugin || typeof plugin !== 'object') throw new TypeError('Parser plugin must be an object');
+
+    const name = typeof plugin.name === 'string' ? plugin.name.trim().toLowerCase() : '';
+    if (!name) throw new TypeError('Parser plugin name is required');
+    if (name === 'unknown') throw new TypeError('Parser plugin name "unknown" is reserved');
+    if (typeof plugin.parse !== 'function') throw new TypeError(`Parser plugin "${name}" must provide a parse function`);
+    if (
+      !Array.isArray(plugin.domains) ||
+      plugin.domains.length === 0 ||
+      plugin.domains.some(domain => typeof domain !== 'string' || !domain.trim())
+    ) {
+      throw new TypeError(`Parser plugin "${name}" must provide at least one valid domain`);
+    }
+
+    const domains = plugin.domains.map(domain => domain.trim().toLowerCase());
+    if (domains.includes('**')) throw new TypeError('The wildcard domain is reserved for the built-in fallback parser');
+
+    VideoParser.platforms[name] = {
+      class: { parse: plugin.parse.bind(plugin) },
+      domains,
+    };
+  }
+
+  /**
+   * 从本地路径或 npm 包加载解析器插件。模块可导出单个插件或插件数组。
+   * 环境变量 M3U8DL_PARSER_PLUGINS 可配置逗号分隔的模块列表。
+   */
+  public static async loadPlugins(specifiers: string | string[] = []): Promise<VideoParserPluginLoadResult[]> {
+    const input = Array.isArray(specifiers) ? specifiers : [specifiers];
+    const envPlugins = (process.env.M3U8DL_PARSER_PLUGINS || '').split(',');
+    const modules = [...new Set([...input, ...envPlugins].map(item => item.trim()).filter(Boolean))];
+    const results: VideoParserPluginLoadResult[] = [];
+    const requireFromCwd = createRequire(resolve(process.cwd(), 'noop.js'));
+
+    for (const specifier of modules) {
+      try {
+        const request = isAbsolute(specifier) || specifier.startsWith('.') ? resolve(specifier) : specifier;
+        const filename = requireFromCwd.resolve(request);
+        const imported = (await import(pathToFileURL(filename).href)) as { default?: unknown; plugin?: unknown };
+        const exported = imported.plugin ?? imported.default ?? imported;
+        const plugins = (Array.isArray(exported) ? exported : [exported]) as VideoParserPlugin[];
+        if (plugins.length === 0) throw new TypeError('Parser plugin module does not export any plugins');
+
+        for (const plugin of plugins) {
+          try {
+            VideoParser.registerPlugin(plugin);
+            results.push({ specifier, name: plugin.name.trim().toLowerCase(), loaded: true });
+          } catch (error) {
+            results.push({
+              specifier,
+              name: typeof plugin?.name === 'string' ? plugin.name : undefined,
+              loaded: false,
+              error: (error as Error)?.message || String(error),
+            });
+          }
+        }
+      } catch (error) {
+        results.push({ specifier, loaded: false, error: (error as Error)?.message || String(error) });
+      }
+    }
+
+    return results;
+  }
+
   /**
    * 解析视频 URL
    */
@@ -55,7 +126,15 @@ export class VideoParser {
     if (info.platform === 'unknown') return YtDlpParser.parse(info.url, headers, options.ytDlpPath);
 
     const parserClass = VideoParser.platforms[info.platform].class;
-    const result = await parserClass.parse(info.url, headers);
+    let result: ApiResponse<VideoInfo>;
+    try {
+      result = await parserClass.parse(info.url, headers);
+      if (!result || typeof result !== 'object' || typeof result.code !== 'number') {
+        throw new TypeError('Parser returned an invalid response');
+      }
+    } catch (error) {
+      result = { code: 500, message: `${info.platform}: ${(error as Error)?.message || String(error)}` };
+    }
     if (!result.code) return result;
 
     const fallback = await YtDlpParser.parse(info.url, headers, options.ytDlpPath);
@@ -133,6 +212,7 @@ export class VideoParser {
       const host = parsedUrl.hostname.replace(/^www\./, '');
 
       for (const [platform, config] of Object.entries(VideoParser.platforms)) {
+        if (platform === 'unknown') continue;
         if (config.domains.some(domain => host.includes(domain))) {
           return { url, platform };
         }

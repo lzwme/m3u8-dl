@@ -27,6 +27,7 @@ export default {
       subtitle: 'HLS 字幕轨，可填写 default、字幕名称、语言或 groupId:name',
       embedSubtitle: '将字幕内嵌到 MP4；不设置时保存为同名 WebVTT 文件',
       ytDlpPath: 'yt-dlp 可执行文件路径，用于未知平台及内置解析失败时兜底。默认使用系统 PATH',
+      parserPlugin: '加载外部视频解析器插件，可填写本地模块路径或 npm 包名，多个用空格分隔',
       live: '按 HLS 直播模式持续录制为 fragmented MP4，需要 ffmpeg',
       liveDuration: '直播录制时长（秒），0 表示直到手动停止或直播结束',
       series: '剧集名称；设置后按剧名归集，批量下载时集号自动递增',
@@ -56,6 +57,12 @@ export default {
       url: '影视搜索的接口地址(m3u8采集站标准接口)',
       apidir: '指定自定义视频搜索 api 所在的目录或具体路径',
       lang: '指定语言。可选值：zh-CN, en',
+    },
+  },
+  parser: {
+    plugin: {
+      loaded: '解析器插件已加载：{name}（{specifier}）',
+      loadFailed: '解析器插件加载失败：{specifier}；{error}',
     },
   },
   api: {
