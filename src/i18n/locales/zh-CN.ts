@@ -99,6 +99,7 @@ export default {
       liveFfmpegRequired: '直播录制需要可用的 ffmpeg',
       liveInterrupted: '直播录制中断',
       liveNoData: '未录制到视频数据',
+      refreshingUrl: '下载地址已过期或无权访问（HTTP {status}），正在回源刷新',
       retry: '重试',
       parseFailed: '解析 M3U8 失败',
       segmentsIgnored: '已忽略 {count} 个片段',

@@ -7,7 +7,7 @@ import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types'
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
 import { createSpeedLimitStream, parseSpeedLimit, SpeedLimiter } from './speed-limiter.js';
-import { formatHeaders, isOkStatus, logger, request } from './utils.js';
+import { formatHeaders, getHttpStatusCode, isOkStatus, logger, request } from './utils.js';
 
 export async function fileDownload(u: string, opts: M3u8DLOptions): Promise<M3u8DLResult> {
   logger.debug('fileDownload', u, opts);
@@ -120,6 +120,7 @@ export async function fileDownload(u: string, opts: M3u8DLOptions): Promise<M3u8
     return {
       errmsg: r.errmsg || (r.filepath ? '' : t('download.status.failed', lang)),
       ...r,
+      statusCode: getHttpStatusCode(r.errmsg),
       stats,
     };
   } catch (error) {

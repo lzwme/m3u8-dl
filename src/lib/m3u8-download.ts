@@ -14,7 +14,7 @@ import { localPlay, toLocalM3u8 } from './local-play.js';
 import { execFfmpeg, m3u8Convert } from './m3u8-convert.js';
 import { parseM3U8 } from './parseM3u8.js';
 import { processSubtitle } from './subtitle.js';
-import { isSupportFfmpeg, logger } from './utils.js';
+import { getHttpStatusCode, isSupportFfmpeg, logger } from './utils.js';
 import { WorkerPool } from './worker_pool.js';
 
 /** 下载队列管理 */
@@ -109,7 +109,13 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
   let filepath = resolve(options.saveDir, options.filename);
   if (!VIDEO_EXT_RE.test(filepath)) filepath += ffmpegSupport ? '.mp4' : '.ts';
 
-  const result = { options, m3u8Info: null as Awaited<ReturnType<typeof parseM3U8>>, filepath, errmsg: '' };
+  const result = {
+    options,
+    m3u8Info: null as Awaited<ReturnType<typeof parseM3U8>>,
+    filepath,
+    errmsg: '',
+    statusCode: undefined as number | undefined,
+  };
 
   if (cache.m3u8Info[url]) {
     Object.assign(result, cache.m3u8Info[url]);
@@ -124,6 +130,7 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
     if (e) console.log(e);
     // 透传具体失败原因，避免上层只显示「未知错误」
     result.errmsg = `${t('download.status.parseFailed', lang)}${e?.message ? `: ${e.message}` : ''}`;
+    result.statusCode = getHttpStatusCode(e);
   });
 
   // 解析成功但无可用分片（如空列表、全部被过滤）时同样需要给出明确原因
@@ -356,6 +363,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
           // tsDownload 失败时不会抛错，而是返回 { success: false }，因此必须把这种结果也纳入失败分支，
           // 否则下面的重试逻辑永远不会执行（一次网络抖动就会直接判定整集下载失败）
           if (!res?.success || err) {
+            if (res?.info.statusCode) result.statusCode = res.info.statusCode;
             if (err) {
               console.log('\n');
               logger.error(t('download.status.tsDownloadError', lang), info.index, err, res || '');

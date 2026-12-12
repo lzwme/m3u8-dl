@@ -62,6 +62,8 @@ export interface TsItemInfo {
   byterange?: M3u8ByteRange;
   /** 下载成功的 ts 文件大小(byte) */
   tsSize?: number;
+  /** 最近一次请求失败的 HTTP 状态码，用于上层识别直链过期 */
+  statusCode?: number;
   /** 下载耗时(ms) */
   timeCost?: number;
   /** 开始下载的时间 */
@@ -261,6 +263,8 @@ export interface M3u8DLOptions {
 }
 
 export interface M3u8DLResult extends Partial<DownloadResult> {
+  /** 导致下载失败的 HTTP 状态码 */
+  statusCode?: number;
   /** 下载成功的外挂字幕路径 */
   subtitlePath?: string;
   /** 下载进度统计 */

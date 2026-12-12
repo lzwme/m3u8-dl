@@ -16,6 +16,22 @@ export function isOkStatus(statusCode?: number) {
   return typeof statusCode === 'number' && statusCode >= 200 && statusCode < 300;
 }
 
+export function createHttpError(statusCode?: number) {
+  return Object.assign(new Error(`HTTP ${statusCode || 0}`), { statusCode: statusCode || 0 });
+}
+
+export function getHttpStatusCode(value: unknown): number | undefined {
+  if (!value) return undefined;
+  const source = value as { statusCode?: unknown; response?: { statusCode?: unknown }; message?: string };
+  const statusCode =
+    Number(source.statusCode ?? source.response?.statusCode) || Number(/HTTP\s+(\d{3})/i.exec(source.message || String(value))?.[1]);
+  return statusCode > 0 ? statusCode : undefined;
+}
+
+export function isExpiredUrlStatus(value: unknown) {
+  return [401, 403, 410].includes(typeof value === 'number' ? value : getHttpStatusCode(value));
+}
+
 /**
  * 追加 Range 请求头，用于支持 `EXT-X-BYTERANGE` 字节区间寻址的分片
  */
@@ -90,21 +106,29 @@ async function getWithRedirect<T = string>(url: string, headers?: OutgoingHttpHe
 }
 
 // process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-export const getRetry = <T = string>(url: string, headers?: OutgoingHttpHeaders | string, retries = 3) =>
-  retry(
-    () => getWithRedirect<T>(url, headers),
-    1000,
-    retries,
-    r => {
-      if (!isOkStatus(r.response.statusCode)) {
-        console.log();
-        logger.warn(`[retry][${url}][${r.response.statusCode}]`, r.response.statusMessage || r.data);
-        // throw Error(`[${r.response.statusCode}]${r.response.statusMessage || r.data}`);
-      }
+export const getRetry = async <T = string>(url: string, headers?: OutgoingHttpHeaders | string, retries = 3) => {
+  let lastStatusCode = 0;
+  try {
+    return await retry(
+      () => getWithRedirect<T>(url, headers),
+      1000,
+      retries,
+      r => {
+        lastStatusCode = r.response.statusCode || 0;
+        if (!isOkStatus(lastStatusCode)) {
+          console.log();
+          logger.warn(`[retry][${url}][${lastStatusCode}]`, r.response.statusMessage || r.data);
+        }
 
-      return isOkStatus(r.response.statusCode);
-    }
-  );
+        return isOkStatus(lastStatusCode);
+      }
+    );
+  } catch (error) {
+    // fe-utils 的通用重试错误不含最后一次响应，补回状态码供解析器判断是否回源
+    if (isExpiredUrlStatus(lastStatusCode)) throw createHttpError(lastStatusCode);
+    throw error;
+  }
+};
 
 export const logger = NLogger.getLogger('[M3U8-DL]', { color });
 

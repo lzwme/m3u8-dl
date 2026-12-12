@@ -16,7 +16,7 @@ import type {
 } from '../types/m3u8.js';
 import { detectContainerByFile, detectContainerByHeader, detectContainerType, getSegmentExt } from './container.js';
 import { decryptSegmentData } from './crypto.js';
-import { getRetry, isOkStatus, logger, sliceByterange, withRangeHeader } from './utils.js';
+import { createHttpError, getRetry, isExpiredUrlStatus, isOkStatus, logger, sliceByterange, withRangeHeader } from './utils.js';
 
 /** m3u8-parser 未完整导出 EXT-X-MAP 上的 key 信息，这里做类型补全 */
 type MapInfoRaw = { uri: string; byterange?: { length: number; offset: number }; key?: { method: string; uri: string; iv?: unknown } };
@@ -36,7 +36,9 @@ export async function parseM3U8(
 
   if (content.startsWith('http')) {
     url = content;
-    content = (await getRetry<string>(url, headers)).data;
+    const response = await getRetry<string>(url, headers);
+    if (!isOkStatus(response.response.statusCode)) throw createHttpError(response.response.statusCode);
+    content = response.data;
   } else if (!content.includes('\n') && existsSync(content)) {
     url = resolve(process.cwd(), content);
     content = await promises.readFile(url, 'utf8');
@@ -81,7 +83,9 @@ export async function parseM3U8(
     url = selectedVariant.uri;
     logger.debug('selectedVariant', selectedVariant, 'selectedAudio', selectedAudio);
 
-    content = (await getRetry<string>(url, headers)).data;
+    const response = await getRetry<string>(url, headers);
+    if (!isOkStatus(response.response.statusCode)) throw createHttpError(response.response.statusCode);
+    content = response.data;
     parser = new Parser();
     parser.push(content);
     parser.end();
@@ -284,6 +288,7 @@ async function fetchKeyInfo(method: string, uri: string, crypto: M3u8Info['crypt
 
   if (r.response.statusCode !== 200) {
     logger.error('获取加密 key 失败:', uri, r.response.statusCode, r.data);
+    if (isExpiredUrlStatus(r.response.statusCode)) throw createHttpError(r.response.statusCode);
     return;
   }
 
@@ -332,6 +337,7 @@ async function fetchInitSegment(
 
     if (!isOkStatus(r.response.statusCode)) {
       logger.warn('[EXT-X-MAP][failed]', r.response.statusCode, uri, r.data);
+      if (isExpiredUrlStatus(r.response.statusCode)) throw createHttpError(r.response.statusCode);
       return null;
     }
 
@@ -355,6 +361,7 @@ async function fetchInitSegment(
     return result;
   } catch (e) {
     logger.warn('[EXT-X-MAP][error]', uri, (e as Error)?.message || e);
+    if (isExpiredUrlStatus(e)) throw e;
     return null;
   }
 }

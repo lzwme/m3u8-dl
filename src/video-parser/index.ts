@@ -2,7 +2,8 @@ import { URL } from 'node:url';
 import { VIDEO_EXT_RE } from '../lib/container.js';
 import { dashDownload } from '../lib/dash-download';
 import { fileDownload } from '../lib/file-download';
-import { formatHeaders, logger } from '../lib/utils';
+import { getLang, t } from '../lib/i18n.js';
+import { formatHeaders, isExpiredUrlStatus, logger } from '../lib/utils';
 import type { ApiResponse, M3u8DLOptions, M3u8DLResult, VideoInfo } from '../types';
 import { BaseParser } from './parsers/base-parser';
 import { BilibiliParser } from './parsers/bilibili-parser';
@@ -63,41 +64,55 @@ export class VideoParser {
   }
 
   public static async download(url: string, options: M3u8DLOptions): Promise<M3u8DLResult> {
-    // 透传请求头：部分平台（如 B 站、微博）需要 cookie 才能取到可用地址
-    const info = await VideoParser.parse(url, formatHeaders(options.headers), options);
-    logger.debug('解析视频信息', info);
+    // 始终使用原始请求头回源，避免上一次解析生成的 Referer 覆盖新直链的 Referer
+    const requestHeaders = formatHeaders(options.headers);
+    let hasRefreshed = false;
 
-    if (info.code || !info.data?.url) return { errmsg: info.message || '解析视频信息失败', options };
+    while (true) {
+      // 透传请求头：部分平台（如 B 站、微博）需要 cookie 才能取到可用地址
+      const info = await VideoParser.parse(url, requestHeaders, options);
+      logger.debug('解析视频信息', info);
 
-    if (!options.filename && info.data.title) {
-      options.filename = info.data.title.replaceAll(/[\s\\/:*?"<>|]/g, '_');
+      if (info.code || !info.data?.url) return { errmsg: info.message || '解析视频信息失败', options };
+
+      if (!options.filename && info.data.title) {
+        options.filename = info.data.title.replaceAll(/[\s\\/:*?"<>|]/g, '_');
+      }
+
+      if (!options.type) options.type = 'parser';
+
+      // 解析结果可能没有标题，此时 filename 为空，等 fileDownload/formatOptions 兜底生成，
+      // 不能直接对 undefined 调 extname（会抛 TypeError）。
+      // 用视频扩展名白名单判断：标题里的 `.导学课` 这类点号后缀不是扩展名，需补 `.mp4`
+      if (options.filename && !VIDEO_EXT_RE.test(options.filename)) {
+        const ext = info.data.ext && /^\w+$/.test(info.data.ext) ? info.data.ext : 'mp4';
+        options.filename += `.${ext}`;
+      }
+
+      const downloadOptions: M3u8DLOptions = {
+        ...options,
+        headers: {
+          referer: info.data.referer || info.data.url,
+          ...requestHeaders,
+        },
+      };
+      let result: M3u8DLResult;
+
+      // yt-dlp 可能返回 HLS 地址，必须交回分片下载器，而不是按普通文件保存播放列表文本
+      if (/\.m3u8(?:$|\?)/i.test(info.data.url)) {
+        const { m3u8Download } = await import('../lib/m3u8-download.js');
+        result = await m3u8Download(info.data.url, { ...downloadOptions, type: 'm3u8' });
+      } else if (info.data.audioUrl) {
+        // 音视频分离的平台（如 B 站 DASH）返回两条流，需要下载后合并
+        result = await dashDownload(info.data, downloadOptions);
+      } else {
+        result = await fileDownload(info.data.url, downloadOptions);
+      }
+
+      if (hasRefreshed || !result.errmsg || !isExpiredUrlStatus(result)) return result;
+      hasRefreshed = true;
+      logger.warn(t('download.status.refreshingUrl', getLang(options.lang), { status: result.statusCode }));
     }
-
-    if (!options.type) options.type = 'parser';
-
-    // 解析结果可能没有标题，此时 filename 为空，等 fileDownload/formatOptions 兜底生成，
-    // 不能直接对 undefined 调 extname（会抛 TypeError）。
-    // 用视频扩展名白名单判断：标题里的 `.导学课` 这类点号后缀不是扩展名，需补 `.mp4`
-    if (options.filename && !VIDEO_EXT_RE.test(options.filename)) {
-      const ext = info.data.ext && /^\w+$/.test(info.data.ext) ? info.data.ext : 'mp4';
-      options.filename += `.${ext}`;
-    }
-
-    options.headers = {
-      referer: info.data.referer || info.data.url,
-      ...formatHeaders(options.headers),
-    };
-
-    // yt-dlp 可能返回 HLS 地址，必须交回分片下载器，而不是按普通文件保存播放列表文本
-    if (/\.m3u8(?:$|\?)/i.test(info.data.url)) {
-      const { m3u8Download } = await import('../lib/m3u8-download.js');
-      return m3u8Download(info.data.url, { ...options, type: 'm3u8' });
-    }
-
-    // 音视频分离的平台（如 B 站 DASH）返回两条流，需要下载后合并
-    if (info.data.audioUrl) return dashDownload(info.data, options);
-
-    return fileDownload(info.data.url, options);
   }
   /**
    * 根据 URL 获取平台标识

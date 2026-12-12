@@ -8,7 +8,16 @@ import type { VideoInfo } from '../types/video-parser.js';
 import { getLang, t } from './i18n.js';
 import { execFfmpeg } from './m3u8-convert.js';
 import { createSpeedLimitStream, parseSpeedLimit, SpeedLimiter } from './speed-limiter.js';
-import { formatHeaders, isSupportFfmpeg, logger, request } from './utils.js';
+import {
+  createHttpError,
+  formatHeaders,
+  getHttpStatusCode,
+  isExpiredUrlStatus,
+  isOkStatus,
+  isSupportFfmpeg,
+  logger,
+  request,
+} from './utils.js';
 
 /** 单个分片的最小大小 */
 const MIN_CHUNK_SIZE = 1024 * 1024;
@@ -30,6 +39,7 @@ async function probeSize(url: string, headers: Record<string, string>) {
     { ...headers, range: 'bytes=0-0' },
     { rejectUnauthorized: false, timeout: REQUEST_TIMEOUT }
   );
+  if (isExpiredUrlStatus(r.response.statusCode)) throw createHttpError(r.response.statusCode);
   if (r.response.statusCode !== 206) return 0;
   const contentRange = String(r.response.headers['content-range'] || '');
   return Number(contentRange.split('/')[1]) || 0;
@@ -81,6 +91,10 @@ async function downloadRanged(
     // 服务器不支持分段下载：退化为整包流式下载
     logger.warn('[dash]服务器不支持分段下载，退化为整包下载');
     const { res } = await request.req(url, null, { headers, rejectUnauthorized: false, timeout: REQUEST_TIMEOUT }, false);
+    if (!isOkStatus(res.statusCode)) {
+      res.resume();
+      throw createHttpError(res.statusCode);
+    }
     await pipeline(res, createSpeedLimitStream(speedLimiter), createWriteStream(filepath));
     const size = (await fsPromises.stat(filepath)).size;
     onProgress(size, size);
@@ -126,6 +140,7 @@ async function downloadRanged(
             { ...headers, range: `bytes=${start}-${end}` },
             { rejectUnauthorized: false, timeout: REQUEST_TIMEOUT }
           );
+          if (!isOkStatus(r.response.statusCode)) throw createHttpError(r.response.statusCode);
           if (!r.buffer?.length) throw new Error('分片内容为空');
           await speedLimiter.consume(r.buffer.length);
           await handle.write(r.buffer, 0, r.buffer.length, start);
@@ -333,6 +348,6 @@ export async function dashDownload(info: VideoInfo, opts: M3u8DLOptions): Promis
     const errmsg = t('download.status.downloadFailedWithMessage', lang, { message: (error as Error).message });
     logger.error(errmsg, gray(info.url));
     stats.errmsg = errmsg;
-    return { filepath: '', errmsg, stats, options };
+    return { filepath: '', errmsg, statusCode: getHttpStatusCode(error), stats, options };
   }
 }

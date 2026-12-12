@@ -102,6 +102,7 @@ export default {
       liveFfmpegRequired: 'Live recording requires a working ffmpeg',
       liveInterrupted: 'Live recording interrupted',
       liveNoData: 'No video data was recorded',
+      refreshingUrl: 'Download URL expired or access was denied (HTTP {status}); refreshing from the source page',
       retry: 'Retry',
       parseFailed: 'Failed to parse M3U8',
       segmentsIgnored: 'Ignored {count} segments',

@@ -6,7 +6,7 @@ import { mkdirp } from '@lzwme/fe-utils';
 import type { M3u8Crypto, TsItemInfo, WorkerTaskInfo } from '../types/m3u8.js';
 import { decryptSegmentData } from './crypto.js';
 import { SpeedLimiter } from './speed-limiter.js';
-import { getRetry, isOkStatus, logger, sliceByterange, withRangeHeader } from './utils.js';
+import { getHttpStatusCode, getRetry, isOkStatus, logger, sliceByterange, withRangeHeader } from './utils.js';
 
 const speedLimiter = new SpeedLimiter();
 
@@ -35,12 +35,15 @@ export async function tsDownload(info: TsItemInfo, cryptoInfo: M3u8Crypto, heade
       await promises.writeFile(tmpFile, data);
       await promises.rename(tmpFile, info.tsOut);
       info.tsSize = data.byteLength;
+      delete info.statusCode;
 
       return true;
     }
 
+    info.statusCode = r.response.statusCode;
     logger.warn('[TS-Download][failed]', r.response.statusCode, info.uri);
   } catch (e) {
+    info.statusCode = getHttpStatusCode(e);
     logger.error('[TS-Download][error]', (e as Error)?.message || e || 'unkown');
   }
 
