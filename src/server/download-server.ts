@@ -27,6 +27,7 @@ import { checkFileExists, clearFfmpegTestCache, headersToText, logger, resolveHe
 import type { FfmpegProgress, ServerConfig, ServerInfo, TaskItem } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
+import { getYtDlpVersion } from '../video-parser/parsers/ytdlp-parser.js';
 import { SubscriptionManager } from './subscription-manager.js';
 
 interface DLServerOptions {
@@ -140,6 +141,7 @@ export class DLServer {
       // 0：必须全部分片成功才合并；大于 0 时允许按失败率产出 .partial 文件
       maxFailedRatio: 0,
       ffmpegPath: process.env.DS_FFMPEG_PATH || undefined,
+      ytDlpPath: process.env.DS_YTDLP_PATH || process.env.YTDLP_PATH || undefined,
       // 代理配置改为字符串模式：'custom', 'system', 'disabled'
       proxyMode: process.env.DS_PROXY_MODE || 'system',
       proxyUrl: process.env.DS_PROXY_URL || undefined,
@@ -757,6 +759,16 @@ export class DLServer {
       } catch (error) {
         logger.error('[notification:test]', error);
         res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+
+    app.get('/api/ytdlp/status', async (_req, res) => {
+      const path = this.cfg.dlOptions.ytDlpPath || 'yt-dlp';
+      try {
+        const version = await getYtDlpVersion(path);
+        res.json({ code: 0, data: { available: true, version, path } });
+      } catch {
+        res.json({ code: 0, data: { available: false, version: '', path } });
       }
     });
 

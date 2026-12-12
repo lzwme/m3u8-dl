@@ -22,6 +22,7 @@ export const useConfigStore = defineStore('config', () => {
     notifyTelegramToken: '',
     notifyTelegramChatId: '',
     ffmpegPath: '',
+    ytDlpPath: '',
     ffmpegMirrorPrefix: '',
     // 全局默认请求头，新建任务时自动带上
     headers: '',

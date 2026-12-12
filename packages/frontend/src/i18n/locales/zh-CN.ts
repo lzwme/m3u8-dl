@@ -261,6 +261,11 @@ export default {
     ffmpegPath: 'ffmpeg 可执行文件路径',
     ffmpegPathPlaceholder: '留空则使用系统 PATH 中的 ffmpeg',
     ffmpegPathHint: '指定 ffmpeg 可执行文件的完整路径。如果留空，则尝试使用系统 PATH 环境变量中的 ffmpeg',
+    ytDlpPath: 'yt-dlp 路径（可选）',
+    ytDlpPathPlaceholder: '留空使用系统 PATH 中的 yt-dlp',
+    ytDlpPathHint: '用于未知平台及内置解析失败时兜底。',
+    ytDlpAvailable: '已检测：{version}',
+    ytDlpMissing: '未检测到，可安装 yt-dlp 或填写完整路径',
     notification: {
       title: '任务通知',
       desc: '任务下载完成或失败后，通过 Webhook、Bark 或 Telegram 推送消息；发送失败不会影响下载任务。',

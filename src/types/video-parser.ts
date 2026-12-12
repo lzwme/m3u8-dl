@@ -9,6 +9,8 @@ export interface VideoInfo {
   like?: number;
   /** 来源页面 */
   referer?: string;
+  /** 原始文件扩展名，用于避免将 webm 等格式错误命名为 mp4 */
+  ext?: string;
   music?: {
     author: string;
     avatar: string;

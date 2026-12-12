@@ -26,6 +26,7 @@ export default {
       audioTrack: 'HLS 外挂音轨，可填写音轨名称、语言或 groupId:name；none 表示禁用',
       subtitle: 'HLS 字幕轨，可填写 default、字幕名称、语言或 groupId:name',
       embedSubtitle: '将字幕内嵌到 MP4；不设置时保存为同名 WebVTT 文件',
+      ytDlpPath: 'yt-dlp 可执行文件路径，用于未知平台及内置解析失败时兜底。默认使用系统 PATH',
       force: '启用强制执行模式。文件已存在时，是否仍继续下载和生成',
       maxFailedRatio: '允许合并已有分片的失败比例（0-1）。默认 0，即必须全部分片成功才合并',
       noProgress: '是否不打印进度信息',

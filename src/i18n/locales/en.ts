@@ -27,6 +27,7 @@ export default {
       audioTrack: 'HLS external audio track name, language, or groupId:name; use none to disable',
       subtitle: 'HLS subtitle track: default, a track name, language, or groupId:name',
       embedSubtitle: 'Embed subtitles into MP4; otherwise save a sibling WebVTT file',
+      ytDlpPath: 'yt-dlp executable path for unknown platforms and parser fallback. Defaults to system PATH',
       force: 'Enable force execution mode. Whether to continue downloading and generating when file already exists',
       maxFailedRatio: 'Failed segment ratio allowed for partial merge (0-1). Default 0 requires all segments',
       noProgress: 'Whether not to print progress information',

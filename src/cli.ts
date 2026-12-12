@@ -50,6 +50,7 @@ program
   .option('--no-del-cache', t('cli.option.noDelCache', initialLang))
   .option('--no-convert', t('cli.option.noConvert', initialLang))
   .option('--ffmpeg-path <path>', t('cli.option.ffmpegPath', initialLang))
+  .option('--ytdlp-path <path>', t('cli.option.ytDlpPath', initialLang))
   .option('-H, --headers <headers>', t('cli.option.headers', initialLang))
   .option('-T, --type <type>', t('cli.option.type', initialLang))
   .option('-I, --ignore-segments <time-segments>', t('cli.option.ignoreSegments', initialLang))

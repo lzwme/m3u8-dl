@@ -149,12 +149,20 @@ export interface ServerConfig {
   /** Telegram Chat ID */
   notifyTelegramChatId: string;
   ffmpegPath: string;
+  /** yt-dlp 可执行文件路径，留空使用系统 PATH */
+  ytDlpPath?: string;
   /** 全局默认请求头。`Key: Value` 每行一条；任务未填写时生效，任务显式填写（含空串）时以任务为准 */
   headers?: string;
   /** 代理模式。可选值：custom, system, disabled */
   proxyMode?: 'custom' | 'system' | 'disabled';
   proxyUrl?: string;
   noProxy?: string;
+}
+
+export interface YtDlpStatus {
+  available: boolean;
+  version: string;
+  path: string;
 }
 
 /** ffmpeg 下载源 */

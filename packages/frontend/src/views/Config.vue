@@ -37,6 +37,18 @@
               </div>
 
               <div>
+                <label class="field-label">{{ $t('config.ytDlpPath') }}</label>
+                <input v-model="configStore.config.ytDlpPath" type="text" class="field font-mono text-xs"
+                  :placeholder="$t('config.ytDlpPathPlaceholder')" />
+                <p class="field-hint">
+                  {{ $t('config.ytDlpPathHint') }}
+                  <span :class="ytDlpStatus.available ? 'text-status-active' : 'text-status-pending'">
+                    {{ ytDlpStatus.available ? $t('config.ytDlpAvailable', { version: ytDlpStatus.version }) : $t('config.ytDlpMissing') }}
+                  </span>
+                </p>
+              </div>
+
+              <div>
                 <label class="field-label">{{ $t('config.saveDir') }}</label>
                 <div class="flex">
                   <input v-model="configStore.config.saveDir" type="text"
@@ -370,6 +382,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import type { YtDlpStatus } from '@lzwme/m3u8-dl/contract';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -377,7 +390,7 @@ import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket } from '@/composables/useWebSocket';
 import { getHeaderTemplates, readHeaderTemplateValue } from '@/utils/headers';
-import { post } from '@/utils/request';
+import { get, post } from '@/utils/request';
 import { toast } from '@/utils/toast';
 
 const { t } = useI18n();
@@ -386,6 +399,7 @@ const configStore = useConfigStore();
 const ffmpegStore = useFfmpegStore();
 const token = ref(configStore.token || '');
 const testingNotification = ref(false);
+const ytDlpStatus = ref<YtDlpStatus>({ available: false, version: '', path: 'yt-dlp' });
 
 const { connect } = useWebSocket('');
 
@@ -477,6 +491,11 @@ const progressLabel = computed(() => {
   return t('config.ffmpeg.downloading');
 });
 
+async function loadYtDlpStatus() {
+  const result = await get<YtDlpStatus>('/api/ytdlp/status');
+  if (result.code === 0 && result.data) ytDlpStatus.value = result.data;
+}
+
 async function loadFfmpegStatus() {
   await ffmpegStore.loadStatus();
   // 输入框只回填用户显式配置的路径；系统 PATH 检测结果通过 placeholder / 「填入」展示
@@ -560,6 +579,7 @@ onMounted(async () => {
   }
 
   void loadFfmpegStatus();
+  void loadYtDlpStatus();
   void ffmpegStore.loadSources().then(list => {
     if (!list.length) return;
     // 首次加载优先选第一个源（配置了自定义前缀时它就是 custom-prefix）
@@ -588,6 +608,7 @@ async function handleUpdateConfig() {
     type: result.code ? 'error' : 'success',
   });
   void refreshFfmpegSources();
+  void loadYtDlpStatus();
 }
 
 async function handleTestNotification() {

@@ -265,6 +265,11 @@ export default {
     ffmpegPathPlaceholder: 'Leave empty to use ffmpeg from system PATH',
     ffmpegPathHint:
       'Specify the full path to the ffmpeg executable file. If left empty, will try to use ffmpeg from system PATH environment variable',
+    ytDlpPath: 'yt-dlp Path (optional)',
+    ytDlpPathPlaceholder: 'Leave empty to use yt-dlp from system PATH',
+    ytDlpPathHint: 'Used for unknown platforms and as a fallback when built-in parsers fail.',
+    ytDlpAvailable: 'Detected: {version}',
+    ytDlpMissing: 'Not detected. Install yt-dlp or enter its full path',
     notification: {
       title: 'Task Notifications',
       desc: 'Push task completion or failure messages through Webhook, Bark, or Telegram. Delivery errors never affect downloads.',

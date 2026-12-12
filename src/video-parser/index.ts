@@ -9,6 +9,7 @@ import { BilibiliParser } from './parsers/bilibili-parser';
 import { DouyinParser } from './parsers/douyin-parser';
 import { PipixiaParser } from './parsers/pipixia-parser';
 import { WeiboParser } from './parsers/weibo-parser';
+import { YtDlpParser } from './parsers/ytdlp-parser.js';
 
 type Platforms = {
   [key: string]: {
@@ -43,17 +44,27 @@ export class VideoParser {
   /**
    * 解析视频 URL
    */
-  public static async parse(url: string, headers: Record<string, string> = {}): Promise<ApiResponse<VideoInfo>> {
+  public static async parse(
+    url: string,
+    headers: Record<string, string> = {},
+    options: Pick<M3u8DLOptions, 'ytDlpPath'> = {}
+  ): Promise<ApiResponse<VideoInfo>> {
     const info = VideoParser.getPlatform(url);
     if (info.errmsg) return { code: 400, message: info.errmsg || '不支持的视频平台' };
+    if (info.platform === 'unknown') return YtDlpParser.parse(info.url, headers, options.ytDlpPath);
 
     const parserClass = VideoParser.platforms[info.platform].class;
-    return await parserClass.parse(info.url, headers);
+    const result = await parserClass.parse(info.url, headers);
+    if (!result.code) return result;
+
+    const fallback = await YtDlpParser.parse(info.url, headers, options.ytDlpPath);
+    if (!fallback.code) return fallback;
+    return { ...result, message: `${result.message}; ${fallback.message}` };
   }
 
   public static async download(url: string, options: M3u8DLOptions): Promise<M3u8DLResult> {
     // 透传请求头：部分平台（如 B 站、微博）需要 cookie 才能取到可用地址
-    const info = await VideoParser.parse(url, formatHeaders(options.headers));
+    const info = await VideoParser.parse(url, formatHeaders(options.headers), options);
     logger.debug('解析视频信息', info);
 
     if (info.code || !info.data?.url) return { errmsg: info.message || '解析视频信息失败', options };
@@ -67,12 +78,21 @@ export class VideoParser {
     // 解析结果可能没有标题，此时 filename 为空，等 fileDownload/formatOptions 兜底生成，
     // 不能直接对 undefined 调 extname（会抛 TypeError）。
     // 用视频扩展名白名单判断：标题里的 `.导学课` 这类点号后缀不是扩展名，需补 `.mp4`
-    if (options.filename && !VIDEO_EXT_RE.test(options.filename)) options.filename += '.mp4';
+    if (options.filename && !VIDEO_EXT_RE.test(options.filename)) {
+      const ext = info.data.ext && /^\w+$/.test(info.data.ext) ? info.data.ext : 'mp4';
+      options.filename += `.${ext}`;
+    }
 
     options.headers = {
       referer: info.data.referer || info.data.url,
       ...formatHeaders(options.headers),
     };
+
+    // yt-dlp 可能返回 HLS 地址，必须交回分片下载器，而不是按普通文件保存播放列表文本
+    if (/\.m3u8(?:$|\?)/i.test(info.data.url)) {
+      const { m3u8Download } = await import('../lib/m3u8-download.js');
+      return m3u8Download(info.data.url, { ...options, type: 'm3u8' });
+    }
 
     // 音视频分离的平台（如 B 站 DASH）返回两条流，需要下载后合并
     if (info.data.audioUrl) return dashDownload(info.data, options);

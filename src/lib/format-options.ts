@@ -3,6 +3,7 @@ import { basename, extname } from 'node:path';
 import { md5 } from '@lzwme/fe-utils';
 import type { M3u8DLOptions } from '../types';
 import { VideoParser } from '../video-parser';
+import { getYtDlpVersion } from '../video-parser/parsers/ytdlp-parser.js';
 import { VIDEO_EXT_RE } from './container.js';
 import { parseSpeedLimit } from './speed-limiter.js';
 import { formatHeaders, logger } from './utils';
@@ -14,6 +15,7 @@ const fileSupportExtList = [
   '.avi',
   '.mov',
   '.wmv',
+  '.webm',
   '.ts',
   // audio
   '.mp3',
@@ -66,6 +68,15 @@ function getUrlPathExt(pathname: string) {
   return fileSupportExtList.find(e => pathname.endsWith(e)) || '';
 }
 
+async function hasYtDlp(executable?: string) {
+  try {
+    await getYtDlpVersion(executable);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function formatOptions(url: string, opts: M3u8DLOptions) {
   const options: M3u8DLOptions = {
     delCache: !opts.debug,
@@ -84,11 +95,15 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   let ext = options.filename ? extname(options.filename) : '';
 
   if (!options.type) {
-    if (VideoParser.getPlatform(url).platform !== 'unknown') {
+    const isKnownParser = VideoParser.getPlatform(url).platform !== 'unknown';
+    const isM3u8 = urlPathname.endsWith('.m3u8');
+    // 无扩展名地址仍优先保持原生 m3u8 行为，仅在 yt-dlp 可用时将其作为网页解析兜底
+    const useYtDlp = !isKnownParser && !isM3u8 && !urlExt && (await hasYtDlp(options.ytDlpPath));
+    if (isKnownParser || useYtDlp) {
       options.type = 'parser';
       if (!opts.filename) {
         // 透传请求头：部分平台需要 cookie 才能取到视频信息
-        const info = await VideoParser.parse(url, formatHeaders(options.headers));
+        const info = await VideoParser.parse(url, formatHeaders(options.headers), options);
         if (info.code === 0 && info.data?.title) {
           options.filename = info.data.title
             .split('\n')[0]
@@ -101,12 +116,9 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
       }
     } else {
       options.type = 'm3u8';
-
-      if (!urlPathname.endsWith('.m3u8')) {
-        if (urlExt) {
-          options.type = 'file';
-          ext = urlExt;
-        }
+      if (!isM3u8 && urlExt) {
+        options.type = 'file';
+        ext = urlExt;
       }
     }
   }
