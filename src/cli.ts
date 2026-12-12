@@ -41,6 +41,8 @@ program
   .option('--audio-track <name>', t('cli.option.audioTrack', initialLang))
   .option('--subtitle <name>', t('cli.option.subtitle', initialLang))
   .option('--embed-subtitle', t('cli.option.embedSubtitle', initialLang))
+  .option('--live', t('cli.option.live', initialLang))
+  .option('--live-duration <seconds>', t('cli.option.liveDuration', initialLang))
   .option('-F, --force', t('cli.option.force', initialLang))
   .option('--max-failed-ratio <ratio>', t('cli.option.maxFailedRatio', initialLang))
   .option('--no-progress', t('cli.option.noProgress', initialLang))

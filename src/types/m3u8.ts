@@ -233,6 +233,10 @@ export interface M3u8DLOptions {
   headers?: IncomingHttpHeaders | string;
   /** 下载时是否启动本地资源播放（边下边看） */
   play?: boolean;
+  /** HLS 直播录制模式。持续拉取直播并实时写入 fragmented MP4，需要 ffmpeg */
+  live?: boolean;
+  /** 直播录制时长（秒）。0 或不设置表示一直录制，直到手动停止或直播结束 */
+  liveDuration?: number;
   /** 下载完毕后，是否合并转换为 mp4 或 ts 文件。默认为 true */
   convert?: boolean;
   /**

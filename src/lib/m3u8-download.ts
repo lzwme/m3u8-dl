@@ -9,6 +9,7 @@ import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult, M3u8WorkerPool, 
 import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
+import { liveDownload, stopLiveDownload } from './live-download.js';
 import { localPlay, toLocalM3u8 } from './local-play.js';
 import { execFfmpeg, m3u8Convert } from './m3u8-convert.js';
 import { parseM3U8 } from './parseM3u8.js';
@@ -306,6 +307,8 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     });
   }
 
+  if (options.live) return liveDownload(url, options);
+
   // 原有的下载逻辑
   const lang = getLang(options.lang);
   logger.info(t('download.status.starting', lang), cyanBright(url));
@@ -497,9 +500,10 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
 }
 
 export function m3u8DLStop(url: string, wp = workPollPublic) {
-  if (!wp?.removeTask) return 0;
+  const liveCount = stopLiveDownload(url);
+  if (!wp?.removeTask) return liveCount;
   const count = wp.removeTask(task => task.url === url);
   // 进行中的任务，最多允许继续下载 10s
   if (count === 0 && wp !== workPollPublic) setTimeout(() => wp.close(), 10_000);
-  return count;
+  return count + liveCount;
 }

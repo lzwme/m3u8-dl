@@ -244,6 +244,16 @@
                 <span class="ml-2">{{ $t('newDownload.embedSubtitle') }}</span>
               </label>
             </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.live') }}</label>
+              <label class="flex items-center h-9 text-xs text-gray-600">
+                <input v-model="live" type="checkbox" />
+                <span class="ml-2">{{ $t('newDownload.liveLabel') }}</span>
+              </label>
+              <input v-model.number="liveDuration" type="number" min="0" class="field" :disabled="!live"
+                :placeholder="$t('newDownload.liveDurationPlaceholder')" />
+              <p class="mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.liveDurationHint') }}</p>
+            </div>
           </Collapse>
         </div>
 
@@ -347,6 +357,8 @@ const quality = ref('best');
 const audioTrack = ref('');
 const subtitle = ref('');
 const embedSubtitle = ref(false);
+const live = ref(false);
+const liveDuration = ref(0);
 const headers = ref(configStore.config.headers || '');
 const subUrlRegex = ref('');
 const extracting = ref(false);
@@ -375,6 +387,8 @@ const resetToDefault = () => {
   audioTrack.value = '';
   subtitle.value = '';
   embedSubtitle.value = false;
+  live.value = false;
+  liveDuration.value = 0;
   // 恢复为全局默认请求头，避免每次都要重新填写
   headers.value = defaultHeaders.value;
   subUrlRegex.value = '';
@@ -418,6 +432,8 @@ watch(
         audioTrack.value = props.initialData.audioTrack || '';
         subtitle.value = props.initialData.subtitle || '';
         embedSubtitle.value = props.initialData.embedSubtitle || false;
+        live.value = props.initialData.live || false;
+        liveDuration.value = props.initialData.liveDuration || 0;
         // 请求头：以全局默认请求头为基础，任务自带请求头覆盖同名项
         headers.value = mergeHeaderText(defaultHeaders.value, props.initialData.headers);
       } else {
@@ -542,6 +558,8 @@ async function handleSubmit() {
     audioTrack: audioTrack.value.trim() || undefined,
     subtitle: subtitle.value.trim() || undefined,
     embedSubtitle: subtitle.value ? embedSubtitle.value : undefined,
+    live: live.value || undefined,
+    liveDuration: live.value ? Math.max(0, liveDuration.value || 0) : undefined,
   }));
 
   // 内置下载逻辑处理

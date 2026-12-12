@@ -69,6 +69,10 @@ export interface TaskOptions {
   subtitle?: string;
   /** 是否内嵌字幕到 MP4；否则保存同名 WebVTT 文件 */
   embedSubtitle?: boolean;
+  /** 是否按 HLS 直播模式持续录制 */
+  live?: boolean;
+  /** 直播录制时长（秒），0 表示直到手动停止 */
+  liveDuration?: number;
   /** 请求头，`Key: Value` 每行一条。任务显式提供时以任务为准，留空串表示不使用全局默认 */
   headers?: string;
 }
