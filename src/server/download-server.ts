@@ -1,5 +1,5 @@
 import { existsSync, promises as fsPromises, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { assign, concurrency, getUrlParams, md5, mkdirp } from '@lzwme/fe-utils';
 import { cyan, gray, green, red } from 'console-log-colors';
@@ -64,6 +64,23 @@ function isCommandName(value: string) {
   return !/[\\/]/.test(value) && /^[\w.-]+$/.test(value);
 }
 
+/** 返回其他设备可访问的本机地址；排除回环、链路本地与通配地址。 */
+function getLocalAccessUrls(port: number) {
+  const privatePattern = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
+  const addresses = new Set<string>();
+
+  for (const interfaces of Object.values(networkInterfaces())) {
+    for (const info of interfaces || []) {
+      if (info.internal || info.family !== 'IPv4' || info.address.startsWith('169.254.') || info.address === '0.0.0.0') continue;
+      addresses.add(info.address);
+    }
+  }
+
+  return [...addresses]
+    .sort((a, b) => Number(privatePattern.test(b)) - Number(privatePattern.test(a)) || a.localeCompare(b))
+    .map(address => `http://${address}:${port}`);
+}
+
 /** 组装 ffmpeg 下载源：自定义加速前缀优先，其后为内置镜像与官方源。返回的 url 已按 release 展开。 */
 function resolveFfmpegSources(
   mirrorPrefix: string,
@@ -113,6 +130,7 @@ export class DLServer {
   private serverInfo: ServerInfo = {
     version: '',
     ariang: false,
+    accessUrls: [],
   };
   private cfg = {
     /** 支持 web 设置修改的参数 */
@@ -405,7 +423,12 @@ export class DLServer {
     const { default: express } = await import('express');
     const { WebSocketServer } = await import('ws');
     const app = express();
-    const server = app.listen(this.options.port, () => logger.info(`Server running on port ${green(this.options.port)}`));
+    const server = app.listen(this.options.port, () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : this.options.port;
+      this.serverInfo.accessUrls = getLocalAccessUrls(port);
+      logger.info(`Server running on port ${green(port)}`);
+    });
     const wss = new WebSocketServer({ server });
     const hasLocalCdnDir = await checkFileExists(resolve(rootDir, 'client/local/cdn'));
 

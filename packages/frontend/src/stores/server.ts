@@ -6,6 +6,7 @@ export const useServerStore = defineStore('server', () => {
   const serverInfo = ref<ServerInfo>({
     version: '{{version}}',
     ariang: false,
+    accessUrls: [],
     newVersion: '',
     appUpdateMessage: '',
   });

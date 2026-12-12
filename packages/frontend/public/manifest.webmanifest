@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "M3U8 Downloader",
+  "short_name": "M3U8 DL",
+  "description": "Manage M3U8 video downloads, parsing and subscriptions.",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f5fb",
+  "theme_color": "#f4f5fb",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

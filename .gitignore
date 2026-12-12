@@ -45,6 +45,9 @@ pnpm-lock.yaml
 /client/logo.png
 /client/ariang/
 /client/assets/
+/client/icon-192.png
+/client/manifest.webmanifest
+/client/sw.js
 /client/local/cdn/
 !/client/local/cdn/font-awesome/
 

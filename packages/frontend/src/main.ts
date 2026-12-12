@@ -7,7 +7,9 @@ import router from './router';
 import './assets/styles/main.css';
 import { initStats } from './utils/common';
 import { registerIcons } from './utils/iconify';
+import { initPwa } from './utils/pwa';
 
+initPwa();
 const app = createApp(App);
 const pinia = createPinia();
 

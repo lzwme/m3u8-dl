@@ -152,6 +152,8 @@ export interface QueueStatus {
 export interface ServerInfo {
   version: string;
   ariang: boolean;
+  /** 可供同一局域网设备访问的 WebUI 地址，不包含访问令牌 */
+  accessUrls: string[];
 }
 
 /** 服务端配置。`GET|POST /api/config`，为 webOptions 与 dlOptions 的扁平合并 */

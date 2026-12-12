@@ -78,6 +78,8 @@
           </p>
         </div>
 
+        <MobileAccess />
+
         <div>
           <h3 class="text-lg font-semibold text-gradient mb-4">{{ $t('about.features') }}</h3>
 
@@ -347,6 +349,7 @@ admin</pre>
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import Layout from '@/components/Layout.vue';
+import MobileAccess from '@/components/MobileAccess.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { useServerStore } from '@/stores/server';
 import { useVersionCheck } from '@/composables/useVersionCheck';
