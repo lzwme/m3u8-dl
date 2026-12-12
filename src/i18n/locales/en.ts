@@ -67,6 +67,7 @@ export default {
     },
     success: {
       configUpdated: 'Config updated successfully',
+      notificationSent: 'Test notification sent successfully',
       queueCleared: 'Cleared {count} pending download tasks',
       downloadStarted: 'Started {count} download task(s)',
       paused: 'Paused {count} download task(s)',
@@ -83,6 +84,8 @@ export default {
       fileExists: 'file already exist:',
       completed: 'Download completed',
       failed: 'Download failed',
+      notificationTest: 'Test notification',
+      notificationConfigured: 'Notification channel configured successfully',
       retry: 'Retry',
       parseFailed: 'Failed to parse M3U8',
       segmentsIgnored: 'Ignored {count} segments',

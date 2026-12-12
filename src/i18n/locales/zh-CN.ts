@@ -64,6 +64,7 @@ export default {
     },
     success: {
       configUpdated: '配置更新成功',
+      notificationSent: '测试通知发送成功',
       queueCleared: '已清空 {count} 个等待中的下载任务',
       downloadStarted: '已开始下载 {count} 个任务',
       paused: '已暂停 {count} 个下载任务',
@@ -80,6 +81,8 @@ export default {
       fileExists: '文件已存在:',
       completed: '下载完成',
       failed: '下载失败',
+      notificationTest: '测试通知',
+      notificationConfigured: '通知渠道配置成功',
       retry: '重试',
       parseFailed: '解析 M3U8 失败',
       segmentsIgnored: '已忽略 {count} 个片段',

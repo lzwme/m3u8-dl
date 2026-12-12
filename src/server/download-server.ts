@@ -22,8 +22,9 @@ import { getM3u8Urls } from '../lib/getM3u8Urls.js';
 import { getLang, LANG_CODES, t } from '../lib/i18n.js';
 import { initProxy } from '../lib/init-proxy.js';
 import { m3u8DLStop, m3u8Download } from '../lib/m3u8-download.js';
+import { sendNotification } from '../lib/notifier.js';
 import { checkFileExists, clearFfmpegTestCache, headersToText, logger, resolveHeaders } from '../lib/utils.js';
-import type { FfmpegProgress, ServerInfo, TaskItem } from '../types/contract.js';
+import type { FfmpegProgress, ServerConfig, ServerInfo, TaskItem } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
 
@@ -121,6 +122,13 @@ export class DLServer {
       showLocalPlay: true,
       /** 自定义国内加速前缀，用于拼接 ffmpeg-static 官方下载地址 */
       ffmpegMirrorPrefix: process.env.DS_FFMPEG_MIRROR_PREFIX || '',
+      /** 任务完成/失败通知 */
+      notifyType: (process.env.DS_NOTIFY_TYPE || '') as ServerConfig['notifyType'],
+      notifyEvents: (process.env.DS_NOTIFY_EVENTS || 'all') as ServerConfig['notifyEvents'],
+      notifyWebhookUrl: process.env.DS_NOTIFY_WEBHOOK_URL || '',
+      notifyBarkUrl: process.env.DS_NOTIFY_BARK_URL || '',
+      notifyTelegramToken: process.env.DS_NOTIFY_TELEGRAM_TOKEN || '',
+      notifyTelegramChatId: process.env.DS_NOTIFY_TELEGRAM_CHAT_ID || '',
     },
     /** download 下载默认参数 */
     dlOptions: {
@@ -574,6 +582,20 @@ export class DLServer {
       this.wsSend('progress', url);
       this.saveCache(true);
       this.startNextPending();
+
+      const event = item.status === 'done' ? 'success' : 'error';
+      if (this.cfg.webOptions.notifyType && ['all', event].includes(this.cfg.webOptions.notifyEvents)) {
+        const title = t(event === 'success' ? 'download.status.completed' : 'download.status.failed', getLang());
+        const message = item.options?.filename || item.dlOptions?.filename || item.url;
+        void sendNotification(this.cfg.webOptions, {
+          event,
+          title: `[m3u8-dl] ${title}`,
+          message: event === 'success' ? message : `${message}\n${item.errmsg || ''}`,
+          url: item.url,
+          localVideo: item.localVideo,
+          error: item.errmsg,
+        }).catch(error => logger.error('[notification]', error?.message || error));
+      }
     };
 
     try {
@@ -712,6 +734,21 @@ export class DLServer {
 
     app.get('/api/config', (_req, res) => {
       res.json({ code: 0, data: { ...this.cfg.dlOptions, ...this.cfg.webOptions, headers: headersToText(this.cfg.dlOptions.headers) } });
+    });
+
+    app.post('/api/notify/test', async (req, res) => {
+      const lang = this.getLangFromRequest(req);
+      try {
+        await sendNotification(this.cfg.webOptions, {
+          event: 'test',
+          title: `[m3u8-dl] ${t('download.status.notificationTest', lang)}`,
+          message: t('download.status.notificationConfigured', lang),
+        });
+        res.json({ code: 0, message: t('api.success.notificationSent', lang) });
+      } catch (error) {
+        logger.error('[notification:test]', error);
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
     });
 
     // ffmpeg 按需安装：状态、下载源、版本、路径校验、下载与取消

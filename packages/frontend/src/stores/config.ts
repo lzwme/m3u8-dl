@@ -15,6 +15,12 @@ export const useConfigStore = defineStore('config', () => {
     showLocalPlay: true,
     maxDownloads: 3,
     maxFailedRatio: 0,
+    notifyType: '',
+    notifyEvents: 'all',
+    notifyWebhookUrl: '',
+    notifyBarkUrl: '',
+    notifyTelegramToken: '',
+    notifyTelegramChatId: '',
     ffmpegPath: '',
     ffmpegMirrorPrefix: '',
     // 全局默认请求头，新建任务时自动带上

@@ -146,6 +146,64 @@
           </form>
         </div>
 
+        <!-- 任务终态通知 -->
+        <div class="card p-6">
+          <h2 class="text-base font-semibold mb-2">{{ $t('config.notification.title') }}</h2>
+          <p class="text-sm text-gray-600 mb-6">{{ $t('config.notification.desc') }}</p>
+          <form @submit.prevent="handleUpdateConfig" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label class="field-label">{{ $t('config.notification.channel') }}</label>
+                <select v-model="configStore.config.notifyType" class="field">
+                  <option value="">{{ $t('config.notification.disabled') }}</option>
+                  <option value="webhook">Webhook</option>
+                  <option value="bark">Bark</option>
+                  <option value="telegram">Telegram</option>
+                </select>
+              </div>
+              <div v-if="configStore.config.notifyType">
+                <label class="field-label">{{ $t('config.notification.events') }}</label>
+                <select v-model="configStore.config.notifyEvents" class="field">
+                  <option value="all">{{ $t('config.notification.eventsAll') }}</option>
+                  <option value="success">{{ $t('config.notification.eventsSuccess') }}</option>
+                  <option value="error">{{ $t('config.notification.eventsError') }}</option>
+                </select>
+              </div>
+              <div v-if="configStore.config.notifyType === 'webhook'" class="md:col-span-2">
+                <label class="field-label">{{ $t('config.notification.webhookUrl') }}</label>
+                <input v-model="configStore.config.notifyWebhookUrl" type="url" class="field font-mono text-xs"
+                  :placeholder="$t('config.notification.webhookPlaceholder')" />
+                <p class="field-hint">{{ $t('config.notification.webhookHint') }}</p>
+              </div>
+              <div v-if="configStore.config.notifyType === 'bark'" class="md:col-span-2">
+                <label class="field-label">{{ $t('config.notification.barkUrl') }}</label>
+                <input v-model="configStore.config.notifyBarkUrl" type="url" class="field font-mono text-xs"
+                  :placeholder="$t('config.notification.barkPlaceholder')" />
+                <p class="field-hint">{{ $t('config.notification.barkHint') }}</p>
+              </div>
+              <template v-if="configStore.config.notifyType === 'telegram'">
+                <div>
+                  <label class="field-label">{{ $t('config.notification.telegramToken') }}</label>
+                  <input v-model="configStore.config.notifyTelegramToken" type="password" class="field font-mono text-xs"
+                    :placeholder="$t('config.notification.telegramTokenPlaceholder')" />
+                </div>
+                <div>
+                  <label class="field-label">{{ $t('config.notification.telegramChatId') }}</label>
+                  <input v-model="configStore.config.notifyTelegramChatId" type="text" class="field font-mono text-xs"
+                    :placeholder="$t('config.notification.telegramChatIdPlaceholder')" />
+                </div>
+              </template>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button v-if="configStore.config.notifyType" type="button" class="btn btn-secondary"
+                :disabled="testingNotification" @click="handleTestNotification">
+                {{ testingNotification ? $t('config.notification.testing') : $t('config.notification.test') }}
+              </button>
+              <button type="submit" class="btn btn-primary">{{ $t('config.save') }}</button>
+            </div>
+          </form>
+        </div>
+
         <!-- ffmpeg 按需安装 -->
         <div class="card p-6">
           <div class="flex items-center justify-between gap-4 mb-4">
@@ -319,6 +377,7 @@ import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket } from '@/composables/useWebSocket';
 import { getHeaderTemplates, readHeaderTemplateValue } from '@/utils/headers';
+import { post } from '@/utils/request';
 import { toast } from '@/utils/toast';
 
 const { t } = useI18n();
@@ -326,6 +385,7 @@ const { t } = useI18n();
 const configStore = useConfigStore();
 const ffmpegStore = useFfmpegStore();
 const token = ref(configStore.token || '');
+const testingNotification = ref(false);
 
 const { connect } = useWebSocket('');
 
@@ -528,6 +588,24 @@ async function handleUpdateConfig() {
     type: result.code ? 'error' : 'success',
   });
   void refreshFfmpegSources();
+}
+
+async function handleTestNotification() {
+  testingNotification.value = true;
+  try {
+    const saved = await configStore.updateConfig();
+    if (saved.code) {
+      toast({ text: saved.message || t('config.saveFailed'), type: 'error' });
+      return;
+    }
+    const result = await post('/api/notify/test');
+    toast({
+      text: result.message || t(result.code ? 'config.notification.testFailed' : 'config.notification.testSuccess'),
+      type: result.code ? 'error' : 'success',
+    });
+  } finally {
+    testingNotification.value = false;
+  }
 }
 
 async function handleUpdateLocalConfig() {

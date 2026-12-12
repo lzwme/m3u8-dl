@@ -106,6 +106,18 @@ export interface ServerConfig {
   showPreview: boolean;
   showLocalPlay: boolean;
   maxDownloads: number;
+  /** 任务终态通知渠道。空字符串表示关闭通知 */
+  notifyType: '' | 'webhook' | 'bark' | 'telegram';
+  /** 触发通知的任务事件 */
+  notifyEvents: 'all' | 'success' | 'error';
+  /** 通用 Webhook 地址，以 POST JSON 发送任务信息 */
+  notifyWebhookUrl: string;
+  /** Bark 服务地址，需包含设备 Key，如 https://api.day.app/device-key */
+  notifyBarkUrl: string;
+  /** Telegram Bot Token */
+  notifyTelegramToken: string;
+  /** Telegram Chat ID */
+  notifyTelegramChatId: string;
   ffmpegPath: string;
   /** 全局默认请求头。`Key: Value` 每行一条；任务未填写时生效，任务显式填写（含空串）时以任务为准 */
   headers?: string;
