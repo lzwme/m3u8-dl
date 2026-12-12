@@ -3,6 +3,7 @@ import About from '@/views/About.vue';
 import Completed from '@/views/Completed.vue';
 import Config from '@/views/Config.vue';
 import Download from '@/views/Download.vue';
+import Subscriptions from '@/views/Subscriptions.vue';
 import WebBrowser from '@/views/WebBrowser.vue';
 
 const router = createRouter({
@@ -26,6 +27,11 @@ const router = createRouter({
       path: '/page/completed',
       name: 'completed',
       component: Completed,
+    },
+    {
+      path: '/page/subscriptions',
+      name: 'subscriptions',
+      component: Subscriptions,
     },
     {
       path: '/page/config',

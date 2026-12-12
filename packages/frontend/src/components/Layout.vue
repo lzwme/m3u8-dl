@@ -127,6 +127,7 @@ const navItems = computed(() => [
   { key: 'download', icon: 'fa-download', label: t('layout.downloadManagement') },
   ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser') }] : []),
   { key: 'completed', icon: 'fa-check-circle', label: t('layout.completed') },
+  { key: 'subscriptions', icon: 'fa-rss', label: t('layout.subscriptions') },
   { key: 'config', icon: 'fa-cog', label: t('layout.config') },
   { key: 'about', icon: 'fa-info-circle', label: t('layout.about') },
 ]);

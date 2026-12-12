@@ -27,6 +27,7 @@ import { checkFileExists, clearFfmpegTestCache, headersToText, logger, resolveHe
 import type { FfmpegProgress, ServerConfig, ServerInfo, TaskItem } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
+import { SubscriptionManager } from './subscription-manager.js';
 
 interface DLServerOptions {
   port?: number;
@@ -150,6 +151,7 @@ export class DLServer {
   /** ffmpeg 按需下载状态 */
   private ffmpegDownloading = false;
   private ffmpegAbortController: AbortController | null = null;
+  private subscriptionManager: SubscriptionManager;
   /** ffmpeg 有效路径解析缓存：key 为配置的 ffmpegPath，避免每个下载任务重复探测 */
   private ffmpegBinCache = new Map<string, string>();
   /** 正在下载的任务数量 */
@@ -185,10 +187,17 @@ export class DLServer {
     await this.loadConfig();
     if (this.cfg.dlOptions.debug) logger.updateOptions({ levelType: 'debug' });
     await this.loadCache();
+    this.subscriptionManager = new SubscriptionManager({
+      filePath: resolve(this.options.cacheDir, 'subscriptions.json'),
+      hasTask: url => this.dlCache.has(url),
+      startDownload: (url, options) => this.startDownload(url, options),
+    });
+    this.subscriptionManager.load();
     await this.createApp();
     this.initRouters();
     // 重启后 pending 任务无人触发：主动调度一次，后续由完成回调接力（issue #47）
     this.startNextPending();
+    this.subscriptionManager.startScheduler();
     logger.debug('Server initialized', 'cacheSize:', this.dlCache.size, this.options, this.cfg.dlOptions);
 
     // 初始化 global-agent 代理
@@ -747,6 +756,36 @@ export class DLServer {
         res.json({ code: 0, message: t('api.success.notificationSent', lang) });
       } catch (error) {
         logger.error('[notification:test]', error);
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+
+    app.get('/api/subscriptions', (_req, res) => {
+      res.json({ code: 0, data: this.subscriptionManager.list() });
+    });
+    app.post('/api/subscriptions', (req, res) => {
+      try {
+        res.json({ code: 0, data: this.subscriptionManager.add(req.body) });
+      } catch (error) {
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+    app.patch('/api/subscriptions/:id', (req, res) => {
+      try {
+        res.json({ code: 0, data: this.subscriptionManager.update(req.params.id, req.body) });
+      } catch (error) {
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+    app.delete('/api/subscriptions/:id', (req, res) => {
+      const removed = this.subscriptionManager.remove(req.params.id);
+      res.json({ code: removed ? 0 : 1, message: removed ? undefined : '订阅不存在' });
+    });
+    app.post('/api/subscriptions/:id/check', async (req, res) => {
+      try {
+        const data = await this.subscriptionManager.check(req.params.id);
+        res.json({ code: 0, data });
+      } catch (error) {
         res.status(400).json({ code: 1, message: (error as Error).message });
       }
     });

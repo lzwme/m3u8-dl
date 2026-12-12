@@ -86,6 +86,28 @@ export interface TaskItem extends DownloadStats {
   dlOptions?: TaskOptions;
 }
 
+/** 播放页订阅。定时提取页面中的视频地址，仅将新增地址加入下载队列 */
+export interface Subscription {
+  id: string;
+  name: string;
+  url: string;
+  /** 子页面地址过滤正则，仅对网页订阅生效 */
+  subUrlRegex?: string;
+  intervalMinutes: number;
+  enabled: boolean;
+  options: TaskOptions;
+  /** 已发现的视频地址，用于跨重启去重 */
+  knownUrls: string[];
+  lastCheckAt?: number;
+  lastError?: string;
+  createdAt: number;
+}
+
+export interface SubscriptionCheckResult {
+  found: number;
+  added: number;
+}
+
 /** 下载队列状态。`GET /api/queue/status` */
 export interface QueueStatus {
   queueLength: number;

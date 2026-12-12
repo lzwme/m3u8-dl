@@ -1,0 +1,156 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { mkdirp } from '@lzwme/fe-utils';
+import { getM3u8Urls } from '../lib/getM3u8Urls.js';
+import { logger } from '../lib/utils.js';
+import type { Subscription, SubscriptionCheckResult } from '../types/contract.js';
+import type { M3u8DLOptions } from '../types/m3u8.js';
+
+interface SubscriptionManagerOptions {
+  filePath: string;
+  hasTask: (url: string) => boolean;
+  startDownload: (url: string, options: M3u8DLOptions) => Promise<unknown>;
+}
+
+export type SubscriptionInput = Partial<Subscription> & Pick<Subscription, 'url'>;
+
+/** 播放页订阅的持久化、去重与定时扫描。 */
+export class SubscriptionManager {
+  private items = new Map<string, Subscription>();
+  private scanning = new Set<string>();
+  private timer: NodeJS.Timeout | null = null;
+
+  constructor(private options: SubscriptionManagerOptions) {}
+
+  load() {
+    if (!existsSync(this.options.filePath)) return;
+    try {
+      const list = JSON.parse(readFileSync(this.options.filePath, 'utf8')) as Subscription[];
+      for (const item of list) {
+        if (item.id && item.url) this.items.set(item.id, { knownUrls: [], enabled: true, ...item });
+      }
+    } catch (error) {
+      logger.error('[subscription] 加载失败:', error);
+    }
+  }
+
+  private save() {
+    mkdirp(dirname(this.options.filePath));
+    const tmpFile = `${this.options.filePath}.${process.pid}.tmp`;
+    writeFileSync(tmpFile, JSON.stringify([...this.items.values()], null, 2));
+    renameSync(tmpFile, this.options.filePath);
+  }
+
+  list() {
+    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  add(input: SubscriptionInput) {
+    const url = input.url?.trim();
+    if (!/^https?:\/\//i.test(url || '')) throw new Error('订阅地址必须是 HTTP/HTTPS URL');
+    const now = Date.now();
+    const item: Subscription = {
+      id: randomUUID(),
+      name: input.name?.trim() || url,
+      url,
+      subUrlRegex: input.subUrlRegex?.trim() || undefined,
+      intervalMinutes: Math.max(1, Number(input.intervalMinutes) || 60),
+      enabled: input.enabled !== false,
+      options: input.options || {},
+      knownUrls: [],
+      createdAt: now,
+    };
+    this.items.set(item.id, item);
+    this.save();
+    return item;
+  }
+
+  update(id: string, input: SubscriptionInput) {
+    const item = this.items.get(id);
+    if (!item) throw new Error('订阅不存在');
+    if (input.url && input.url !== item.url) {
+      if (!/^https?:\/\//i.test(input.url)) throw new Error('订阅地址必须是 HTTP/HTTPS URL');
+      item.url = input.url.trim();
+      item.knownUrls = [];
+    }
+    if (input.name != null) item.name = input.name.trim() || item.url;
+    if (input.subUrlRegex != null) item.subUrlRegex = input.subUrlRegex.trim() || undefined;
+    if (input.intervalMinutes != null) item.intervalMinutes = Math.max(1, Number(input.intervalMinutes) || 60);
+    if (input.enabled != null) item.enabled = input.enabled;
+    if (input.options) item.options = input.options;
+    this.save();
+    return item;
+  }
+
+  remove(id: string) {
+    const removed = this.items.delete(id);
+    if (removed) this.save();
+    return removed;
+  }
+
+  async check(id: string): Promise<SubscriptionCheckResult> {
+    const item = this.items.get(id);
+    if (!item) throw new Error('订阅不存在');
+    if (this.scanning.has(id)) throw new Error('该订阅正在扫描中');
+    this.scanning.add(id);
+
+    try {
+      const isDirectVideo = /\.(m3u8|mp4)(?:$|\?)/i.test(item.url);
+      const found = isDirectVideo
+        ? ([[item.url, item.name]] as Array<[string, string]>)
+        : Array.from(
+            await getM3u8Urls({
+              url: item.url,
+              headers: item.options.headers,
+              subUrlRegex: item.subUrlRegex,
+            })
+          );
+      let added = 0;
+      const known = new Set(item.knownUrls);
+
+      for (const [url, title] of found) {
+        if (known.has(url)) continue;
+        if (!this.options.hasTask(url)) {
+          const filename = title || item.options.filename || item.name;
+          await this.options.startDownload(url, { ...item.options, filename } as M3u8DLOptions);
+          added++;
+        }
+        known.add(url);
+      }
+
+      item.knownUrls = [...known].slice(-5000);
+      item.lastCheckAt = Date.now();
+      delete item.lastError;
+      this.save();
+      return { found: found.length, added };
+    } catch (error) {
+      item.lastCheckAt = Date.now();
+      item.lastError = (error as Error).message || String(error);
+      this.save();
+      throw error;
+    } finally {
+      this.scanning.delete(id);
+    }
+  }
+
+  startScheduler() {
+    if (this.timer) return;
+    const checkDue = async () => {
+      const now = Date.now();
+      for (const item of this.items.values()) {
+        if (!item.enabled || this.scanning.has(item.id)) continue;
+        if (item.lastCheckAt && now - item.lastCheckAt < item.intervalMinutes * 60_000) continue;
+        try {
+          const result = await this.check(item.id);
+          if (result.added) logger.info(`[subscription] ${item.name} 新增 ${result.added} 个下载任务`);
+        } catch (error) {
+          logger.error(`[subscription] ${item.name} 扫描失败:`, (error as Error).message || error);
+        }
+      }
+    };
+    this.timer = setInterval(() => void checkDue(), 30_000);
+    this.timer.unref();
+    void checkDue();
+  }
+}
