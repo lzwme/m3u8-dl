@@ -7,7 +7,7 @@ import type { M3u8DLOptions, M3u8DLResult, M3u8SubtitleTrack } from '../types/m3
 import { VIDEO_EXT_RE } from './container.js';
 import { getLang, t } from './i18n.js';
 import { execFfmpeg } from './m3u8-convert.js';
-import { getRetry, isSupportFfmpeg, logger } from './utils.js';
+import { addWarning, getRetry, isSupportFfmpeg, logger } from './utils.js';
 
 /** 下载 HLS 字幕播放列表及全部分片，合并为标准 WebVTT 文件。 */
 export async function downloadSubtitleTrack(track: M3u8SubtitleTrack, cacheDir: string, headers?: OutgoingHttpHeaders | string) {
@@ -28,7 +28,7 @@ export async function downloadSubtitleTrack(track: M3u8SubtitleTrack, cacheDir: 
     parts.push(normalizeVttSegment(playlist));
   }
 
-  if (!parts.length) throw new Error(`字幕为空: ${track.uri}`);
+  if (!parts.length) throw new Error(t('subtitle.empty', getLang(), { uri: track.uri }));
   mkdirp(cacheDir);
   const output = resolve(cacheDir, `${md5(track.uri)}.${track.language || 'und'}.vtt`);
   writeFileSync(output, `WEBVTT\n\n${parts.filter(Boolean).join('\n\n')}\n`);
@@ -67,7 +67,8 @@ export async function processSubtitle(result: M3u8DLResult, options: M3u8DLOptio
 
     const ffmpegBin = options.ffmpegPath || 'ffmpeg';
     if (!isSupportFfmpeg(ffmpegBin)) {
-      result.errmsg = t('download.status.subtitleFfmpegRequired', lang);
+      // 字幕属于可选步骤，内嵌失败不影响视频本身，只记录非致命告警
+      addWarning(result, t('download.status.subtitleFfmpegRequired', lang));
       return;
     }
 
@@ -78,7 +79,7 @@ export async function processSubtitle(result: M3u8DLResult, options: M3u8DLOptio
       ffmpegBin
     );
     if (ffmpegResult.error || !existsSync(tmpFile)) {
-      result.errmsg = t('download.status.subtitleMergeFailed', lang);
+      addWarning(result, t('download.status.subtitleMergeFailed', lang));
       return;
     }
 
@@ -89,7 +90,7 @@ export async function processSubtitle(result: M3u8DLResult, options: M3u8DLOptio
     if (result.stats) result.stats.size = statSync(output).size;
   } catch (error) {
     logger.error('[subtitle]', error);
-    result.errmsg = `${t('download.status.subtitleDownloadFailed', lang)}: ${(error as Error).message}`;
+    addWarning(result, `${t('download.status.subtitleDownloadFailed', lang)}: ${(error as Error).message}`);
   } finally {
     if (subtitleCache && options.delCache && existsSync(subtitleCache)) unlinkSync(subtitleCache);
   }

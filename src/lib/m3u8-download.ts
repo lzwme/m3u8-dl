@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { IncomingHttpHeaders } from 'node:http';
 import { dirname, resolve, sep } from 'node:path';
 import { Barrier, formatTimeCost, md5, rmrfAsync } from '@lzwme/fe-utils';
@@ -11,11 +11,11 @@ import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
 import { liveDownload, stopLiveDownload } from './live-download.js';
 import { localPlay, toLocalM3u8 } from './local-play.js';
-import { execFfmpeg, m3u8Convert } from './m3u8-convert.js';
+import { m3u8Convert, muxExternalAudio } from './m3u8-convert.js';
 import { processMediaLibrary } from './media-library.js';
 import { parseM3U8 } from './parseM3u8.js';
 import { processSubtitle } from './subtitle.js';
-import { getHttpStatusCode, isSupportFfmpeg, logger } from './utils.js';
+import { addWarning, getHttpStatusCode, isSupportFfmpeg, logger } from './utils.js';
 import { WorkerPool } from './worker_pool.js';
 
 /** 下载队列管理 */
@@ -245,13 +245,20 @@ export async function preDownLoad(url: string, options: M3u8DLOptions, wp = work
   await Promise.all(pending);
 }
 
+/**
+ * 合并外挂音轨。
+ *
+ * ffmpeg 是可选组件，外挂音轨合并失败只影响音轨，不影响已经下载完成的视频，
+ * 因此这里只记录非致命告警，不把任务标记为失败。
+ * 合并策略由 `m3u8-convert.ts` 提供，下载器只负责编排。
+ */
 async function mergeSelectedAudio(result: M3u8DLResult, options: M3u8DLOptions, lang: string) {
   const track = result.m3u8Info?.audioTrack;
   if (!track?.uri || !result.filepath || !existsSync(result.filepath)) return;
 
   const ffmpegBin = options.ffmpegPath || 'ffmpeg';
   if (!isSupportFfmpeg(ffmpegBin)) {
-    result.errmsg = t('download.status.audioFfmpegRequired', lang);
+    addWarning(result, t('download.status.audioFfmpegRequired', lang));
     return;
   }
 
@@ -277,26 +284,18 @@ async function mergeSelectedAudio(result: M3u8DLResult, options: M3u8DLOptions, 
     onComplete: undefined,
   });
   if (audioResult.errmsg || !audioResult.filepath || !existsSync(audioResult.filepath)) {
-    result.errmsg = audioResult.errmsg || t('download.status.audioDownloadFailed', lang);
+    addWarning(result, audioResult.errmsg || t('download.status.audioDownloadFailed', lang));
     return;
   }
 
-  const output = result.filepath.replace(VIDEO_EXT_RE, '.mp4');
-  const tmpFile = `${output}.${randomUUID()}.tmp.mp4`;
-  const ffmpegResult = await execFfmpeg(
-    `"${ffmpegBin}" -y -i "${result.filepath}" -i "${audioResult.filepath}" -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart "${tmpFile}"`,
-    ffmpegBin
-  );
-  if (ffmpegResult.error || !existsSync(tmpFile)) {
-    result.errmsg = t('download.status.audioMergeFailed', lang);
+  const merged = await muxExternalAudio(result.filepath, audioResult.filepath, ffmpegBin);
+  if (!merged) {
+    addWarning(result, t('download.status.audioMergeFailed', lang));
     return;
   }
 
-  if (output !== result.filepath && existsSync(output)) unlinkSync(output);
-  if (existsSync(result.filepath)) unlinkSync(result.filepath);
-  renameSync(tmpFile, output);
-  result.filepath = output;
-  if (result.stats) result.stats.size = statSync(output).size;
+  result.filepath = merged;
+  if (result.stats) result.stats.size = statSync(merged).size;
   unlinkSync(audioResult.filepath);
 }
 
@@ -505,6 +504,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     if (!result.errmsg) await processSubtitle(result, options);
 
     stats.errmsg = result.errmsg;
+    stats.warnings = result.warnings;
     if (options.onProgress) options.onProgress(stats.tsCount, m3u8Info.tsCount, null, stats);
   }
 

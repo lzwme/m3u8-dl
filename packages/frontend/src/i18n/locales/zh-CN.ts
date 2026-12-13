@@ -277,6 +277,10 @@ export default {
     remaining: '剩余',
     video: '视频',
   },
+  task: {
+    warnings: '告警',
+    warningTitle: '下载已完成，但部分可选步骤未完成（非致命）',
+  },
   config: {
     title: '配置设置',
     subtitle: '下载、代理与 ffmpeg 组件的全局设置',
@@ -528,6 +532,7 @@ export default {
     pwaInstall: '安装应用',
     pwaInstalled: '已作为独立应用安装',
     pwaInstallHint: '也可使用浏览器菜单中的“安装应用”或“添加到主屏幕”。',
+    pwaInsecureContext: '当前地址无法使用安装提示与离线模式。手机扫码打开局域网地址时同样不会出现安装提示。',
     pwaSecureHint: '局域网 HTTP 地址可直接访问；应用安装与离线缓存需要 HTTPS（localhost 除外）。',
     pwaOfflineHint: '离线时可打开已缓存的应用界面；下载任务与服务端数据仍需联网。',
     offline: '当前离线',

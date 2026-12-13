@@ -49,6 +49,13 @@ export interface DownloadStats {
   threadNum?: number;
   /** 最新的错误信息 */
   errmsg?: string;
+  /**
+   * 非致命告警。
+   *
+   * 表示「可选步骤未完成」，不影响任务的成功状态，例如：
+   * 缺少 ffmpeg 导致外挂音轨未能合并、字幕未能内嵌。
+   */
+  warnings?: string[];
 }
 
 /** 任务状态 */
@@ -263,7 +270,12 @@ export interface YtDlpStatus {
 export interface FfmpegSource {
   id: string;
   label: string;
-  /** 地址模板，含 {release} 与 {filename} 占位符 */
+  /**
+   * 下载地址。
+   *
+   * 模板形态含 `{release}` 与 `{filename}` 占位符；
+   * `GET /api/ffmpeg/sources` 返回的是已按当前版本展开的实际地址。
+   */
   url: string;
 }
 

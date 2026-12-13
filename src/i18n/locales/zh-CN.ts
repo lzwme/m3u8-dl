@@ -69,6 +69,58 @@ export default {
       loadFailed: '解析器插件加载失败：{specifier}；{error}',
     },
   },
+  notifier: {
+    urlSchemeUnsupported: '通知地址仅支持 HTTP/HTTPS',
+    webhookUrlRequired: '请填写 Webhook 地址',
+    barkUrlRequired: '请填写 Bark 地址',
+    telegramCredentialsRequired: '请填写 Telegram Bot Token 和 Chat ID',
+    typeRequired: '请先选择通知渠道',
+    requestFailed: '通知请求失败 [{status}] {body}',
+    requestTimeout: '通知请求超时',
+  },
+  subscription: {
+    urlInvalid: '订阅地址必须是 HTTP/HTTPS URL',
+    notFound: '订阅不存在',
+    scanning: '该订阅正在扫描中',
+  },
+  library: {
+    unknownToken: '未知媒体库命名变量：{token}',
+    templateMustBeRelative: '媒体库命名模板必须生成相对路径',
+    templateMustHaveFilename: '媒体库命名模板必须生成文件名',
+    templateNoParentSegment: '媒体库命名模板不能包含 .. 路径段',
+  },
+  search: {
+    apiUrlInvalid: '采集站 API 必须是 HTTP/HTTPS URL',
+    keywordRequired: '请输入搜索关键字',
+    detailNotFound: '未获取到视频详情',
+    episodeNameFallback: '第{index}集',
+  },
+  ytdlp: {
+    notFound: '未检测到 yt-dlp，请安装后重试，或配置 ytDlpPath（当前：{executable}）',
+    noUrl: 'yt-dlp 未返回可下载地址',
+    parseFailed: 'yt-dlp 解析失败：{detail}',
+  },
+  bilibili: {
+    invalidPageRange: '无效的 B 站分 P 范围：{selector}',
+    pageNotFound: '未找到指定的 B 站分 P：{selector}',
+    noPages: 'B 站视频没有可分 P 的内容：{bvid}',
+    listEmpty: 'B 站列表中没有可下载的视频',
+    unrecognizedUrl: '无法识别 B 站视频、收藏夹或稍后再看地址',
+    unparsableUrl: '无法解析 B 站视频地址，请检查是否为 BV 号链接',
+    videoInfoNotFound: '未找到 B 站视频信息：{bvid}',
+    streamNotFound: '未获取到 B 站视频流地址：{bvid}',
+    parseFailed: '解析失败：{message}',
+  },
+  subtitle: {
+    empty: '字幕为空：{uri}',
+  },
+  parse: {
+    qualityNotFound: '未找到清晰度 {value}，可选值：{available}',
+    audioTrackMissing: '未找到外挂音轨 {value}',
+    audioTrackNotFound: '未找到音轨 {value}，可选值：{available}',
+    subtitleTrackMissing: '未找到字幕轨 {value}',
+    subtitleNotFound: '未找到字幕 {value}，可选值：{available}',
+  },
   api: {
     error: {
       unauthorized: '未授权，禁止访问',

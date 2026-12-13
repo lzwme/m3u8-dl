@@ -279,6 +279,10 @@ export default {
     remaining: 'Remaining',
     video: 'Video',
   },
+  task: {
+    warnings: 'Warnings',
+    warningTitle: 'The download finished, but some optional steps did not complete (non-fatal)',
+  },
   config: {
     title: 'Config Settings',
     subtitle: 'Global settings for downloads, proxy and the ffmpeg component',
@@ -537,6 +541,7 @@ export default {
     pwaInstall: 'Install app',
     pwaInstalled: 'Installed as a standalone app',
     pwaInstallHint: 'You can also use Install app or Add to Home Screen in the browser menu.',
+    pwaInsecureContext: 'PWA install and offline mode need HTTPS or localhost; phones scanning the LAN QR code get no install prompt.',
     pwaSecureHint: 'LAN HTTP URLs work for direct access; installation and offline caching require HTTPS (except on localhost).',
     pwaOfflineHint: 'The cached app shell opens offline; downloads and server data still require a connection.',
     offline: 'Offline',

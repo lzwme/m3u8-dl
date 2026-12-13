@@ -116,6 +116,16 @@
             <span class="k">{{ $t('taskDetail.relatedInfo') }}</span>
             <p class="error-box">{{ task.errmsg }}</p>
           </div>
+
+          <div v-if="warnings.length" class="detail-block">
+            <span class="k">{{ $t('task.warnings') }}</span>
+            <ul class="warning-box">
+              <li v-for="(warning, index) in warnings" :key="index">
+                <AppIcon icon="fa-exclamation-triangle" />
+                <span>{{ warning }}</span>
+              </li>
+            </ul>
+          </div>
         </template>
       </div>
 
@@ -176,6 +186,9 @@ const statusClass = computed(() => {
       return 'badge-neutral';
   }
 });
+
+/** 非致命告警：任务本身成功，仅可选步骤未完成 */
+const warnings = computed(() => props.task?.warnings || []);
 
 function copy(text: string) {
   return copyToClipboard(text)
@@ -283,6 +296,26 @@ useModalClose(
   background-color: color-mix(in srgb, var(--status-error-text) 8%, transparent);
   border-radius: 10px;
   word-break: break-word;
+}
+
+.warning-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--accent-amber-text);
+  background-color: color-mix(in srgb, var(--accent-amber) 10%, transparent);
+  border-radius: 10px;
+  word-break: break-word;
+}
+
+.warning-box li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
 }
 
 .seg-ok {

@@ -260,6 +260,8 @@ export interface M3u8DLOptions {
   ytDlpPath?: string;
   /** B 站分 P 选择：all 或 1,3-5；默认使用 URL 的 p 参数，未指定时为第一 P */
   bilibiliPages?: string;
+  /** 外部解析器插件的模块路径或 npm 包名。CLI 用空格分隔，服务端 config.json 用数组 */
+  parserPlugin?: string[];
   /** 普通文件与解析器直链下载后端，默认使用内置下载器 */
   downloadBackend?: DownloadBackend;
   /** aria2 JSON-RPC 地址 */
@@ -281,6 +283,13 @@ export interface M3u8DLResult extends Partial<DownloadResult> {
   statusCode?: number;
   /** 用户暂停或删除任务后，下载后端已停止且保留续传现场 */
   paused?: boolean;
+  /**
+   * 非致命告警。
+   *
+   * 表示「可选步骤未完成」，不影响下载结果的成功状态，例如：
+   * 缺少 ffmpeg 导致外挂音轨未能合并、字幕未能内嵌。
+   */
+  warnings?: string[];
   /** 下载成功的外挂字幕路径 */
   subtitlePath?: string;
   /** 生成的同名 NFO 文件路径 */

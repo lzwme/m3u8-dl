@@ -130,6 +130,17 @@ export const getRetry = async <T = string>(url: string, headers?: OutgoingHttpHe
   }
 };
 
+/**
+ * 追加一条非致命告警。
+ *
+ * 告警表示「可选步骤未完成」，不影响任务的成功状态。例如缺少 ffmpeg 时
+ * 外挂音轨无法合并、字幕无法内嵌——视频本身已经下载成功，不应被判为失败。
+ */
+export function addWarning(target: { warnings?: string[] }, message?: string) {
+  if (!message) return;
+  target.warnings = [...(target.warnings || []), message];
+}
+
 export const logger = NLogger.getLogger('[M3U8-DL]', { color });
 
 const ffmpegTestCache: Record<string, boolean> = {};

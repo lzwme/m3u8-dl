@@ -159,6 +159,11 @@
                     {{ task.url }}
                   </p>
                   <p v-if="task.status === 'error' && task.errmsg" class="text-xs text-red-600">{{ task.errmsg }}</p>
+                  <ul v-if="taskWarnings(task).length" class="mt-1 space-y-0.5">
+                    <li v-for="(warning, index) in taskWarnings(task)" :key="index" class="text-xs text-yellow-600 break-all">
+                      <AppIcon icon="fa-exclamation-triangle" class="mr-1" />{{ warning }}
+                    </li>
+                  </ul>
                 </div>
               </div>
             </td>
@@ -264,7 +269,6 @@
 
     <!-- 重命名对话框 -->
     <RenameDialog
-      ref="renameDialogRef"
       :visible="showRenameModal"
       :task="renameTask"
       @close="closeRenameDialog"
@@ -427,6 +431,11 @@ function isTaskFavorite(url: string): boolean {
   return favoritesStore.isFavorite(url);
 }
 
+/** 非致命告警：任务本身成功，仅可选步骤未完成 */
+function taskWarnings(task: DownloadTask): string[] {
+  return task.warnings || [];
+}
+
 function toggleTaskFavorite(url: string) {
   favoritesStore.toggleFavorite(url);
 }
@@ -485,7 +494,6 @@ const emit = defineEmits<{
 
 const showRenameModal = ref(false);
 const renameTask = ref<DownloadTask | null>(null);
-const renameDialogRef = ref<InstanceType<typeof RenameDialog> | null>(null);
 
 function showRenameDialog(task: DownloadTask) {
   renameTask.value = task;

@@ -93,6 +93,10 @@
           <span v-if="task.status === 'error'" class="tnum error-text" :title="task.errmsg">{{ task.errmsg }}</span>
           <span v-else-if="task.status === 'resume'" class="tnum speed">{{ speedText }}</span>
           <span v-else class="tnum speed">{{ avgSpeedText }}</span>
+          <span v-if="warnings.length" class="warning-text" :title="warningsText">
+            <AppIcon icon="fa-exclamation-triangle" />
+            <span class="tnum">{{ warnings.length }}</span>
+          </span>
         </div>
       </div>
     </div>
@@ -165,6 +169,10 @@ const fillClass = computed(() => {
 
 const speedText = computed(() => props.task.speedDesc || (props.task.speed ? formatSpeed(props.task.speed) : ''));
 const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSpeed ? formatSpeed(props.task.avgSpeed) : ''));
+
+/** 非致命告警：任务本身成功，仅可选步骤未完成 */
+const warnings = computed(() => props.task.warnings || []);
+const warningsText = computed(() => [t('task.warningTitle'), ...warnings.value].join('\n'));
 </script>
 
 <style scoped>
@@ -381,6 +389,14 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--status-error-text);
+}
+
+.warning-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-amber-text);
+  cursor: help;
 }
 
 .live-dot {

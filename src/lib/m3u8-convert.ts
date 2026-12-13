@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { execPromisfy, formatByteSize, mkdirp } from '@lzwme/fe-utils';
@@ -96,6 +97,32 @@ export async function execFfmpeg(cmd: string, ffmpegBin: string) {
   const r = await execPromisfy(cmd);
   if (r.error) logger.warn(`[ffmpeg]执行失败，请确认 \`${ffmpegBin}\` 已正确安装并可用！`, r.stderr);
   return r;
+}
+
+/**
+ * 将外挂音轨与已合并的视频合成为单个 mp4。
+ *
+ * 合并策略统一收敛在本模块，下载器只负责编排，不自行拼接 ffmpeg 命令。
+ * 成功后返回最终文件路径；失败时返回空字符串，且不会破坏原始视频文件。
+ */
+export async function muxExternalAudio(videoPath: string, audioPath: string, ffmpegBin: string) {
+  const output = videoPath.replace(VIDEO_EXT_RE, '.mp4');
+  const tmpFile = `${output}.${randomUUID()}.tmp.mp4`;
+
+  const r = await execFfmpeg(
+    `"${ffmpegBin}" -y -i "${videoPath}" -i "${audioPath}" -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart "${tmpFile}"`,
+    ffmpegBin
+  );
+
+  if (r.error || !existsSync(tmpFile)) {
+    if (existsSync(tmpFile)) unlinkSync(tmpFile);
+    return '';
+  }
+
+  if (output !== videoPath && existsSync(output)) unlinkSync(output);
+  if (existsSync(videoPath)) unlinkSync(videoPath);
+  renameSync(tmpFile, output);
+  return output;
 }
 
 /**

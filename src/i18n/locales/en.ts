@@ -72,6 +72,58 @@ export default {
       loadFailed: 'Failed to load parser plugin: {specifier}; {error}',
     },
   },
+  notifier: {
+    urlSchemeUnsupported: 'Notification URL must use HTTP/HTTPS',
+    webhookUrlRequired: 'Please provide the Webhook URL',
+    barkUrlRequired: 'Please provide the Bark URL',
+    telegramCredentialsRequired: 'Please provide the Telegram bot token and chat ID',
+    typeRequired: 'Please choose a notification channel first',
+    requestFailed: 'Notification request failed [{status}] {body}',
+    requestTimeout: 'Notification request timed out',
+  },
+  subscription: {
+    urlInvalid: 'Subscription URL must use HTTP/HTTPS',
+    notFound: 'Subscription not found',
+    scanning: 'This subscription is already being scanned',
+  },
+  library: {
+    unknownToken: 'Unknown media library naming variable: {token}',
+    templateMustBeRelative: 'The media library naming template must produce a relative path',
+    templateMustHaveFilename: 'The media library naming template must produce a file name',
+    templateNoParentSegment: 'The media library naming template must not contain ".." path segments',
+  },
+  search: {
+    apiUrlInvalid: 'The collection site API must be an HTTP/HTTPS URL',
+    keywordRequired: 'Please enter a search keyword',
+    detailNotFound: 'Failed to fetch video details',
+    episodeNameFallback: 'Episode {index}',
+  },
+  ytdlp: {
+    notFound: 'yt-dlp was not found. Install it and retry, or configure ytDlpPath (current: {executable})',
+    noUrl: 'yt-dlp did not return a downloadable URL',
+    parseFailed: 'yt-dlp failed to parse: {detail}',
+  },
+  bilibili: {
+    invalidPageRange: 'Invalid Bilibili page range: {selector}',
+    pageNotFound: 'No matching Bilibili pages found: {selector}',
+    noPages: 'This Bilibili video has no pages: {bvid}',
+    listEmpty: 'No downloadable videos in the Bilibili list',
+    unrecognizedUrl: 'Cannot recognize a Bilibili video, favorite, or watch-later URL',
+    unparsableUrl: 'Cannot parse the Bilibili video URL. Please check that it is a BV link',
+    videoInfoNotFound: 'Bilibili video info not found: {bvid}',
+    streamNotFound: 'Bilibili video stream URL not found: {bvid}',
+    parseFailed: 'Parse failed: {message}',
+  },
+  subtitle: {
+    empty: 'The subtitle track is empty: {uri}',
+  },
+  parse: {
+    qualityNotFound: 'Quality {value} not found. Available: {available}',
+    audioTrackMissing: 'No external audio track available for {value}',
+    audioTrackNotFound: 'Audio track {value} not found. Available: {available}',
+    subtitleTrackMissing: 'No subtitle track available for {value}',
+    subtitleNotFound: 'Subtitle {value} not found. Available: {available}',
+  },
   api: {
     error: {
       unauthorized: 'Unauthorized access',

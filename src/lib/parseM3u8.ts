@@ -16,6 +16,7 @@ import type {
 } from '../types/m3u8.js';
 import { detectContainerByFile, detectContainerByHeader, detectContainerType, getSegmentExt } from './container.js';
 import { decryptSegmentData } from './crypto.js';
+import { getLang, t } from './i18n.js';
 import { createHttpError, getRetry, isExpiredUrlStatus, isOkStatus, logger, sliceByterange, withRangeHeader } from './utils.js';
 
 /** m3u8-parser 未完整导出 EXT-X-MAP 上的 key 信息，这里做类型补全 */
@@ -30,8 +31,9 @@ export async function parseM3U8(
   content: string,
   cacheDir = './cache',
   headers?: OutgoingHttpHeaders | string,
-  options: Pick<M3u8DLOptions, 'quality' | 'audioTrack' | 'subtitle'> = {}
+  options: Pick<M3u8DLOptions, 'quality' | 'audioTrack' | 'subtitle' | 'lang'> = {}
 ) {
+  const lang = getLang(options.lang);
   let url = process.cwd();
 
   if (content.startsWith('http')) {
@@ -74,11 +76,11 @@ export async function parseM3U8(
         subtitleGroup: item.attributes?.SUBTITLES as string | undefined,
       };
     });
-    selectedVariant = selectVariant(variants, options.quality);
+    selectedVariant = selectVariant(variants, options.quality, lang);
     audioTracks = getAudioTracks(parser.manifest.mediaGroups, url, selectedVariant.audioGroup);
-    selectedAudio = selectAudioTrack(audioTracks, options.audioTrack);
+    selectedAudio = selectAudioTrack(audioTracks, options.audioTrack, lang);
     subtitleTracks = getSubtitleTracks(parser.manifest.mediaGroups, url, selectedVariant.subtitleGroup);
-    selectedSubtitle = selectSubtitleTrack(subtitleTracks, options.subtitle);
+    selectedSubtitle = selectSubtitleTrack(subtitleTracks, options.subtitle, lang);
 
     url = selectedVariant.uri;
     logger.debug('selectedVariant', selectedVariant, 'selectedAudio', selectedAudio);
@@ -178,7 +180,7 @@ export async function parseM3U8(
   return result;
 }
 
-function selectVariant(variants: M3u8Variant[], quality?: string | number) {
+export function selectVariant(variants: M3u8Variant[], quality: string | number | undefined, lang: string) {
   const sorted = [...variants].sort((a, b) => a.bandwidth - b.bandwidth);
   const value = String(quality ?? 'best')
     .trim()
@@ -192,7 +194,7 @@ function selectVariant(variants: M3u8Variant[], quality?: string | number) {
     : undefined;
   if (!selected) {
     const available = variants.map(item => (item.height ? `${item.height}p(${item.bandwidth})` : String(item.bandwidth))).join(', ');
-    throw new Error(`未找到清晰度 ${value}，可选值：best, worst, ${available}`);
+    throw new Error(t('parse.qualityNotFound', lang, { value, available }));
   }
   return selected;
 }
@@ -217,19 +219,50 @@ function getAudioTracks(mediaGroups: unknown, baseUrl: string, selectedGroup?: s
   return result;
 }
 
-function selectAudioTrack(tracks: M3u8AudioTrack[], audioTrack?: string) {
-  const value = audioTrack?.trim();
+/** 媒体轨（音轨与字幕轨）的公共字段，供统一的匹配逻辑使用 */
+interface MediaTrackLike {
+  id: string;
+  name?: string;
+  language?: string;
+  isDefault?: boolean;
+}
+
+/**
+ * 按选择器匹配媒体轨，音轨与字幕轨共用同一套匹配规则。
+ *
+ * 选择器支持 `none`（禁用）、`default`（默认轨）以及轨道的 id / 名称 / 语言。
+ * `fallbackToDefault` 决定未指定选择器时是否回退到默认轨：
+ * 外挂音轨默认启用（部分流的视频轨本身不含音频），字幕默认不下载。
+ */
+export function selectMediaTrack<T extends MediaTrackLike>(
+  tracks: T[],
+  selector: string | undefined,
+  lang: string,
+  options: { fallbackToDefault: boolean; missingKey: string; notFoundKey: string }
+) {
+  const value = selector?.trim();
   if (value?.toLowerCase() === 'none') return undefined;
   if (!tracks.length) {
-    if (value) throw new Error(`未找到外挂音轨 ${value}`);
+    if (value) throw new Error(t(options.missingKey, lang, { value }));
     return undefined;
   }
-  if (!value || value.toLowerCase() === 'default') return tracks.find(track => track.isDefault) || tracks[0];
+  if (!value) return options.fallbackToDefault ? tracks.find(track => track.isDefault) || tracks[0] : undefined;
+  if (value.toLowerCase() === 'default') return tracks.find(track => track.isDefault) || tracks[0];
 
   const normalized = value.toLowerCase();
   const selected = tracks.find(track => [track.id, track.name, track.language].some(key => key?.toLowerCase() === normalized));
-  if (!selected) throw new Error(`未找到音轨 ${value}，可选值：${tracks.map(track => track.id).join(', ')}`);
+  if (!selected) {
+    throw new Error(t(options.notFoundKey, lang, { value, available: tracks.map(track => track.id).join(', ') }));
+  }
   return selected;
+}
+
+export function selectAudioTrack(tracks: M3u8AudioTrack[], audioTrack: string | undefined, lang: string) {
+  return selectMediaTrack(tracks, audioTrack, lang, {
+    fallbackToDefault: true,
+    missingKey: 'parse.audioTrackMissing',
+    notFoundKey: 'parse.audioTrackNotFound',
+  });
 }
 
 function getSubtitleTracks(mediaGroups: unknown, baseUrl: string, selectedGroup?: string): M3u8SubtitleTrack[] {
@@ -257,16 +290,12 @@ function getSubtitleTracks(mediaGroups: unknown, baseUrl: string, selectedGroup?
   return result;
 }
 
-function selectSubtitleTrack(tracks: M3u8SubtitleTrack[], subtitle?: string) {
-  const value = subtitle?.trim();
-  if (!value || value.toLowerCase() === 'none') return undefined;
-  if (!tracks.length) throw new Error(`未找到字幕轨 ${value}`);
-  if (value.toLowerCase() === 'default') return tracks.find(track => track.isDefault) || tracks[0];
-
-  const normalized = value.toLowerCase();
-  const selected = tracks.find(track => [track.id, track.name, track.language].some(key => key?.toLowerCase() === normalized));
-  if (!selected) throw new Error(`未找到字幕 ${value}，可选值：${tracks.map(track => track.id).join(', ')}`);
-  return selected;
+export function selectSubtitleTrack(tracks: M3u8SubtitleTrack[], subtitle: string | undefined, lang: string) {
+  return selectMediaTrack(tracks, subtitle, lang, {
+    fallbackToDefault: false,
+    missingKey: 'parse.subtitleTrackMissing',
+    notFoundKey: 'parse.subtitleNotFound',
+  });
 }
 
 /** 确定分片的容器类型。优先以初始化段的实际文件头为准，其次依据 url 后缀推断 */
