@@ -40,7 +40,9 @@
     "dist": "npm run build",
     "release": "npm run dist && npm run version",
     "clean": "flh rm -f ./cjs ./esm ./docs ./client/assets",
-    "test": "npm run lint:all"
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test:unit": "node --import tsx --test \"test/**/*.test.ts\"",
+    "test": "pnpm lint:all && pnpm typecheck && pnpm test:unit"
   },
   "bin": {
     "m3u8dl": "bin/m3u8dl.js"
@@ -74,6 +76,7 @@
     "nodemon": "^3.1.14",
     "prettier": "^3.10.2",
     "standard-version": "^9.5.0",
+    "tsx": "^4.23.16",
     "typedoc": "^0.28.20",
     "typescript": "^6",
     "ws": "^8.23.1"

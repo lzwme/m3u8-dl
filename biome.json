@@ -3,7 +3,19 @@
   "vcs": { "enabled": false, "clientKind": "git", "useIgnoreFile": false },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["src/**/*.ts", "!client", "!**/node_modules", "!**/dist", "!**/cjs", "!**/esm", "!**/docs", "!**/mock", "!**/*.d.ts"]
+    "includes": [
+      "src/**/*.ts",
+      "test/**/*.ts",
+      "!test/test-video-parser.ts",
+      "!client",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/cjs",
+      "!**/esm",
+      "!**/docs",
+      "!**/mock",
+      "!**/*.d.ts"
+    ]
   },
   "formatter": {
     "enabled": true,
