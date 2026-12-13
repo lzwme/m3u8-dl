@@ -5,4 +5,5 @@ export * from './lib/init-proxy';
 export * from './lib/m3u8-convert';
 export * from './lib/m3u8-download';
 export * from './lib/parseM3u8';
+export * from './m3u8-batch-download';
 export * from './video-parser';

@@ -6,17 +6,8 @@ import { cyan, gray, green, red } from 'console-log-colors';
 import type { Express, Request } from 'express';
 import type { WebSocketServer } from 'ws';
 import { getCollectionDetail, searchCollection } from '../lib/collection-search.js';
-import {
-  buildSourceUrl,
-  downloadFfmpeg,
-  FFMPEG_RELEASE,
-  FFMPEG_SOURCES,
-  getCustomMirrorSource,
-  getFfmpegVersion,
-  getLatestFfmpegRelease,
-  getManagedFfmpegPath,
-  getFfmpegStatus as probeFfmpegStatus,
-} from '../lib/ffmpeg-manager.js';
+import { applyEpisodeNumbering } from '../lib/episode-numbering.js';
+import { getFfmpegVersion, getLatestFfmpegRelease } from '../lib/ffmpeg-manager.js';
 import { fileDownload } from '../lib/file-download.js';
 import { formatOptions } from '../lib/format-options.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
@@ -24,11 +15,12 @@ import { getLang, LANG_CODES, t } from '../lib/i18n.js';
 import { initProxy } from '../lib/init-proxy.js';
 import { m3u8DLStop, m3u8Download } from '../lib/m3u8-download.js';
 import { sendNotification } from '../lib/notifier.js';
-import { checkFileExists, clearFfmpegTestCache, headersToText, logger, resolveHeaders } from '../lib/utils.js';
-import type { CacheCleanupResult, FfmpegProgress, ServerConfig, ServerInfo, StorageUsage, TaskItem } from '../types/contract.js';
+import { checkFileExists, headersToText, logger, resolveHeaders } from '../lib/utils.js';
+import type { CacheCleanupResult, ServerConfig, ServerInfo, StorageUsage, TaskItem } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
 import { getYtDlpVersion } from '../video-parser/parsers/ytdlp-parser.js';
+import { FfmpegManager } from './ffmpeg-manager.js';
 import { SubscriptionManager } from './subscription-manager.js';
 
 interface DLServerOptions {
@@ -114,20 +106,6 @@ function getLocalAccessUrls(port: number) {
     .map(address => `http://${address}:${port}`);
 }
 
-/** 组装 ffmpeg 下载源：自定义加速前缀优先，其后为内置镜像与官方源。返回的 url 已按 release 展开。 */
-function resolveFfmpegSources(
-  mirrorPrefix: string,
-  release = FFMPEG_RELEASE,
-  selectedId?: string
-): Array<{ id: string; label: string; url: string }> {
-  const custom = getCustomMirrorSource(mirrorPrefix);
-  const all = [...(custom ? [custom] : []), ...FFMPEG_SOURCES];
-  const ordered = selectedId
-    ? [all.find(source => source.id === selectedId), ...all.filter(source => source.id !== selectedId)].filter(Boolean)
-    : all;
-  return ordered.map(source => ({ ...source, url: buildSourceUrl(source, release) }));
-}
-
 let processGuardInstalled = false;
 
 /**
@@ -207,24 +185,31 @@ export class DLServer {
   };
   /** 下载任务缓存 */
   private dlCache = new Map<string, CacheItem>();
-  /** ffmpeg 按需下载状态 */
-  private ffmpegDownloading = false;
-  private ffmpegAbortController: AbortController | null = null;
   private subscriptionManager: SubscriptionManager;
-  /** ffmpeg 有效路径解析缓存：key 为配置的 ffmpegPath，避免每个下载任务重复探测 */
-  private ffmpegBinCache = new Map<string, string>();
   /** 手动与定时清理共享同一任务，避免并发扫描和重复删除 */
   private cacheCleanupPromise: Promise<CacheCleanupResult> | null = null;
   /** 正在下载的任务数量 */
   private get downloading() {
     return Array.from(this.dlCache.values()).filter(item => item.status === 'resume').length;
   }
+  /** ffmpeg 的按需安装与可用性探测 */
+  private ffmpegManager: FfmpegManager;
   constructor(opts: DLServerOptions = {}) {
     opts = Object.assign(this.options, opts);
     opts.cacheDir = resolve(opts.cacheDir);
     if (!opts.configPath) opts.configPath = resolve(opts.cacheDir, 'config.json');
 
     if (opts.token) opts.token = md5(opts.token.trim()).slice(0, 8);
+    this.ffmpegManager = new FfmpegManager({
+      cacheDir: opts.cacheDir,
+      getConfiguredPath: () => this.cfg.dlOptions.ffmpegPath || '',
+      getMirrorPrefix: () => this.cfg.webOptions.ffmpegMirrorPrefix || '',
+      onInstalled: async path => {
+        await this.saveConfig({ ffmpegPath: path } as M3u8DLOptions);
+      },
+      onStatus: status => this.wsSend('ffmpegStatus', status),
+      onProgress: progress => this.wsSend('ffmpegProgress', progress),
+    });
     installProcessGuard();
     process.on('exit', () => this.flushCacheSync());
     process.once('SIGINT', () => {
@@ -247,6 +232,9 @@ export class DLServer {
 
     await this.loadConfig();
     if (this.cfg.dlOptions.debug) logger.updateOptions({ levelType: 'debug' });
+    // 加载外部解析器插件：CLI 由 commander 的 preAction 钩子加载，服务端必须显式加载，
+    // 否则 WebUI 提交的任务无法命中外部解析器
+    await this.loadParserPlugins();
     await this.loadCache();
     this.subscriptionManager = new SubscriptionManager({
       filePath: resolve(this.options.cacheDir, 'subscriptions.json'),
@@ -279,6 +267,40 @@ export class DLServer {
 
     // 初始化 global-agent 代理
     initProxy(this.cfg.dlOptions);
+  }
+
+  /**
+   * 外部解析器插件来源。
+   *
+   * 环境变量 M3U8DL_PARSER_PLUGINS（逗号分隔）是文档化的入口，
+   * config.json 中的 dlOptions.parserPlugin 作为补充，二者会合并去重。
+   */
+  private parserPluginSpecifiers(): string[] {
+    const fromEnv = (process.env.M3U8DL_PARSER_PLUGINS || '').split(',');
+    const fromConfig = this.cfg.dlOptions.parserPlugin;
+    const fromConfigList = Array.isArray(fromConfig) ? fromConfig : String(fromConfig || '').split(',');
+    return [...new Set([...fromEnv, ...fromConfigList].map(item => String(item).trim()).filter(Boolean))];
+  }
+
+  /**
+   * 加载外部解析器插件。
+   *
+   * 插件加载失败只记录日志，不影响服务启动（未配置插件时不做任何处理）。
+   */
+  private async loadParserPlugins() {
+    const specifiers = this.parserPluginSpecifiers();
+    if (!specifiers.length) return;
+
+    const lang = getLang();
+    try {
+      const results = await VideoParser.loadPlugins(specifiers);
+      for (const result of results) {
+        if (result.loaded) logger.info(t('parser.plugin.loaded', lang, { name: result.name, specifier: result.specifier }));
+        else logger.error(t('parser.plugin.loadFailed', lang, { specifier: result.specifier, error: result.error }));
+      }
+    } catch (error) {
+      logger.error('[parser] 加载解析器插件失败:', (error as Error)?.message || error);
+    }
   }
   private async loadCache() {
     const cacheFile = resolve(this.options.cacheDir, 'cache.json');
@@ -802,6 +824,8 @@ export class DLServer {
 
       item.endTime = Date.now();
       item.errmsg = r.errmsg;
+      // 非致命告警：可选步骤失败（如缺少 ffmpeg 未能合并外挂音轨），不影响任务成功状态
+      item.warnings = r.warnings;
       item.status = r.isExist ? 'done' : r.errmsg ? 'error' : 'done';
       logger.info('Download complete:', item.status, red(r.errmsg), gray(url), cyan(r.filepath));
 
@@ -868,32 +892,22 @@ export class DLServer {
   }
   /** 当前 ffmpeg 检测状态（配置路径优先，其次托管路径，最后系统 PATH） */
   private currentFfmpegStatus() {
-    return probeFfmpegStatus(this.cfg.dlOptions.ffmpegPath || '', this.options.cacheDir);
+    return this.ffmpegManager.status;
   }
 
   /** 解析最终生效的 ffmpeg 路径：命中缓存时不再重复起子进程探测 */
   private resolveFfmpegBin(configured: string) {
-    const key = configured || '';
-    if (this.ffmpegBinCache.has(key)) return this.ffmpegBinCache.get(key);
-    const status = probeFfmpegStatus(key, this.options.cacheDir);
-    const bin = status.available ? status.path : '';
-    this.ffmpegBinCache.set(key, bin);
-    return bin;
+    return this.ffmpegManager.resolveBin(configured);
   }
 
   /** 配置或安装变化后清除 ffmpeg 相关缓存 */
   private invalidateFfmpegCache() {
-    clearFfmpegTestCache();
-    this.ffmpegBinCache.clear();
+    this.ffmpegManager.invalidateCache();
   }
 
   /** 下载源：自定义加速前缀优先，其后为内置镜像与官方源 */
   private ffmpegSources() {
-    return resolveFfmpegSources(this.cfg.webOptions.ffmpegMirrorPrefix);
-  }
-
-  private broadcastFfmpegProgress(progress: FfmpegProgress) {
-    this.wsSend('ffmpegProgress', progress);
+    return this.ffmpegManager.sources;
   }
 
   private getLangFromRequest(req: Request): string {
@@ -938,7 +952,24 @@ export class DLServer {
       if (client.readyState === 1) client.send(JSON.stringify({ type, data }));
     });
   }
+  /**
+   * 注册全部 REST 路由。
+   *
+   * 按功能域拆成多个注册方法，避免单个方法膨胀到无法维护；
+   * 新增路由请放进语义最接近的那一个。
+   */
   private initRouters() {
+    this.registerBaseRouters();
+    this.registerStorageRouters();
+    this.registerSearchRouters();
+    this.registerSubscriptionRouters();
+    this.registerFfmpegRouters();
+    this.registerTaskRouters();
+    this.registerLocalRouters();
+  }
+
+  /** 健康检查与服务端配置 */
+  private registerBaseRouters() {
     const { app } = this;
 
     app.get('/healthcheck', (_req, res) => {
@@ -962,6 +993,11 @@ export class DLServer {
     app.get('/api/config', (_req, res) => {
       res.json({ code: 0, data: { ...this.cfg.dlOptions, ...this.cfg.webOptions, headers: headersToText(this.cfg.dlOptions.headers) } });
     });
+  }
+
+  /** 磁盘用量统计与过期缓存清理 */
+  private registerStorageRouters() {
+    const { app } = this;
 
     app.get('/api/storage', async (_req, res) => {
       const lang = this.getLangFromRequest(_req);
@@ -997,6 +1033,11 @@ export class DLServer {
         res.status(500).json({ code: 1, message: (error as Error).message });
       }
     });
+  }
+
+  /** 采集站搜索、通知测试与 yt-dlp 状态 */
+  private registerSearchRouters() {
+    const { app } = this;
 
     app.post('/api/notify/test', async (req, res) => {
       const lang = this.getLangFromRequest(req);
@@ -1041,6 +1082,11 @@ export class DLServer {
         res.json({ code: 0, data: { available: false, version: '', path } });
       }
     });
+  }
+
+  /** 播放页订阅：列表、增删改与手动检查 */
+  private registerSubscriptionRouters() {
+    const { app } = this;
 
     app.get('/api/subscriptions', (_req, res) => {
       res.json({ code: 0, data: this.subscriptionManager.list() });
@@ -1060,8 +1106,9 @@ export class DLServer {
       }
     });
     app.delete('/api/subscriptions/:id', (req, res) => {
+      const lang = this.getLangFromRequest(req);
       const removed = this.subscriptionManager.remove(req.params.id);
-      res.json({ code: removed ? 0 : 1, message: removed ? undefined : '订阅不存在' });
+      res.json({ code: removed ? 0 : 1, message: removed ? undefined : t('subscription.notFound', lang) });
     });
     app.post('/api/subscriptions/:id/check', async (req, res) => {
       try {
@@ -1071,8 +1118,12 @@ export class DLServer {
         res.status(400).json({ code: 1, message: (error as Error).message });
       }
     });
+  }
 
-    // ffmpeg 按需安装：状态、下载源、版本、路径校验、下载与取消
+  /** ffmpeg 按需安装：状态、下载源、版本、路径校验、下载与取消 */
+  private registerFfmpegRouters() {
+    const { app } = this;
+
     app.get('/api/ffmpeg/status', (_req, res) => {
       res.json({ code: 0, data: this.currentFfmpegStatus() });
     });
@@ -1108,67 +1159,31 @@ export class DLServer {
 
     app.post('/api/ffmpeg/download', async (req, res) => {
       const lang = this.getLangFromRequest(req);
-      if (this.ffmpegDownloading) {
+      if (this.ffmpegManager.isDownloading) {
         res.status(400).json({ code: 1, message: t('api.error.ffmpegBusy', lang) });
         return;
       }
 
       const body = req.body as { sourceId?: string; url?: string; release?: string };
-      const release = body.release && /^b?[\d.]+$/.test(body.release) ? body.release : FFMPEG_RELEASE;
-      let candidates: Array<{ id: string; label: string; url: string }> = [];
-
       try {
-        if (body.url?.trim()) {
-          candidates = [{ id: 'custom', label: 'custom', url: body.url.trim() }];
-        } else {
-          candidates = resolveFfmpegSources(this.cfg.webOptions.ffmpegMirrorPrefix, release, body.sourceId);
-        }
+        // 下载在后台进行，立即返回；进度与结果经 WebSocket 广播
+        this.ffmpegManager.startDownload(body, lang);
       } catch (error) {
         res.status(400).json({ code: 1, message: (error as Error).message });
         return;
       }
-
-      const controller = new AbortController();
-      this.ffmpegDownloading = true;
-      this.ffmpegAbortController = controller;
-      const targetPath = getManagedFfmpegPath(this.options.cacheDir);
       res.json({ code: 0, message: t('api.success.ffmpegDownloadStarted', lang) });
-
-      void (async () => {
-        let lastError = '';
-        try {
-          for (const candidate of candidates) {
-            if (controller.signal.aborted) break;
-            try {
-              this.invalidateFfmpegCache();
-              await downloadFfmpeg({
-                url: candidate.url,
-                targetPath,
-                signal: controller.signal,
-                onProgress: progress => this.broadcastFfmpegProgress({ ...progress, source: candidate.label }),
-              });
-              await this.saveConfig({ ffmpegPath: targetPath } as M3u8DLOptions);
-              this.wsSend('ffmpegStatus', this.currentFfmpegStatus());
-              return;
-            } catch (error) {
-              lastError = (error as Error).message || String(error);
-              logger.warn(`[ffmpeg] 下载源 ${candidate.id} 失败:`, lastError);
-            }
-          }
-
-          const message = controller.signal.aborted ? t('api.error.ffmpegCanceled', lang) : lastError;
-          this.broadcastFfmpegProgress({ status: 'error', percent: 0, downloaded: 0, size: 0, speed: 0, message });
-        } finally {
-          this.ffmpegDownloading = false;
-          this.ffmpegAbortController = null;
-        }
-      })();
     });
 
     app.post('/api/ffmpeg/cancel', (_req, res) => {
-      if (this.ffmpegDownloading) this.ffmpegAbortController?.abort();
+      this.ffmpegManager.cancel();
       res.json({ code: 0 });
     });
+  }
+
+  /** 下载任务与队列：列表、队列状态、清队列、下载、暂停、恢复、删除、重命名 */
+  private registerTaskRouters() {
+    const { app } = this;
 
     // API to get all download progress
     app.get('/api/tasks', (_req, res) => {
@@ -1233,6 +1248,8 @@ export class DLServer {
         let failedCount = 0;
         let firstError = '';
         const downloadList: Array<{ url: string; options: M3u8DLOptions }> = [];
+        // 与 CLI 批量下载（m3u8-batch-download.ts）保持一致：集号在整个提交列表内连续递增
+        let episodeOffset = 0;
 
         for (const item of list) {
           const { url, ...options } = item;
@@ -1241,17 +1258,14 @@ export class DLServer {
           try {
             const headers = resolveHeaders(options.headers, this.cfg.dlOptions.headers);
             const sources = await VideoParser.expand(url, headers, options.bilibiliPages);
-            for (const [sourceIndex, source] of sources.entries()) {
-              const taskOptions: M3u8DLOptions = { ...options };
-              if (sources.length > 1 && taskOptions.filename) {
-                const ext = extname(taskOptions.filename);
-                const name = ext ? taskOptions.filename.slice(0, -ext.length) : taskOptions.filename;
-                taskOptions.filename = `${name}-${sourceIndex + 1}${ext}`;
-              }
-              if (sources.length > 1 && taskOptions.library?.episode != null) {
-                taskOptions.library = { ...taskOptions.library, episode: Number(taskOptions.library.episode) + sourceIndex };
-              }
+            for (const source of sources) {
+              const taskOptions = applyEpisodeNumbering(options, {
+                totalUrls: list.length,
+                totalSources: sources.length,
+                offset: episodeOffset,
+              });
               downloadList.push({ url: source.url, options: taskOptions });
+              episodeOffset++;
             }
           } catch (error) {
             failedCount++;
@@ -1536,6 +1550,11 @@ export class DLServer {
         res.json({ code: 1006, message: t('api.error.renameFailed', lang, { error: (error as Error).message }) });
       }
     });
+  }
+
+  /** 边下边播的本地文件服务与网页嗅探 */
+  private registerLocalRouters() {
+    const { app } = this;
 
     app.get(/^\/localplay\/(.*)$/, async (req, res) => {
       let filepath = decodeURIComponent(req.params[0]);

@@ -61,14 +61,20 @@ export async function fileDownload(u: string, opts: M3u8DLOptions): Promise<M3u8
   };
   const headers = { referer: new URL(url).origin, ...formatHeaders(options.headers) };
 
-  const downloadLimited = async () => {
+  /** 目标文件已存在且未开启强制下载时，直接视为已完成 */
+  const resolveExistingFile = () => {
     const filepath = stats.localVideo;
-    if (existsSync(filepath) && !options.force) {
-      const size = statSync(filepath).size;
-      reportProgress({ size, downloaded: size, percent: 100, speed: 0 });
-      return { filepath, size, isExist: true };
-    }
+    if (!existsSync(filepath) || options.force) return undefined;
+    const size = statSync(filepath).size;
+    reportProgress({ size, downloaded: size, percent: 100, speed: 0 });
+    return { filepath, size, isExist: true };
+  };
 
+  const downloadLimited = async () => {
+    const existing = resolveExistingFile();
+    if (existing) return existing;
+
+    const filepath = stats.localVideo;
     const { res } = await request.req(url, null, { headers, rejectUnauthorized: false }, false);
     if (!isOkStatus(res.statusCode)) {
       res.resume();
