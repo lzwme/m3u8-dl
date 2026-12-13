@@ -3,6 +3,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { mkdirp } from '@lzwme/fe-utils';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
+import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
 import type { Subscription, SubscriptionCheckResult } from '../types/contract.js';
 import type { M3u8DLOptions } from '../types/m3u8.js';
@@ -48,7 +49,7 @@ export class SubscriptionManager {
 
   add(input: SubscriptionInput) {
     const url = input.url?.trim();
-    if (!/^https?:\/\//i.test(url || '')) throw new Error('订阅地址必须是 HTTP/HTTPS URL');
+    if (!/^https?:\/\//i.test(url || '')) throw new Error(t('subscription.urlInvalid', getLang()));
     const now = Date.now();
     const item: Subscription = {
       id: randomUUID(),
@@ -68,9 +69,9 @@ export class SubscriptionManager {
 
   update(id: string, input: SubscriptionInput) {
     const item = this.items.get(id);
-    if (!item) throw new Error('订阅不存在');
+    if (!item) throw new Error(t('subscription.notFound', getLang()));
     if (input.url && input.url !== item.url) {
-      if (!/^https?:\/\//i.test(input.url)) throw new Error('订阅地址必须是 HTTP/HTTPS URL');
+      if (!/^https?:\/\//i.test(input.url)) throw new Error(t('subscription.urlInvalid', getLang()));
       item.url = input.url.trim();
       item.knownUrls = [];
     }
@@ -91,8 +92,8 @@ export class SubscriptionManager {
 
   async check(id: string): Promise<SubscriptionCheckResult> {
     const item = this.items.get(id);
-    if (!item) throw new Error('订阅不存在');
-    if (this.scanning.has(id)) throw new Error('该订阅正在扫描中');
+    if (!item) throw new Error(t('subscription.notFound', getLang()));
+    if (this.scanning.has(id)) throw new Error(t('subscription.scanning', getLang()));
     this.scanning.add(id);
 
     try {

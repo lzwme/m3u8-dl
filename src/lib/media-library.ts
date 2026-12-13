@@ -2,6 +2,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { M3u8DLOptions, M3u8DLResult } from '../types/m3u8.js';
 import { VIDEO_EXT_RE } from './container.js';
+import { getLang, t } from './i18n.js';
 import { logger } from './utils.js';
 
 function positiveInteger(value: unknown, fallback: number) {
@@ -38,7 +39,7 @@ export function applyMediaLibraryOptions(options: M3u8DLOptions) {
   const unknownToken = template
     .match(/\{[^{}]+\}/g)
     ?.find(token => !/^\{(series|season|episode|title|year|author)(?::\d+)?\}$/.test(token));
-  if (unknownToken) throw new Error(`未知媒体库命名变量: ${unknownToken}`);
+  if (unknownToken) throw new Error(t('library.unknownToken', getLang(), { token: unknownToken }));
 
   const values = {
     series: safePathPart(library.series),
@@ -57,10 +58,10 @@ export function applyMediaLibraryOptions(options: M3u8DLOptions) {
   );
 
   const normalized = rendered.replaceAll('\\', '/');
-  if (!normalized || /^(?:[a-z]:\/|\/)/i.test(normalized)) throw new Error('媒体库命名模板必须生成相对路径');
+  if (!normalized || /^(?:[a-z]:\/|\/)/i.test(normalized)) throw new Error(t('library.templateMustBeRelative', getLang()));
   const parts = normalized.split('/').filter(part => part && part !== '.');
-  if (!parts.length) throw new Error('媒体库命名模板必须生成文件名');
-  if (parts.some(part => part === '..')) throw new Error('媒体库命名模板不能包含 .. 路径段');
+  if (!parts.length) throw new Error(t('library.templateMustHaveFilename', getLang()));
+  if (parts.some(part => part === '..')) throw new Error(t('library.templateNoParentSegment', getLang()));
 
   const filename = parts.join('/');
   options.filename = VIDEO_EXT_RE.test(filename) ? filename : `${filename}${ext || '.mp4'}`;

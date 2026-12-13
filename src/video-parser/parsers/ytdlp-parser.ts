@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { getLang, t } from '../../lib/i18n.js';
 import type { ApiResponse, VideoInfo } from '../../types/index.js';
 import { BaseParser } from './base-parser.js';
 
@@ -44,10 +45,11 @@ export class YtDlpParser extends BaseParser {
     headers: Record<string, string> = {},
     executable = process.env.DS_YTDLP_PATH || process.env.YTDLP_PATH || 'yt-dlp'
   ): Promise<ApiResponse<VideoInfo>> {
+    const lang = getLang();
     try {
       await getYtDlpVersion(executable);
     } catch {
-      return YtDlpParser.error(503, `未检测到 yt-dlp，请安装后重试，或配置 ytDlpPath（当前：${executable}）`);
+      return YtDlpParser.error(503, t('ytdlp.notFound', lang, { executable }));
     }
 
     const headerArgs = Object.entries(headers)
@@ -73,7 +75,7 @@ export class YtDlpParser extends BaseParser {
       const video = requested.find(item => item.url && item.vcodec !== 'none');
       const audio = requested.find(item => item.url && item.acodec !== 'none');
       const videoUrl = video?.url || info.url;
-      if (!videoUrl) return YtDlpParser.error(500, stderr || 'yt-dlp 未返回可下载地址');
+      if (!videoUrl) return YtDlpParser.error(500, stderr || t('ytdlp.noUrl', lang));
 
       return YtDlpParser.success<VideoInfo>({
         url: videoUrl,
@@ -88,7 +90,7 @@ export class YtDlpParser extends BaseParser {
       });
     } catch (error) {
       const detail = (error as Error & { stderr?: string }).stderr || (error as Error).message;
-      return YtDlpParser.error(500, `yt-dlp 解析失败: ${detail}`);
+      return YtDlpParser.error(500, t('ytdlp.parseFailed', lang, { detail }));
     }
   }
 }
