@@ -1,6 +1,8 @@
 # AGENTS.md
 
-本文件为 AI Agent 操作本仓库（`@lzwme/m3u8-dl`）提供指引。内容优先写**规则与实践**（稳定、必须遵守），而非逐步骤的内部快照——后者易随代码演进而失效。定位实现细节请用 CodeGraph。
+本文件为 AI Agent 操作本仓库（`@lzwme/m3u8-dl`）提供指引。
+
+**只写规则与不变量，不写会腐的快照。** 路由清单、页面数量、依赖版本、导出的类型列表这类信息一律以代码为准，用 CodeGraph 或 grep 定位；把它们抄进本文件只会制造「文档说 A、代码是 B」的误导。凡是本文件没有的，一律以代码为准。
 
 ## 常用命令
 
@@ -9,61 +11,68 @@
 - **编译 SDK**：`pnpm build:cjs` — `src/**` → `cjs/`（CommonJS + d.ts）。改 `src/` 后必须重编译，CLI 与前端代理都加载 `cjs/` 产物。
 - **全量构建**：`pnpm build` = `clean` → `build:cjs` → `build:frontend` → `build:capture`。前端输出到根 `client/`，油猴脚本输出到 `client/m3u8-capture.user.js`。
 - **检查/格式化**：`pnpm lint`（根包 Biome）、`pnpm lint:all`（根 + capture + frontend）、`pnpm format`、`pnpm fix`、`pnpm fix:all`。
-- **清理/发布/文档**：`pnpm clean`（依赖 `flh`）、`pnpm release`（build + standard-version）、`pnpm doc`（typedoc → `docs/`）。
+- **测试**：`pnpm test` = lint + 类型检查 + 单元测试。单元测试用 Node 内置 `node:test`，经 `tsx` 加载 TypeScript 源码，单跑用 `pnpm test:unit`，只看类型用 `pnpm typecheck`。测试文件放 `test/*.test.ts`（`tsconfig.test.json` 与测试 glob 都只认这个后缀；`node --test test/` 会把目录下的其它文件也当成用例，不要用目录模式）。`test/test-video-parser.ts` 是与当前 API 失同步的遗留脚本，已被排除在测试、类型检查与 lint 之外。
+- **清理/发布/文档**：`pnpm clean`（依赖 `flh`）、`pnpm release`（build + standard-version）、`pnpm doc`（typedoc → `docs/api`，并构建 portal）。
 - **CLI 调试**：`node bin/m3u8dl.js <url> --debug`、`node bin/m3u8dl.js server -p 6600 -t <token>`、`node bin/m3u8dl.js search -u <采集站api>`。
-- **测试**：无单测框架，`pnpm test` 实际等于 `lint:all`。`test/test-video-parser.ts` 是遗留手动脚本，未被 tsconfig include 且签名已失同步，需自行用 `tsx` 运行并修正。
 
 ## 架构
 
 ### Monorepo
 
-根包是核心 SDK + CLI（`main: cjs/index.js`，bin `m3u8dl`）。`packages/*`：`frontend`（Vue 3 + Pinia + Router + vue-i18n + Tailwind v4 + Vite）、`m3u8-capture`（油猴脚本，IIFE 单文件）、`portal`（静态着陆页）、`m3u8dl-app`（Electron）、`m3u8dl-electrobun` 与 `ai-agent`（非活跃）。
+根包是核心 SDK + CLI（`main: cjs/index.js`，bin `m3u8dl`）。`packages/*`：`frontend`（Vue 3 SPA）、`m3u8-capture`（油猴脚本，IIFE 单文件）、`portal`（落地页 SPA）、`m3u8dl-app`（Electron）、`ai-agent`（仅 skills 文档，无构建产物）。
 
-关键约定：**根 `client/` 同时是前端产物目录和后端 Express 静态目录**（`express.static(resolve(__dirname,'../../client'))`），所以 `build:frontend` 之后后端才服务到新 UI。
+关键约定：**根 `client/` 同时是前端产物目录和后端 Express 静态目录**，所以 `build:frontend` 之后后端才服务到新 UI。
 
 ### 编译布局
 
-源码只有 `src/`，产物 `cjs/`（target ESNext、module Node16、strict 但 `strictNullChecks:false`），文件名一一对应。`tsconfig.cjs.json` 是唯一编译入口。因 module 为 Node16，**源码内相对 import 必须写 `.js` 扩展名**（如 `from '../types/m3u8.js'`），tsc 会映射到同名 `.ts`；写成 `.ts` 或无扩展名都会失败——最易踩的坑。
+源码只有 `src/`，产物 `cjs/`（target ESNext、module Node16、strict 但 `strictNullChecks:false`），文件名一一对应。`tsconfig.cjs.json` 是唯一编译入口。
+
+根 `package.json` 无 `"type": "module"`，产物是 CommonJS，因此 Node16 解析下相对 import 写不写扩展名都能编译（仓库中两种写法并存）。**显式写 `.ts` 扩展名必然报错**；若将来产出 ESM 构建，相对 import 必须补 `.js` 扩展名。
 
 ### 下载核心链路
 
-`src/lib/m3u8-download.ts` 的 `m3u8Download(url, options)` 是主入口：`formatOptions` 规范化参数 → `parseM3U8`（基于 `m3u8-parser`，master 列表取 BANDWIDTH 最大子流，`ignoreSegments` 过滤）→ `WorkerPool`（`worker_threads`，worker 内 `ts-download.ts` 完成 AES-128 解密与**断点续传**：`existsSync(tsOut)` 即跳过）→ 失败分片延迟重投（上限 3 次）→ 全部完成后 `m3u8Convert` 合并（无 ffmpeg 时退化为顺序拼接 `.ts`）→ 按 `delCache` 删缓存。
+`src/lib/m3u8-download.ts` 的 `m3u8Download(url, options)` 是主入口：`formatOptions` 规范化参数 → `parseM3U8` 解析播放列表 → `WorkerPool`（`worker_threads`，worker 内 `ts-download.ts` 完成 AES-128 解密与**断点续传**：已存在且大小一致的分片直接跳过）→ 失败分片延迟重投（上限 3 次）→ 全部完成后 `m3u8Convert` 合并 → 按 `delCache` 删缓存。
 
-- **合并策略可插拔**：`m3u8-convert.ts` 的 merger 注册表（`support`/`merge`/`priority`）按容器类型（`ts` | `fmp4`）选择策略；新增封装格式用 `registerMerger` 扩展，勿在下载器里写分支。
+- **合并策略可插拔**：`m3u8-convert.ts` 的 merger 注册表（`support`/`merge`/`priority`）按容器类型（`ts` | `fmp4`）选择策略；新增封装格式用 `registerMerger` 扩展，**勿在下载器里写分支**。外挂音轨的合成也收敛在该模块（`muxExternalAudio`），下载器只做编排。
 - **maxFailedRatio**：分片下载存在失败时不直接失败，而是产出 `.partial` 文件（保留缓存以便续传补片）。默认 `0` 表示必须全部分片成功；`0 < v <= 1` 为允许的失败率阈值。
 - 边下边播：`lib/local-play.ts` 的 `toLocalM3u8` 用已落盘 ts 拼本地 m3u8，`localPlay` 起本地静态服务并跳转 `https://m3u8-player.lzw.me?url=...`。
-- 批量入口 `src/m3u8-batch-download.ts`：按 `options.type` 分派 `parser`→`VideoParser.download`、`file`→`fileDownload`、`web`→`getM3u8Urls` 嗅探、默认→`m3u8Download`；空闲 worker 多时 `preDownLoad()` 预取下一集。
-- 缓存布局：`<cacheDir>/<md5(url)>/` 下为 ts 片段、`info.json`、`ffconcat.txt`（成功后删）、`<urlMd5>.m3u8`；`<cacheDir>/` 根下为 `config.json`、`cache.json` 等服务端状态文件。
+- 批量入口 `src/m3u8-batch-download.ts`：按 `options.type` 分派（`parser`→`VideoParser.download`、`file`→`fileDownload`，其余→`m3u8Download`）；空闲 worker 多时 `preDownLoad()` 预取下一集。
+- 缓存布局：`<cacheDir>/<md5(url)>/` 下为分片、`info.json`、`ffconcat.txt`（成功后删）；`<cacheDir>/` 根下为 `config.json`、`cache.json` 等服务端状态文件。
 
 ### ffmpeg
 
-ffmpeg 是**可选组件**，按需获取，不随包发布（`packages/m3u8dl-app` 已移除 `ffmpeg-static` 依赖）。
+ffmpeg 是**可选组件**，按需获取，不随包发布。**不可用时只应让相关功能受限，绝不能让已经成功的下载被判为失败**。
 
-- **生效路径**：`options.ffmpegPath`（下载/解析/DASH 合并三处均取 `options.ffmpegPath || 'ffmpeg'`）→ 系统 `ffmpeg` 命令名。
-- **托管安装**：`src/lib/ffmpeg-manager.ts` 提供安装器——`getManagedFfmpegPath(cacheDir)` 返回 `~/.m3u8-dl/bin/ffmpeg[.exe]`，`downloadFfmpeg()` 流式下载 .gz 并解压，`getFfmpegStatus()` 按 **configured → managed → system** 顺序探测可用二进制。
-- **新增 ffmpeg 相关能力时**：探测走 `isSupportFfmpeg`（`src/lib/utils.ts`，带缓存）；安装/改路径后必须 `clearFfmpegTestCache()`，否则进程内仍认为不可用。
+- 所有 ffmpeg 调用统一取 `options.ffmpegPath || 'ffmpeg'`；探测走 `isSupportFfmpeg`（`src/lib/utils.ts`，带缓存），安装或改路径后必须 `clearFfmpegTestCache()`。
+- 按需安装与探测在 `src/lib/ffmpeg-manager.ts`；服务端的封装在 `src/server/ffmpeg-manager.ts`（`FfmpegManager`），负责状态、下载源、下载、取消与广播。
+- 探测顺序是 **configured → managed → system**，托管目录由 `cacheDir` 推导（`<cacheDir>/../bin`），不是固定的 `~/.m3u8-dl/bin`。
+- 下载 ffmpeg **必须用 GET**：镜像站对 HEAD 返回 404，不要改回 fe-utils 的 `download()`。
 - 不再依赖 `ffmpeg-static` 包；README/示例中也不得再引导用户使用它。
 
-### 服务端（`src/server/download-server.ts`）
+### 服务端（`src/server/`）
 
 `DLServer` = Express 5 + `ws`，默认端口 6600，缓存目录 `~/.m3u8-dl/cache`。
 
-- **路由与广播**：所有 REST 路由集中在 `initRouters()`（`/healthcheck`、`/api/config`、`/api/tasks`、`/api/queue/*`、`/api/download|pause|resume|delete|rename|getM3u8Urls`、`/localplay/*`、`/api/ffmpeg/*`）。新增下载以外的能力时，路由加在 `initRouters()`，需要主动推送的状态经 `wsSend(type, data)` 广播；WS 鉴权失败 `close(1008)`。
+- **路由与广播**：REST 路由**按功能域**注册在 `initRouters()` 调用的各个 `registerXRouters` 方法里（`registerBaseRouters` / `registerStorageRouters` / `registerSearchRouters` / `registerSubscriptionRouters` / `registerFfmpegRouters` / `registerTaskRouters` / `registerLocalRouters`）。新增路由请放进语义最接近的那一个，不要新开方法。需要主动推送的状态经 `wsSend(type, data)` 广播；WS 鉴权失败 `close(1008)`。
 - **鉴权与文件访问**：token 比对 `md5(token).slice(0,8)`；`limitFileAccess` 限制 `/localplay` 仅可读 cacheDir/saveDir。
 - **持久化**：`config.json`（`webOptions` + `dlOptions`，载入时 `assign` 合并）与 `cache.json`（`[url, CacheItem][]`，`resume→pause`，防抖 1s 落盘，`immediate` 跳过窗口）。并发上限 `webOptions.maxDownloads`。
-- **环境变量**：在 `DLServer.options` 与 `cfg.dlOptions`/`cfg.webOptions` 的默认值中读取（如 `DS_PORT`、`DS_SECRET`、`DS_SAVE_DIR`、`DS_CACHE_DIR`、`DS_CACHE_RETENTION_DAYS`、`DS_FFMPEG_PATH`、`DS_FFMPEG_MIRROR_PREFIX`、`DS_DEBUG`、`DS_PROXY_*`、`DS_LIMTE_FILE_ACCESS`——注意 `LIMTE` 为原样拼写）。新增环境变量时同步在此登记。
+- **环境变量**：在 `DLServer.options` 与 `cfg.dlOptions`/`cfg.webOptions` 的默认值中读取，命名以 `DS_` 为主。**新增环境变量时必须同步登记到本清单**，并在代码里用同一个常量来源。已知例外：`M3U8DL_PARSER_PLUGINS`（解析器插件）、`YTDLP_PATH`（`DS_YTDLP_PATH` 的别名）、`DS_TOKEN`（`DS_SECRET` 的别名）、`DS_LIMTE_FILE_ACCESS`（`LIMTE` 是原样拼写的历史遗留，勿"修正"）。
 
 ### CLI（`src/cli.ts`）
 
-commander v12。主命令收多个 url → `m3u8BatchDownload`；子命令 `server`、`search|s`（`lib/video-search.ts` + `lib/search-api/`，enquirer 交互）、`info`（打印 `VideoParser.parse` 结果）。`getOptions()` 统一处理 `--lang`、`--debug/--silent`。
+commander。主命令收多个 url → `m3u8BatchDownload`；子命令 `server`、`search|s`（`lib/video-search.ts` + `lib/search-api/`，enquirer 交互）、`info`（打印 `VideoParser.parse` 结果）。`getOptions()` 统一处理 `--lang`、`--debug/--silent`。
 
 ### 视频解析（`src/video-parser/`）
 
-`BaseParser` 提供静态 `success/error` 与默认 `parse(url, headers)`；实现有 `douyin-parser.ts`、`weibo-parser.ts`（需 cookie）、`pipixia-parser.ts`、`bilibili-parser.ts`。`VideoParser` 用静态注册表 `platforms`（hostname 去 `www.` 后 `includes` 匹配，兜底 `**`）分发，`download()` 得直链后走 `fileDownload`；存在 `audioUrl` 时走 `dashDownload`。
+`BaseParser` 提供静态 `success/error` 与默认 `parse(url, headers)`；实现有 `douyin-parser.ts`、`weibo-parser.ts`（需 cookie）、`pipixia-parser.ts`、`bilibili-parser.ts`、`ytdlp-parser.ts`。`VideoParser` 用静态注册表 `platforms`（hostname 去 `www.` 后 `includes` 匹配，兜底 `**`）分发。
 
 解析器可通过 `headers` 拿到用户自定义请求头（CLI `-H` / WebUI Custom Header），`VideoParser.download()` 与 `formatOptions()` 都会把 `options.headers` 透传给 `parse()`——**cookie 必须靠这条链路传到解析器**，否则取不到高清地址。
 
-#### B 站解析（`src/video-parser/parsers/bilibili/`）
+- **yt-dlp 兜底**：未知平台、以及任一内置解析器失败时都会回落到 yt-dlp（`ytDlpPath` / `DS_YTDLP_PATH`）。yt-dlp 返回 `.m3u8` 时必须交回 `m3u8Download`，不能走 `fileDownload`。
+- **外部解析器插件**：`VideoParser.registerPlugin()` / `VideoParser.loadPlugins()`，入口是 CLI `--parser-plugin` 与环境变量 `M3U8DL_PARSER_PLUGINS`；`unknown` 与 `**` 是保留的平台名。**服务端也必须加载插件**，否则 WebUI 提交的任务到不了外部解析器。
+- **B 站列表**：`resolveListTarget()` 支持收藏夹、稍后再看、UP 主空间投稿列表（`space.bilibili.com/<mid>/video`）；空间投稿接口需要 WBI 签名与 `buvid3`/`dm_img_*` 风控参数，失败时要给出可读错误而不是裸 HTTP 412。`bilibiliPages` 选择器（`all` 或 `1,3-5`）对列表内每个视频分别生效。
+
+#### B 站取流
 
 - `wbi.ts`：WBI 签名。`nav` 接口取 `wbi_img` 的 img_key/sub_key → 64 位乱序表派生 mixin_key → 参数排序+过滤 `!'()*`+`wts` → MD5 得 `w_rid`。密钥有 1 小时缓存；B 站换密钥表时需同步更新 `MIXIN_KEY_ENC_TAB`。
 - `api.ts`：`view`（标题/分P/UP 主，免签名）、`playurl`（取流）。取流三级降级：**有 cookie → WBI 接口 DASH（画质最高）→ 免登录老接口 + `try_look=1` 的 DASH（实测可达 1080P）→ `fnval=1` 的 durl 单文件**。
@@ -77,16 +86,19 @@ commander v12。主命令收多个 url → `m3u8BatchDownload`；子命令 `serv
 
 ### 前端（`packages/frontend`）
 
-Vite 输出到根 `client/`（`emptyOutDir:false`），dev 代理 `/api`、`/ws`(ws:true)、`/localplay`、`/local`、`/m3u8-capture.user.js` → `http://localhost:6600`。路由 5 页：`/page/download`、`web-browser`、`completed`、`config`、`about`。
+Vite 输出到根 `client/`（`emptyOutDir:false`），dev 代理 `/api`、`/ws`(ws:true)、`/localplay`、`/local`、`/m3u8-capture.user.js` → `http://localhost:6600`。页面清单见 `src/router/index.ts`。
 
-Pinia：`config`、`tasks`、`server`、`ffmpeg`、`favorites`（纯 localStorage，未从 `stores/index.ts` 导出）。后端调用集中在 `src/utils/request.ts`（自动带 `authorization: localStorage.token` 与 `lang`）。WebSocket 在 `src/composables/useWebSocket.ts`，**模块级单例** `globalWs`，按 `type` 分发到 store；`1008` 触发 `PasswordDialog`。i18n 语言包 `src/i18n/locales/{zh-CN,en}.ts`，两层 key。
+Pinia store 见 `src/stores/`。后端调用集中在 `src/utils/request.ts`（自动带 `authorization: localStorage.token` 与 `lang`）。WebSocket 在 `src/composables/useWebSocket.ts`，**模块级单例** `globalWs`，按 `type` 分发到 store；`1008` 触发 `PasswordDialog`。i18n 语言包 `src/i18n/locales/{zh-CN,en}.ts`，两层 key。
+
+- **前端有独立的类型检查**：`pnpm -F @lzwme/m3u8-dl-frontend lint` 会跑 `vue-tsc --noEmit`。根 `biome lint` 只覆盖 `src/**/*.ts`，**改前端必须跑前端自己的 lint**，否则类型错误不会被 CI 发现。
+- **PWA 需要安全上下文**：Service Worker 与安装提示只在 `https` 或 `localhost` 下可用。移动端二维码给的是局域网 `http://<LAN-IP>`，不是安全上下文，因此拿不到安装提示——UI 必须如实说明，不要显示点了没反应的按钮。
 
 ### 前后端类型契约（`src/types/contract.ts`）
 
-服务端与 WebUI 的传输数据结构（`TaskItem`、`TaskStatus`、`TaskOptions`、`DownloadStats`、`QueueStatus`、`ServerInfo`、`ServerConfig`、`FfmpegSource`、`FfmpegStatus`、`FfmpegProgress`、`ApiResponse`）**只在此文件定义一次**，是唯一真相源：
+服务端与 WebUI 的传输数据结构**只在此文件定义一次**，是唯一真相源。类型清单以该文件为准。
 
 - 服务端：`download-server.ts` 直接引用；内部 `CacheItem` = `TaskItem` 去掉 `options`/`dlOptions` 后补上 `M3u8DLOptions` 版本，再加 `workPoll`、`current`。
-- WebUI：`import type { ... } from '@lzwme/m3u8-dl/contract'`，由 `packages/frontend/tsconfig.json` 的 `paths` 与 `vite.config.ts` 的 `alias` 共同映射到该源文件（`frontend` 通过 devDependency `workspace:*` 声明依赖）。前端 `src/types/*` 只做 re-export 与本地派生字段扩展（`DownloadTask.showName`、`ServerInfo.newVersion`）。
+- WebUI：`import type { ... } from '@lzwme/m3u8-dl/contract'`，由 `packages/frontend/tsconfig.json` 的 `paths` 与 `vite.config.ts` 的 `alias` 共同映射到该源文件（`frontend` 通过 devDependency `workspace:*` 声明依赖）。前端 `src/types/*` 只做 re-export 与本地派生字段扩展。
 
 **不要用 `package.json` 的 `exports` 暴露该契约**：TS 不接受 `exports` 中 `types` 指向 `.ts` 源文件（只接受 `.d.ts`），会静默跳过 exports 并退化为查找 `<pkg>/contract.ts` 而失败。若将来契约需要对外发布，须改为指向 `cjs/types/contract.d.ts`（代价是前端需先 `build:cjs`）。
 
@@ -94,12 +106,12 @@ Pinia：`config`、`tasks`、`server`、`ffmpeg`、`favorites`（纯 localStorag
 
 ## 约定
 
-- Biome 是唯一 lint/format 工具（根 `biome.json` 只 lint `src/**/*.ts`；`frontend`、`m3u8-capture` 各有配置）。`flh` 仍存在于 `lint:flh`/`clean`，但 `pnpm lint` 走 Biome。
-- 格式：单引号、分号、2 空格、行宽 140、LF、导入自动排序。
-- 国际化有两套且互相独立：CLI/后端用 `src/lib/i18n.ts` 的 `t(key, params)`（locale 在 `src/i18n/locales/`），WebUI 用 vue-i18n；新增文案两边都要加。
-- 通用工具优先用 `@lzwme/fe-utils`（`download`、`Barrier`、`formatByteSize`）；HTTP 请求/重试/ffmpeg 探测在 `src/lib/utils.ts`（`request`、`getRetry`、`logger`、`findFreePort`、`isSupportFfmpeg`）。
+- **失败与告警是两回事**：只有「下载本身失败」才写 `errmsg`（服务端据此把任务标为 `error`）。可选步骤失败——缺 ffmpeg 导致外挂音轨/字幕未合并、字幕未内嵌——必须走 `warnings` 通道（`utils.ts` 的 `addWarning`），否则 WebUI 会把已经成功的任务显示成失败。
+- **国际化有两套且互相独立**：CLI/后端用 `src/lib/i18n.ts` 的 `t(key, lang, params)`（locale 在 `src/i18n/locales/`），WebUI 用 vue-i18n（`packages/frontend/src/i18n/locales/`）。**新增用户可见文案时两边都要加**，且中英文都要有。
+- **同一业务规则只能有一份实现**：例如剧集编号由 `src/lib/episode-numbering.ts` 统一提供，CLI 批量下载与服务端 `/api/download` 共用；不要在两处各写一份再靠注释"保持一致"。
+- Biome 是唯一 lint/format 工具，格式细节以 `biome.json` 为准，不要在本文件复述。
+- 通用工具优先用 `@lzwme/fe-utils`（`download`、`Barrier`、`formatByteSize`）；HTTP 请求/重试/ffmpeg 探测在 `src/lib/utils.ts`（`request`、`getRetry`、`logger`、`isSupportFfmpeg`、`addWarning`）。新增 HTTP 调用请走 `utils.ts` 的统一封装，不要另起一套客户端。
 - 代理通过 `global-agent` 接入（`src/lib/init-proxy.ts`，模式 `custom|system|disabled`）。
-- 本文件避免罗列逐条路由、环境变量、逐步骤内部流程；这些以代码为准，用 CodeGraph 定位。规则/约定/易踩的坑才写在这里。
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph
