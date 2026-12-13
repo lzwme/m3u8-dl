@@ -134,7 +134,7 @@ async function checkSubscription(id: string) {
   try {
     const result = await post<SubscriptionCheckResult>(`/api/subscriptions/${id}/check`);
     if (result.code) toast({ text: result.message || t('subscriptions.checkFailed'), type: 'error' });
-    else toast({ text: t('subscriptions.checkResult', result.data || { found: 0, added: 0 }), type: 'success' });
+    else toast({ text: t('subscriptions.checkResult', { ...(result.data || { found: 0, added: 0 }) }), type: 'success' });
     await loadSubscriptions();
   } finally {
     checkingId.value = '';

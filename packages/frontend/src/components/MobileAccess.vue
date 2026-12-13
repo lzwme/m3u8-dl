@@ -49,11 +49,19 @@
         <div class="install-panel">
           <h4 class="text-sm font-semibold">{{ $t('about.pwaInstallTitle') }}</h4>
           <p v-if="pwaInstalled" class="field-hint install-status"><AppIcon icon="fa-check-circle" />{{ $t('about.pwaInstalled') }}</p>
-          <button v-else-if="pwaInstallAvailable" class="btn btn-primary w-fit" type="button" @click="install">
+          <button
+            v-else-if="pwaInstallAvailable && pwaInstallPossible"
+            class="btn btn-primary w-fit"
+            type="button"
+            @click="install"
+          >
             <AppIcon icon="fa-download" />{{ $t('about.pwaInstall') }}
           </button>
-          <p v-else class="field-hint">{{ $t('about.pwaInstallHint') }}</p>
-          <p v-if="!isSecureContext" class="field-hint">{{ $t('about.pwaSecureHint') }}</p>
+          <p v-else-if="pwaInstallPossible" class="field-hint">{{ $t('about.pwaInstallHint') }}</p>
+          <p v-else class="field-hint install-warning">
+            <AppIcon icon="fa-exclamation-triangle" />{{ $t('about.pwaInsecureContext') }}
+          </p>
+          <p v-if="!pwaSecureContext" class="field-hint">{{ $t('about.pwaSecureHint') }}</p>
           <p class="field-hint">{{ $t('about.pwaOfflineHint') }}</p>
         </div>
       </div>
@@ -67,13 +75,12 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useServerStore } from '@/stores/server';
 import { copyToClipboard } from '@/utils/clipboard';
-import { pwaInstallAvailable, pwaInstalled, pwaOnline, promptPwaInstall } from '@/utils/pwa';
+import { pwaInstallAvailable, pwaInstallPossible, pwaInstalled, pwaOnline, pwaSecureContext, promptPwaInstall } from '@/utils/pwa';
 import { toast } from '@/utils/toast';
 
 const { t } = useI18n();
 const serverStore = useServerStore();
 const selectedUrl = ref('');
-const isSecureContext = window.isSecureContext;
 
 function isUsableUrl(value: string) {
   try {
@@ -187,6 +194,13 @@ async function install() {
   gap: 6px;
   align-items: center;
   color: var(--accent-emerald-text);
+}
+
+.install-warning {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--accent-amber-text);
 }
 
 .offline-badge {

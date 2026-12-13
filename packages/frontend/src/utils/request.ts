@@ -16,7 +16,7 @@ import type { DownloadTask, DownloadTaskOptions } from '@/types/task';
 const BASE_URL = '';
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   headers?: Record<string, string>;
   body?: any;
 }

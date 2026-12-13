@@ -122,11 +122,12 @@ async function openDetail(item: CollectionSearchItem) {
 
 async function downloadSelected() {
   if (!detail.value) return;
+  const detailValue = detail.value;
   downloading.value = true;
   try {
     const list = selectedEpisodes.value.map(episode => ({
       url: episode.url,
-      filename: `${detail.value.info.vod_name} ${episode.name}`,
+      filename: `${detailValue.info.vod_name} ${episode.name}`,
       saveDir: configStore.config.saveDir,
       headers: configStore.config.headers || '',
       quality: 'best',

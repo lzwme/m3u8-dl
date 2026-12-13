@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "biome lint",
+    "lint": "biome lint && vue-tsc --noEmit -p tsconfig.json",
     "lint:fix": "biome lint --fix",
     "format": "biome format",
     "format:fix": "biome format --fix",
@@ -36,6 +36,8 @@
     "postcss": "^8.5.34",
     "postcss-nested": "^9.0.1",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.1"
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vue-tsc": "^3.4.1"
   }
 }
