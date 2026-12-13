@@ -1,3 +1,4 @@
+import { getLang, t } from '../../lib/i18n.js';
 import { formatHeaders, getLocation, logger } from '../../lib/utils.js';
 import type { ApiResponse, VideoInfo, VideoSource } from '../../types';
 import { BaseParser } from './base-parser';
@@ -9,6 +10,7 @@ import {
   getDefaultFavoriteId,
   getDurlStream,
   getFavoriteVideos,
+  getSpaceVideos,
   getVideoInfo,
   getWatchLaterVideos,
 } from './bilibili/api.js';
@@ -38,12 +40,16 @@ export class BilibiliParser extends BaseParser {
     return /sessdata|bili_jct|buvid3/i.test(headers.cookie || '');
   }
 
-  /** 识别收藏夹与稍后再看地址 */
+  /** 识别收藏夹、稍后再看与空间投稿列表地址 */
   private static resolveListTarget(target: string) {
     if (/\/watchlater(?:\/|$)/i.test(target)) return { type: 'watchlater' as const };
 
     const mediaId = /[?&]fid=(\d+)/.exec(target)?.[1] || /\/(?:list|medialist\/detail)\/ml(\d+)/i.exec(target)?.[1];
     if (mediaId) return { type: 'favorite' as const, mediaId };
+
+    // 空间投稿列表：space.bilibili.com/<mid>/video。收藏夹首页为 /favlist，两者必须区分
+    const spaceMid = /space\.bilibili\.com\/(\d+)\/(?:upload\/)?video(?:[/?#]|$)/i.exec(target)?.[1];
+    if (spaceMid) return { type: 'space' as const, mid: spaceMid };
 
     const mid = /space\.bilibili\.com\/(\d+)\/favlist(?:[/?#]|$)/i.exec(target)?.[1];
     return mid ? { type: 'favoriteHome' as const, mid } : null;
@@ -57,23 +63,23 @@ export class BilibiliParser extends BaseParser {
     const wanted = new Set<number>();
     for (const part of value.split(',')) {
       const match = /^(\d+)(?:-(\d+))?$/.exec(part.trim());
-      if (!match) throw new Error(`无效的 B 站分 P 范围：${selector}`);
+      if (!match) throw new Error(t('bilibili.invalidPageRange', getLang(), { selector }));
       const start = Number(match[1]);
       const end = Number(match[2] || match[1]);
       if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start) {
-        throw new Error(`无效的 B 站分 P 范围：${selector}`);
+        throw new Error(t('bilibili.invalidPageRange', getLang(), { selector }));
       }
       const lastPage = Math.min(end, pages.at(-1)?.page || end);
       for (let page = start; page <= lastPage; page++) wanted.add(page);
     }
 
     const selected = pages.filter(page => wanted.has(page.page));
-    if (!selected.length) throw new Error(`未找到指定的 B 站分 P：${selector}`);
+    if (!selected.length) throw new Error(t('bilibili.pageNotFound', getLang(), { selector }));
     return selected;
   }
 
   private static expandVideoPages(info: BiliVideoInfo, selector: string): VideoSource[] {
-    if (!info.pages.length) throw new Error(`B 站视频没有可分 P 的内容：${info.bvid}`);
+    if (!info.pages.length) throw new Error(t('bilibili.noPages', getLang(), { bvid: info.bvid }));
     return BilibiliParser.selectPages(info.pages, selector).map(page => ({
       url: `https://www.bilibili.com/video/${info.bvid}?p=${page.page}`,
       title: info.pages.length > 1 && page.part ? `${info.title} - ${page.part}` : info.title,
@@ -99,11 +105,13 @@ export class BilibiliParser extends BaseParser {
       let videos: BiliListVideo[];
       if (listTarget.type === 'watchlater') {
         videos = await getWatchLaterVideos(reqHeaders);
+      } else if (listTarget.type === 'space') {
+        videos = await getSpaceVideos(listTarget.mid, reqHeaders);
       } else {
         const mediaId = listTarget.type === 'favoriteHome' ? await getDefaultFavoriteId(listTarget.mid, reqHeaders) : listTarget.mediaId;
         videos = await getFavoriteVideos(mediaId, reqHeaders);
       }
-      if (!videos.length) throw new Error('B 站列表中没有可下载的视频');
+      if (!videos.length) throw new Error(t('bilibili.listEmpty', getLang()));
 
       if (!selector) {
         sources = videos.map(video => ({ url: `https://www.bilibili.com/video/${video.bvid}`, title: video.title }));
@@ -121,7 +129,7 @@ export class BilibiliParser extends BaseParser {
         if (!sources.length && firstError) throw firstError;
       }
     } else {
-      if (!bvid) throw new Error('无法识别 B 站视频、收藏夹或稍后再看地址');
+      if (!bvid) throw new Error(t('bilibili.unrecognizedUrl', getLang()));
       const info = await getVideoInfo(bvid, reqHeaders);
       sources = BilibiliParser.expandVideoPages(info, selector);
     }
@@ -157,10 +165,10 @@ export class BilibiliParser extends BaseParser {
       const reqHeaders = BilibiliParser.getHeaders(headers);
       const { target, bvid, page } = await BilibiliParser.resolveTarget(url);
 
-      if (!bvid) return BilibiliParser.error(400, '无法解析 B 站视频地址，请检查是否为 BV 号链接');
+      if (!bvid) return BilibiliParser.error(400, t('bilibili.unparsableUrl', getLang()));
 
       const info = await getVideoInfo(bvid, reqHeaders);
-      if (!info.cid) return BilibiliParser.error(201, `未找到 B 站视频信息: ${bvid}`);
+      if (!info.cid) return BilibiliParser.error(201, t('bilibili.videoInfoNotFound', getLang(), { bvid }));
 
       // 分P：优先取 url 中指定的分P，未指定则取第一P
       const currentPage = info.pages.find(p => p.page === page) || info.pages[0];
@@ -190,7 +198,7 @@ export class BilibiliParser extends BaseParser {
         streams = await getDurlStream(bvid, cid, reqHeaders);
       }
 
-      if (!streams?.videoUrl) return BilibiliParser.error(201, `未获取到 B 站视频流地址: ${bvid}`);
+      if (!streams?.videoUrl) return BilibiliParser.error(201, t('bilibili.streamNotFound', getLang(), { bvid }));
 
       const title = info.pages.length > 1 && currentPage?.part ? `${info.title} - ${currentPage.part}` : info.title;
 
@@ -217,7 +225,10 @@ export class BilibiliParser extends BaseParser {
         referer: target,
       });
     } catch (error) {
-      return BilibiliParser.error(500, `解析失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      return BilibiliParser.error(
+        500,
+        t('bilibili.parseFailed', getLang(), { message: error instanceof Error ? error.message : String(error) })
+      );
     }
   }
 }

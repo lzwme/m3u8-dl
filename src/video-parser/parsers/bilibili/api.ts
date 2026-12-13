@@ -1,4 +1,5 @@
-import { getRetry } from '../../../lib/utils.js';
+import { getLang, t } from '../../../lib/i18n.js';
+import { formatHeaders, getRetry, logger, request } from '../../../lib/utils.js';
 import { encWbi, getWbiMixinKey } from './wbi.js';
 
 export const BILI_API = 'https://api.bilibili.com';
@@ -177,6 +178,140 @@ export async function getWatchLaterVideos(headers: Record<string, string>): Prom
 
   const data = await biliGet<{ list?: Array<{ bvid?: string; title?: string }> }>(`${BILI_API}/x/v2/history/toview`, headers);
   return (data.list || []).filter(item => item.bvid).map(item => ({ bvid: item.bvid, title: item.title || item.bvid }));
+}
+
+/** 空间投稿列表接口返回结构（仅声明用到的字段） */
+interface BiliSpaceArcData {
+  list?: { vlist?: Array<{ bvid?: string; title?: string }> };
+  page?: { count?: number; pn?: number; ps?: number };
+}
+
+/** 空间投稿列表单页条数 */
+const SPACE_PAGE_SIZE = 30;
+/** 空间投稿列表最多取回的视频数，避免超大空间淹没下载队列 */
+const SPACE_MAX_VIDEOS = 300;
+
+/**
+ * 补齐 buvid3 / buvid4 cookie。
+ *
+ * 空间投稿接口带风控校验，缺少 buvid 时接口会返回 -352（风控校验失败）；
+ * 用户已自带 cookie 时直接沿用，不再额外请求。
+ */
+async function withBuvid(headers: Record<string, string>): Promise<Record<string, string>> {
+  if (/(?:^|;\s*)buvid3=/i.test(headers.cookie || '')) return headers;
+  try {
+    const data = await biliGet<{ b_3?: string; b_4?: string }>(`${BILI_API}/x/frontend/finger/spi`, headers);
+    const cookie = [headers.cookie, data.b_3 && `buvid3=${data.b_3}`, data.b_4 && `buvid4=${data.b_4}`].filter(Boolean).join('; ');
+    return cookie ? { ...headers, cookie } : headers;
+  } catch {
+    return headers;
+  }
+}
+
+/** 生成随机可打印字符（用于风控指纹） */
+function randomPrintable(min: number, max: number) {
+  const length = min + Math.floor(Math.random() * (max - min + 1));
+  let text = '';
+  for (let i = 0; i < length; i++) text += String.fromCharCode(32 + Math.floor(Math.random() * 95));
+  return text;
+}
+
+/**
+ * 生成风控（DM）参数。
+ *
+ * space/wbi/* 网关会校验 dm_img_* 参数，缺失时直接返回 HTTP 412；
+ * 这里按公开实现的做法填入随机指纹参数，值为随机内容即可。
+ */
+function buildDmImgParams() {
+  return {
+    dm_img_list: '[]',
+    dm_img_str: Buffer.from(randomPrintable(16, 64), 'utf8').toString('base64').slice(0, -2),
+    dm_cover_img_str: Buffer.from(randomPrintable(32, 128), 'utf8').toString('base64').slice(0, -2),
+    dm_img_inter: '{"ds":[],"wh":[6093,6631,31],"of":[430,760,380]}',
+  };
+}
+
+/**
+ * 取回接口自身的错误提示。
+ *
+ * 网关拦截（HTTP 412）时重试工具只能给出通用错误，这里直接读一次响应，
+ * 优先使用接口返回的业务提示（如「风控校验失败」「账号未登录」）。
+ */
+async function probeSpaceError(url: string, headers: Record<string, string>): Promise<string> {
+  try {
+    const res = await request.request<BiliApiResponse<unknown>>(
+      'GET',
+      url,
+      null,
+      { headers: formatHeaders(headers), rejectUnauthorized: false },
+      false
+    );
+    const status = res.response?.statusCode || 0;
+    const body = res.data;
+    if (body && typeof body === 'object' && body.message) return body.message;
+    return status ? `HTTP ${status}` : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 获取 UP 主空间投稿列表（space.bilibili.com/<mid>/video）。
+ *
+ * 该接口需要 WBI 签名、buvid cookie 与风控参数，登录后可取到完整列表：
+ * 未登录或触发风控时接口会返回错误码（-101 账号未登录 / -352 风控校验失败），
+ * 此处统一转换为可读的错误信息，避免抛出无意义的原始报错。
+ */
+export async function getSpaceVideos(mid: string, headers: Record<string, string>, maxVideos = SPACE_MAX_VIDEOS): Promise<BiliListVideo[]> {
+  try {
+    const videos: BiliListVideo[] = [];
+    const mixinKey = await getWbiMixinKey(headers);
+    const requestHeaders = await withBuvid(headers);
+    let page = 1;
+
+    while (videos.length < maxVideos) {
+      const params = {
+        mid,
+        pn: page,
+        ps: SPACE_PAGE_SIZE,
+        index: 1,
+        order: 'pubdate',
+        order_avoided: 'true',
+        platform: 'web',
+        web_location: 1550101,
+        ...buildDmImgParams(),
+      };
+      const signed = encWbi(params, mixinKey);
+      const qs = Object.entries(signed)
+        .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+        .join('&');
+      const url = `${BILI_API}/x/space/wbi/arc/search?${qs}`;
+
+      let data: BiliSpaceArcData;
+      try {
+        data = await biliGet<BiliSpaceArcData>(url, requestHeaders);
+      } catch (error) {
+        const detail = (await probeSpaceError(url, requestHeaders)) || (error as Error)?.message || String(error);
+        // 首页失败说明整个列表不可用（未登录/风控），必须抛出明确错误；后续分页失败则保留已取到的部分
+        if (!videos.length) throw new Error(detail);
+        logger.warn('[bilibili]空间投稿列表分页失败:', detail);
+        break;
+      }
+
+      const vlist = data.list?.vlist || [];
+      videos.push(...vlist.filter(item => item.bvid).map(item => ({ bvid: item.bvid, title: item.title || item.bvid })));
+
+      const total = Number(data.page?.count) || 0;
+      if (!vlist.length || !total || page * SPACE_PAGE_SIZE >= total) break;
+      page++;
+      // 连续翻页过快会触发 B 站 IP 风控，稍作等待
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+
+    return videos.slice(0, maxVideos);
+  } catch (error) {
+    throw new Error(t('bilibili.parseFailed', getLang(), { message: (error as Error)?.message || String(error) }));
+  }
 }
 
 /** 从流信息中取出可用的地址列表 */
