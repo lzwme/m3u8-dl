@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { mkdirp } from '@lzwme/fe-utils';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
 import type { Subscription, SubscriptionCheckResult } from '../types/contract.js';
 import type { M3u8DLOptions } from '../types/m3u8.js';
+import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
 interface SubscriptionManagerOptions {
   filePath: string;
@@ -25,9 +23,9 @@ export class SubscriptionManager {
   constructor(private options: SubscriptionManagerOptions) {}
 
   load() {
-    if (!existsSync(this.options.filePath)) return;
     try {
-      const list = JSON.parse(readFileSync(this.options.filePath, 'utf8')) as Subscription[];
+      const list = readJsonFileSync<Subscription[]>(this.options.filePath);
+      if (!Array.isArray(list)) return;
       for (const item of list) {
         if (item.id && item.url) this.items.set(item.id, { knownUrls: [], enabled: true, ...item });
       }
@@ -37,10 +35,7 @@ export class SubscriptionManager {
   }
 
   private save() {
-    mkdirp(dirname(this.options.filePath));
-    const tmpFile = `${this.options.filePath}.${process.pid}.tmp`;
-    writeFileSync(tmpFile, JSON.stringify([...this.items.values()], null, 2));
-    renameSync(tmpFile, this.options.filePath);
+    writeJsonFileSyncAtomic(this.options.filePath, [...this.items.values()]);
   }
 
   list() {

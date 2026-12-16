@@ -27,9 +27,7 @@ function xmlResponse(res: import('node:http').ServerResponse, body: string) {
   res.end(body);
 }
 
-const jsonList = [
-  { vod_id: 101, vod_name: '示例影片', type_name: '剧情', vod_remarks: '更新至2集', vod_time: '2024-01-02 00:00:00' },
-];
+const jsonList = [{ vod_id: 101, vod_name: '示例影片', type_name: '剧情', vod_remarks: '更新至2集', vod_time: '2024-01-02 00:00:00' }];
 const jsonDetail = [
   {
     ...jsonList[0],

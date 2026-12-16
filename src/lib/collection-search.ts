@@ -361,11 +361,7 @@ export async function getCollectionDetail(api: string, id: string | number): Pro
   const idText = String(id ?? '').trim();
   if (!idText) throw new Error(t('search.idRequired', getLang()));
 
-  const variants: Record<string, string>[] = [
-    { ac: 'videolist', ids: idText },
-    { ac: 'detail', ids: idText },
-    { ids: idText },
-  ];
+  const variants: Record<string, string>[] = [{ ac: 'videolist', ids: idText }, { ac: 'detail', ids: idText }, { ids: idText }];
   let lastError: unknown;
 
   for (const params of variants) {

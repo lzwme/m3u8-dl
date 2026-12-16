@@ -1,11 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { mkdirp } from '@lzwme/fe-utils';
 import { normalizeCollectionApiInput, probeCollectionApi } from '../lib/collection-search.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
 import type { CollectionApiProbeResult, CollectionApiSite, CollectionApiSiteInput } from '../types/contract.js';
+import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
 export type CollectionApiSitePatch = Partial<CollectionApiSiteInput>;
 
@@ -24,9 +22,8 @@ export class SearchApiManager {
   constructor(private filePath: string) {}
 
   load() {
-    if (!existsSync(this.filePath)) return;
     try {
-      const list = JSON.parse(readFileSync(this.filePath, 'utf8')) as CollectionApiSite[];
+      const list = readJsonFileSync<CollectionApiSite[]>(this.filePath);
       if (!Array.isArray(list)) return;
       for (const raw of list) {
         if (!raw?.id || !raw?.api) continue;
@@ -53,10 +50,7 @@ export class SearchApiManager {
   }
 
   private save() {
-    mkdirp(dirname(this.filePath));
-    const tmpFile = `${this.filePath}.${process.pid}.tmp`;
-    writeFileSync(tmpFile, JSON.stringify([...this.items.values()], null, 2));
-    renameSync(tmpFile, this.filePath);
+    writeJsonFileSyncAtomic(this.filePath, [...this.items.values()]);
   }
 
   list() {

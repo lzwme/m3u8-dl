@@ -11,6 +11,11 @@ import { t } from '../lib/i18n.js';
 import { clearFfmpegTestCache, logger } from '../lib/utils.js';
 import type { FfmpegProgress, FfmpegSource, FfmpegStatus } from '../types/contract.js';
 
+/** 是否为系统命令名（如 `ffmpeg`）：无路径分隔符的单个词。用于区分「命令名」与「文件路径」两种 ffmpegPath 写法。 */
+export function isCommandName(value: string) {
+  return !/[\\/]/.test(value) && /^[\w.-]+$/.test(value);
+}
+
 /** 组装 ffmpeg 下载源：自定义加速前缀优先，其后为内置镜像与官方源。返回的 url 已按 release 展开。 */
 function resolveFfmpegSources(mirrorPrefix: string, release = FFMPEG_RELEASE, selectedId?: string): FfmpegSource[] {
   const custom = getCustomMirrorSource(mirrorPrefix);
