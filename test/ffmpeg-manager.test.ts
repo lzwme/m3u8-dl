@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { FFMPEG_SOURCES, GH_PROXY_MIRRORS, getLatestFfmpegReleaseUrls } from '../src/lib/ffmpeg-manager.js';
 import { FfmpegManager } from '../src/server/ffmpeg-manager.js';
 import type { FfmpegProgress, FfmpegStatus } from '../src/types/contract.js';
 
@@ -32,6 +33,25 @@ describe('FfmpegManager', () => {
 
     assert.equal(sources[0].id, 'custom-prefix');
     assert.ok(sources[0].url.startsWith('https://mirror.example.com/gh-proxy'));
+  });
+
+  it('下载源与版本查询地址共用 GH_PROXY_MIRRORS 镜像前缀', () => {
+    for (const mirror of GH_PROXY_MIRRORS) {
+      const source = FFMPEG_SOURCES.find(item => item.id === mirror.id);
+      assert.ok(source, `缺少镜像下载源 ${mirror.id}`);
+      assert.ok(source.url.startsWith(mirror.prefix));
+      assert.ok(source.url.includes('/eugeneware/ffmpeg-static/releases/download'));
+    }
+
+    const urls = getLatestFfmpegReleaseUrls();
+    assert.ok(urls[0].startsWith('https://api.github.com/'));
+    for (const mirror of GH_PROXY_MIRRORS) {
+      assert.ok(
+        urls.includes(`${mirror.prefix}api.github.com/repos/eugeneware/ffmpeg-static/releases/latest`),
+        `缺少镜像版本查询地址 ${mirror.id}`
+      );
+    }
+    assert.ok(urls.some(url => url.startsWith('https://gh-proxy.com/api.github.com/')));
   });
 
   it('状态对象符合契约形状', () => {

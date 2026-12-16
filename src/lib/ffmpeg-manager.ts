@@ -12,29 +12,49 @@ import { isOkStatus, logger, request } from './utils.js';
 /** ffmpeg-static 的发布版本。与官方 release tag 保持一致。 */
 export const FFMPEG_RELEASE = 'b6.1.1';
 
-const RELEASE_BASE = 'https://github.com/eugeneware/ffmpeg-static/releases/download';
+const FFMPEG_REPO_PATH = 'eugeneware/ffmpeg-static';
+const RELEASE_BASE = `https://github.com/${FFMPEG_REPO_PATH}/releases/download`;
+const API_LATEST_PATH = `api.github.com/repos/${FFMPEG_REPO_PATH}/releases/latest`;
+const API_LATEST_URL = `https://${API_LATEST_PATH}`;
+
+export interface GhProxyMirror {
+  id: string;
+  label: string;
+  /** 代理前缀，后接完整的 GitHub 地址（下载）或 `api.github.com/...`（API 查询） */
+  prefix: string;
+}
+
+/**
+ * GitHub 代理镜像前缀（统一维护）。
+ * ffmpeg 下载源与版本查询共用这一份列表，新增或调整镜像只需改这里。
+ */
+export const GH_PROXY_MIRRORS: GhProxyMirror[] = [
+  { id: 'gh-proxy', label: 'GH Proxy（国内加速，推荐）', prefix: 'https://gh-proxy.org/' },
+  { id: 'gh-proxy-com', label: 'GH Proxy（备用域名）', prefix: 'https://gh-proxy.com/' },
+  { id: 'ghfast', label: 'GhFast（备用加速）', prefix: 'https://ghfast.top/' },
+];
 
 /**
  * 下载源。国内网络下 GitHub 直连常不可用，因此把可用的代理镜像排在官方源前面。
  * `{release}`、`{filename}` 由 buildSourceUrl 替换。
  */
 export const FFMPEG_SOURCES: FfmpegSource[] = [
-  {
-    id: 'gh-proxy',
-    label: 'GH Proxy（国内加速，推荐）',
-    url: `https://gh-proxy.org/${RELEASE_BASE}/{release}/{filename}`,
-  },
-  {
-    id: 'ghfast',
-    label: 'GhFast（备用加速）',
-    url: `https://ghfast.top/${RELEASE_BASE}/{release}/{filename}`,
-  },
+  ...GH_PROXY_MIRRORS.map(mirror => ({
+    id: mirror.id,
+    label: mirror.label,
+    url: `${mirror.prefix}${RELEASE_BASE}/{release}/{filename}`,
+  })),
   {
     id: 'github',
     label: 'GitHub 官方',
     url: `${RELEASE_BASE}/{release}/{filename}`,
   },
 ];
+
+/** ffmpeg 最新版本查询地址：官方 API 与各代理镜像并发请求，取最先成功返回者 */
+export function getLatestFfmpegReleaseUrls(): string[] {
+  return [API_LATEST_URL, ...GH_PROXY_MIRRORS.map(mirror => `${mirror.prefix}${API_LATEST_PATH}`)];
+}
 
 const SUPPORTED_PLATFORMS: Record<string, string[]> = {
   win32: ['x64', 'ia32'],
@@ -363,27 +383,52 @@ export async function downloadFfmpeg(options: DownloadFfmpegOptions): Promise<st
   }
 }
 
-/** 查询 ffmpeg-static 最新 release tag；失败时回退到内置版本并标记 online=false */
-export async function getLatestFfmpegRelease(): Promise<FfmpegLatestRelease> {
-  try {
-    const r = await request.request<{ tag_name?: string }>(
-      'GET',
-      'https://api.github.com/repos/eugeneware/ffmpeg-static/releases/latest',
-      null,
-      {
-        headers: {
-          'user-agent': 'm3u8-dl',
-          accept: 'application/vnd.github+json',
-        },
-        timeout: 10_000,
+function parseLatestReleaseTag(data: unknown): string {
+  const tag = typeof data === 'object' && data ? (data as { tag_name?: unknown }).tag_name : '';
+  return typeof tag === 'string' && /^b?[\d.]+$/.test(tag) ? tag : '';
+}
+
+async function fetchLatestFfmpegRelease(url: string, signal: AbortSignal): Promise<FfmpegLatestRelease> {
+  const r = await request.request<{ tag_name?: string }>(
+    'GET',
+    url,
+    null,
+    {
+      headers: {
+        'user-agent': 'm3u8-dl',
+        accept: 'application/vnd.github+json',
       },
-      false
-    );
-    const tag = typeof r.data === 'object' && r.data ? r.data.tag_name : '';
-    if (tag && /^b?[\d.]+$/.test(tag)) return { release: tag, online: true };
-    return { release: FFMPEG_RELEASE, online: false };
+      timeout: 10_000,
+      signal,
+    },
+    true
+  );
+  if (!isOkStatus(r.response?.statusCode)) {
+    throw new Error(`HTTP ${r.response?.statusCode || 0}`);
+  }
+  const tag = parseLatestReleaseTag(r.data);
+  if (!tag) throw new Error('响应缺少有效的 release tag');
+  return { release: tag, online: true };
+}
+
+/**
+ * 查询 ffmpeg-static 最新 release tag。
+ *
+ * GitHub 官方 API 在部分网络下超时概率高，因此与各代理镜像并发查询，取最先成功返回的结果；
+ * 全部失败时回退到内置版本并标记 online=false。
+ */
+export async function getLatestFfmpegRelease(): Promise<FfmpegLatestRelease> {
+  const controller = new AbortController();
+  try {
+    return await Promise.any(getLatestFfmpegReleaseUrls().map(url => fetchLatestFfmpegRelease(url, controller.signal)));
   } catch (error) {
-    logger.debug('[ffmpeg] 查询最新版本失败，使用内置版本:', (error as Error).message);
+    const details =
+      error instanceof AggregateError
+        ? error.errors.map(item => (item as Error).message || String(item)).join('; ')
+        : (error as Error).message || String(error);
+    logger.debug('[ffmpeg] 查询最新版本失败，使用内置版本:', details);
     return { release: FFMPEG_RELEASE, online: false };
+  } finally {
+    controller.abort();
   }
 }

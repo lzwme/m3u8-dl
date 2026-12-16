@@ -478,7 +478,7 @@ export default {
       noLocalVersion: '未检测到本地 ffmpeg，无法比较版本',
       upToDate: '已是最新版本',
       updateAvailable: '发现新版本 {version}',
-      localNewer: '本地版本更新，无需下载 [{version}]',
+      localNewer: '本地版本更高，无需下载 [{version}]',
       downloadStarted: '已开始下载 ffmpeg',
       downloadSuccess: '安装完成',
       downloadFailed: '下载失败: {message}',
