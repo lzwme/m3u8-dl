@@ -77,8 +77,8 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
     library: opts.library ? { ...opts.library } : undefined,
   };
 
-  // 先分离 `url|filename`（或 `filename|url`）：后续平台判断、扩展名推断都应基于真正的 url
-  let [u, n] = url.split(/[|$]+/);
+  // 先分离 `url|filename`（或 `filename|url`）：兼容全角竖线 `｜`；后续平台判断、扩展名推断都应基于真正的 url
+  let [u, n] = url.split(/[|｜$]+/);
   if (n?.startsWith('http')) [u, n] = [n, u];
   url = u;
 

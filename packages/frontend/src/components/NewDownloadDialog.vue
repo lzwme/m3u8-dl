@@ -494,8 +494,8 @@ watch(
         if (props.initialData.url) {
           // 处理 URL，如果包含 title，则优化 title
           const urlText = props.initialData.url;
-          // 检查是否包含 | 分隔符（格式：url | title）
-          if (urlText.includes('|')) {
+          // 检查是否包含 | 分隔符（格式：url | title），兼容全角竖线 ｜
+          if (/[|｜]/.test(urlText)) {
             const lines = urlsTextFormat(urlText).map(({ url, name }) => {
               return name ? `${url} | ${optimizeTitle(name)}` : url;
             });
