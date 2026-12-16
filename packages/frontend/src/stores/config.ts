@@ -22,6 +22,8 @@ export const useConfigStore = defineStore('config', () => {
     notifyBarkUrl: '',
     notifyTelegramToken: '',
     notifyTelegramChatId: '',
+    notifyFeishuUrl: '',
+    notifyWecomUrl: '',
     ffmpegPath: '',
     ytDlpPath: '',
     downloadBackend: 'builtin',
@@ -34,6 +36,8 @@ export const useConfigStore = defineStore('config', () => {
     proxyMode: 'disabled',
     proxyUrl: '',
     noProxy: '', // NO_PROXY 默认值
+    // 侧栏中隐藏的导航项 key
+    sidebarHiddenItems: [],
   });
 
   const token = ref<string>('');

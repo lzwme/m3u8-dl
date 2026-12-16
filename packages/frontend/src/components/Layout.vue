@@ -32,7 +32,7 @@
           <AppIcon :icon="item.icon" class="nav-icon" />
           <span class="nav-label">{{ item.label }}</span>
         </button>
-        <button class="nav-item nav-ariang" :title="$t('layout.ariang')" @click="openAriang">
+        <button v-if="showAriang" class="nav-item nav-ariang" :title="$t('layout.ariang')" @click="openAriang">
           <AppIcon icon="fa-link" class="nav-icon" />
           <span class="nav-label">{{ $t('layout.ariang') }}</span>
         </button>
@@ -98,6 +98,7 @@ import { ref, computed, nextTick, onMounted, onUnmounted, watch, inject } from '
 import { useRouter, useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useServerStore } from '@/stores/server';
+import { useConfigStore } from '@/stores/config';
 import { useTheme } from '@/composables/useTheme';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import { envConfig } from '@/utils/env';
@@ -105,6 +106,7 @@ import { envConfig } from '@/utils/env';
 const router = useRouter();
 const route = useRoute();
 const serverStore = useServerStore();
+const configStore = useConfigStore();
 const { t } = useI18n();
 const { isDark, toggle } = useTheme();
 
@@ -123,19 +125,30 @@ const emit = defineEmits<{
 
 const showGlobalNewDownload = inject<(data?: { url?: string; title?: string }) => void>('showGlobalNewDownload');
 
-const navItems = computed(() => [
-  { key: 'download', icon: 'fa-download', label: t('layout.downloadManagement') },
-  { key: 'search', icon: 'fa-search', label: t('layout.search') },
-  ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser') }] : []),
-  { key: 'completed', icon: 'fa-check-circle', label: t('layout.completed') },
-  { key: 'subscriptions', icon: 'fa-rss', label: t('layout.subscriptions') },
-  { key: 'config', icon: 'fa-cog', label: t('layout.config') },
-  { key: 'about', icon: 'fa-info-circle', label: t('layout.about') },
+const allNavItems = computed(() => [
+  { key: 'download', icon: 'fa-download', label: t('layout.downloadManagement'), fixed: true },
+  ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser'), fixed: false }] : []),
+  { key: 'completed', icon: 'fa-check-circle', label: t('layout.completed'), fixed: true },
+  { key: 'search', icon: 'fa-search', label: t('layout.search'), fixed: false },
+  { key: 'subscriptions', icon: 'fa-rss', label: t('layout.subscriptions'), fixed: false },
+  { key: 'config', icon: 'fa-cog', label: t('layout.config'), fixed: true },
+  { key: 'about', icon: 'fa-info-circle', label: t('layout.about'), fixed: false },
 ]);
+
+const hiddenSidebarItems = computed(() => {
+  const hidden = configStore.config.sidebarHiddenItems;
+  return Array.isArray(hidden) ? hidden : [];
+});
+
+const navItems = computed(() =>
+  allNavItems.value.filter(item => item.fixed || !hiddenSidebarItems.value.includes(item.key)),
+);
+
+const showAriang = computed(() => !hiddenSidebarItems.value.includes('ariang'));
 
 const activeSection = ref('download');
 const currentLabel = computed(
-  () => navItems.value.find(item => item.key === activeSection.value)?.label ?? t('layout.title'),
+  () => allNavItems.value.find(item => item.key === activeSection.value)?.label ?? t('layout.title'),
 );
 
 function toggleCollapsed() {
@@ -169,7 +182,7 @@ function showNewDownload() {
 
 function syncActiveFromRoute() {
   const path = route.path;
-  const match = navItems.value.find(item => path.startsWith(`/page/${item.key}`));
+  const match = allNavItems.value.find(item => path.startsWith(`/page/${item.key}`));
   if (match) activeSection.value = match.key;
 }
 

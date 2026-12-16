@@ -181,7 +181,7 @@ onMounted(async () => {
         duration: 8000,
         onAction: () => {
           sessionStorage.setItem('m3u8dl-ffmpeg-hint-dismissed', '1');
-          void router.push('/page/config');
+          void router.push({ path: '/page/config', query: { tab: 'ffmpeg' } });
         },
       });
     } catch (error) {

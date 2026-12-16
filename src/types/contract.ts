@@ -185,7 +185,7 @@ export interface ServerConfig {
   /** 过期分片缓存保留天数。0 表示不自动清理，手动清理也需先设置正数 */
   cacheRetentionDays: number;
   /** 任务终态通知渠道。空字符串表示关闭通知 */
-  notifyType: '' | 'webhook' | 'bark' | 'telegram';
+  notifyType: '' | 'webhook' | 'bark' | 'telegram' | 'feishu' | 'wecom';
   /** 触发通知的任务事件 */
   notifyEvents: 'all' | 'success' | 'error';
   /** 通用 Webhook 地址，以 POST JSON 发送任务信息 */
@@ -196,6 +196,10 @@ export interface ServerConfig {
   notifyTelegramToken: string;
   /** Telegram Chat ID */
   notifyTelegramChatId: string;
+  /** 飞书自定义机器人 Webhook 地址 */
+  notifyFeishuUrl: string;
+  /** 企业微信群机器人 Webhook 地址 */
+  notifyWecomUrl: string;
   ffmpegPath: string;
   /** yt-dlp 可执行文件路径，留空使用系统 PATH */
   ytDlpPath?: string;
@@ -211,6 +215,8 @@ export interface ServerConfig {
   proxyMode?: 'custom' | 'system' | 'disabled';
   proxyUrl?: string;
   noProxy?: string;
+  /** 侧栏中隐藏的导航项 key；下载管理、已完成、配置设置为固定项，不可隐藏 */
+  sidebarHiddenItems?: string[];
 }
 
 /** 分片缓存与所在文件系统的用量。`GET /api/storage` */
@@ -237,6 +243,63 @@ export interface CacheCleanupResult {
   errors: string[];
 }
 
+/** 采集站 API 返回格式 */
+export type CollectionApiType = 'json' | 'xml';
+
+/** 已配置的采集站 API */
+export interface CollectionApiSite {
+  id: string;
+  name: string;
+  /** 规范化后的采集 API 地址 */
+  api: string;
+  /** 探测得到的响应格式 */
+  apiType: CollectionApiType;
+  /** 是否支持关键字搜索（wd 参数） */
+  supportsSearch: boolean;
+  /** 是否支持列表采集（ac=list） */
+  supportsCollection: boolean;
+  /** 是否参与搜索 */
+  enabled: boolean;
+  updatedAt?: number;
+}
+
+/** 新增或修改采集站 API 的输入 */
+export interface CollectionApiSiteInput {
+  name?: string;
+  api: string;
+  apiType?: CollectionApiType;
+  supportsSearch?: boolean;
+  supportsCollection?: boolean;
+  enabled?: boolean;
+}
+
+/** 域名/地址自动探测结果。`POST /api/search/apis/probe` */
+export interface CollectionApiProbeResult {
+  /** 探测到的可用 API 地址 */
+  api: string;
+  /** 默认名称，取自域名 */
+  name: string;
+  apiType: CollectionApiType;
+  supportsSearch: boolean;
+  supportsCollection: boolean;
+}
+
+/** 多源搜索时单个来源的执行结果 */
+export interface CollectionSearchSourceResult {
+  apiId?: string;
+  apiName: string;
+  api: string;
+  success: boolean;
+  count: number;
+  error?: string;
+}
+
+/** 多源聚合搜索结果。`POST /api/search` */
+export interface CollectionSearchResponse {
+  items: CollectionSearchItem[];
+  sources: CollectionSearchSourceResult[];
+}
+
 export interface CollectionSearchItem {
   vod_id: number | string;
   vod_name: string;
@@ -247,6 +310,14 @@ export interface CollectionSearchItem {
   vod_content?: string;
   vod_play_url?: string;
   vod_play_from?: string;
+  /** 结果所属的采集 API 配置 id（聚合搜索时由服务端附加） */
+  api_id?: string;
+  /** 结果所属的采集 API 名称 */
+  api_name?: string;
+  /** 结果所属的采集 API 地址 */
+  api_url?: string;
+  /** 结果所属的采集 API 响应格式 */
+  api_type?: CollectionApiType;
 }
 
 export interface CollectionEpisode {

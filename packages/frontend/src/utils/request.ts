@@ -92,6 +92,14 @@ export function post<T = any>(url: string, data?: any): Promise<ApiResponse<T>> 
   return request<T>(url, { method: 'POST', body: data });
 }
 
+export function patch<T = any>(url: string, data?: any): Promise<ApiResponse<T>> {
+  return request<T>(url, { method: 'PATCH', body: data });
+}
+
+export function del<T = any>(url: string): Promise<ApiResponse<T>> {
+  return request<T>(url, { method: 'DELETE' });
+}
+
 /**
  * 获取配置
  * @returns 配置对象，如果请求失败则返回空对象

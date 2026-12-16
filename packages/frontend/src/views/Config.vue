@@ -1,8 +1,43 @@
 <template>
   <Layout @new-download="() => { }">
     <PageHeader :title="$t('config.title')" :description="$t('config.subtitle')" />
+
+    <nav class="config-tabs" role="tablist" :aria-label="$t('config.tabs.ariaLabel')">
+      <button
+        v-for="(tab, index) in tabs"
+        :id="`config-tab-${tab.key}`"
+        :key="tab.key"
+        type="button"
+        role="tab"
+        class="config-tab"
+        :class="{ active: activeTab === tab.key }"
+        :aria-selected="activeTab === tab.key"
+        :aria-controls="`config-panel-${tab.key}`"
+        :tabindex="activeTab === tab.key ? 0 : -1"
+        @click="selectTab(tab.key)"
+        @keydown="handleTabKeydown($event, index)"
+      >
+        <AppIcon :icon="tab.icon" class="tab-icon" />
+        <span>{{ tab.label }}</span>
+        <span
+          v-if="tab.status"
+          class="tab-dot"
+          :class="`is-${tab.status}`"
+          :title="tab.statusTitle"
+          :aria-label="tab.statusTitle"
+        />
+      </button>
+    </nav>
+
     <div class="space-y-6">
-        <div class="card p-6 mb-6">
+      <div
+        v-show="activeTab === 'general'"
+        id="config-panel-general"
+        role="tabpanel"
+        aria-labelledby="config-tab-general"
+        class="space-y-6"
+      >
+        <div class="card p-6">
           <h2 class="text-base font-semibold mb-6">{{ $t('config.downloadSettings') }}</h2>
           <form @submit.prevent="handleUpdateConfig" class="space-y-6">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -181,7 +216,43 @@
           </form>
         </div>
 
-        <!-- 磁盘与分片缓存治理 -->
+        <!-- 侧栏导航显示项 -->
+        <div class="card p-6">
+          <h2 class="text-base font-semibold mb-2">{{ $t('config.sidebar.title') }}</h2>
+          <p class="text-sm text-gray-600 mb-4">{{ $t('config.sidebar.desc') }}</p>
+          <form @submit.prevent="handleUpdateConfig" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <label
+                v-for="item in sidebarItems"
+                :key="item.key"
+                class="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+                :class="item.fixed ? 'opacity-80 cursor-not-allowed' : 'cursor-pointer'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isSidebarItemVisible(item.key)"
+                  :disabled="item.fixed"
+                  @change="toggleSidebarItem(item.key, $event)"
+                />
+                <span class="truncate">{{ item.label }}</span>
+                <span v-if="item.fixed" class="badge badge-neutral ml-auto shrink-0">{{ $t('config.sidebar.fixed') }}</span>
+              </label>
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="btn btn-primary">{{ $t('config.save') }}</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 磁盘与分片缓存治理 -->
+      <div
+        v-show="activeTab === 'storage'"
+        id="config-panel-storage"
+        role="tabpanel"
+        aria-labelledby="config-tab-storage"
+        class="space-y-6"
+      >
         <div class="card p-6">
           <div class="flex items-center justify-between gap-4 mb-2">
             <h2 class="text-base font-semibold">{{ $t('config.storage.title') }}</h2>
@@ -238,8 +309,16 @@
             </div>
           </form>
         </div>
+      </div>
 
-        <!-- 任务终态通知 -->
+      <!-- 任务终态通知 -->
+      <div
+        v-show="activeTab === 'notification'"
+        id="config-panel-notification"
+        role="tabpanel"
+        aria-labelledby="config-tab-notification"
+        class="space-y-6"
+      >
         <div class="card p-6">
           <h2 class="text-base font-semibold mb-2">{{ $t('config.notification.title') }}</h2>
           <p class="text-sm text-gray-600 mb-6">{{ $t('config.notification.desc') }}</p>
@@ -252,6 +331,8 @@
                   <option value="webhook">Webhook</option>
                   <option value="bark">Bark</option>
                   <option value="telegram">Telegram</option>
+                  <option value="feishu">{{ $t('config.notification.feishu') }}</option>
+                  <option value="wecom">{{ $t('config.notification.wecom') }}</option>
                 </select>
               </div>
               <div v-if="configStore.config.notifyType">
@@ -273,6 +354,18 @@
                 <input v-model="configStore.config.notifyBarkUrl" type="url" class="field font-mono text-xs"
                   :placeholder="$t('config.notification.barkPlaceholder')" />
                 <p class="field-hint">{{ $t('config.notification.barkHint') }}</p>
+              </div>
+              <div v-if="configStore.config.notifyType === 'feishu'" class="md:col-span-2">
+                <label class="field-label">{{ $t('config.notification.feishuUrl') }}</label>
+                <input v-model="configStore.config.notifyFeishuUrl" type="url" class="field font-mono text-xs"
+                  :placeholder="$t('config.notification.feishuPlaceholder')" />
+                <p class="field-hint">{{ $t('config.notification.feishuHint') }}</p>
+              </div>
+              <div v-if="configStore.config.notifyType === 'wecom'" class="md:col-span-2">
+                <label class="field-label">{{ $t('config.notification.wecomUrl') }}</label>
+                <input v-model="configStore.config.notifyWecomUrl" type="url" class="field font-mono text-xs"
+                  :placeholder="$t('config.notification.wecomPlaceholder')" />
+                <p class="field-hint">{{ $t('config.notification.wecomHint') }}</p>
               </div>
               <template v-if="configStore.config.notifyType === 'telegram'">
                 <div>
@@ -296,8 +389,16 @@
             </div>
           </form>
         </div>
+      </div>
 
-        <!-- ffmpeg 按需安装 -->
+      <!-- ffmpeg 按需安装 -->
+      <div
+        v-show="activeTab === 'ffmpeg'"
+        id="config-panel-ffmpeg"
+        role="tabpanel"
+        aria-labelledby="config-tab-ffmpeg"
+        class="space-y-6"
+      >
         <div class="card p-6">
           <div class="flex items-center justify-between gap-4 mb-4">
             <div class="flex items-center gap-3 min-w-0">
@@ -427,7 +528,16 @@
             </div>
           </details>
         </div>
+      </div>
 
+      <!-- 本地设置 -->
+      <div
+        v-show="activeTab === 'local'"
+        id="config-panel-local"
+        role="tabpanel"
+        aria-labelledby="config-tab-local"
+        class="space-y-6"
+      >
         <div class="card p-6">
           <h2 class="text-base font-semibold mb-6">{{ $t('config.localConfig') }}</h2>
           <form @submit.prevent="handleUpdateLocalConfig" class="space-y-6">
@@ -450,6 +560,7 @@
           </form>
         </div>
       </div>
+    </div>
     <ConfirmDialog
       :visible="showFfmpegInstallConfirm"
       :title="installConfirmTitle"
@@ -469,12 +580,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import type { CacheCleanupResult, StorageUsage, YtDlpStatus } from '@lzwme/m3u8-dl/contract';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import AppIcon from '@/components/AppIcon.vue';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket } from '@/composables/useWebSocket';
@@ -497,7 +610,106 @@ const showCacheCleanupConfirm = ref(false);
 
 const { connect } = useWebSocket('');
 
+type ConfigTabKey = 'general' | 'storage' | 'notification' | 'ffmpeg' | 'local';
+const CONFIG_TAB_STORAGE_KEY = 'm3u8dl-config-tab';
+const CONFIG_TAB_KEYS: ConfigTabKey[] = ['general', 'storage', 'notification', 'ffmpeg', 'local'];
+const route = useRoute();
+const router = useRouter();
+
+function resolveConfigTab(value: unknown): ConfigTabKey | null {
+  const key = String(value || '') as ConfigTabKey;
+  return CONFIG_TAB_KEYS.includes(key) ? key : null;
+}
+
+const activeTab = ref<ConfigTabKey>(
+  resolveConfigTab(route.query.tab) || resolveConfigTab(localStorage.getItem(CONFIG_TAB_STORAGE_KEY)) || 'general'
+);
+
+const tabs = computed(() => [
+  { key: 'general' as const, label: t('config.tabs.general'), icon: 'fa-sliders-h' },
+  { key: 'storage' as const, label: t('config.tabs.storage'), icon: 'fa-database' },
+  { key: 'notification' as const, label: t('config.tabs.notification'), icon: 'fa-bell' },
+  {
+    key: 'ffmpeg' as const,
+    label: t('config.tabs.ffmpeg'),
+    icon: 'fa-film',
+    status: ffmpegStore.status.available ? 'ok' : 'warning',
+    statusTitle: ffmpegStore.status.available ? t('config.ffmpeg.statusAvailable') : t('config.ffmpeg.statusMissing'),
+  },
+  { key: 'local' as const, label: t('config.tabs.local'), icon: 'fa-lock' },
+]);
+
+function revealTab(key: ConfigTabKey) {
+  void nextTick(() => {
+    document.getElementById(`config-tab-${key}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+}
+
+function selectTab(key: ConfigTabKey) {
+  if (activeTab.value === key) return;
+  activeTab.value = key;
+  localStorage.setItem(CONFIG_TAB_STORAGE_KEY, key);
+  revealTab(key);
+
+  const nextQuery = { ...route.query };
+  if (key === 'general') delete nextQuery.tab;
+  else nextQuery.tab = key;
+  if (route.query.tab || key !== 'general') {
+    void router.replace({ path: route.path, query: nextQuery });
+  }
+}
+
+function handleTabKeydown(event: KeyboardEvent, index: number) {
+  let nextIndex = -1;
+  if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.value.length;
+  else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.value.length) % tabs.value.length;
+  else if (event.key === 'Home') nextIndex = 0;
+  else if (event.key === 'End') nextIndex = tabs.value.length - 1;
+  if (nextIndex < 0) return;
+
+  event.preventDefault();
+  const nextTab = tabs.value[nextIndex];
+  selectTab(nextTab.key);
+  void nextTick(() => document.getElementById(`config-tab-${nextTab.key}`)?.focus());
+}
+
+watch(
+  () => route.query.tab,
+  tab => {
+    const key = resolveConfigTab(tab);
+    if (!key) return;
+    if (activeTab.value !== key) {
+      activeTab.value = key;
+      revealTab(key);
+    }
+    localStorage.setItem(CONFIG_TAB_STORAGE_KEY, key);
+  }
+);
+
 const quickHeaders = computed(() => getHeaderTemplates(t));
+const sidebarItems = computed(() => [
+  { key: 'download', label: t('layout.downloadManagement'), fixed: true },
+  { key: 'completed', label: t('layout.completed'), fixed: true },
+  { key: 'config', label: t('layout.config'), fixed: true },
+  { key: 'search', label: t('layout.search'), fixed: false },
+  { key: 'web-browser', label: t('layout.webBrowser'), fixed: false },
+  { key: 'subscriptions', label: t('layout.subscriptions'), fixed: false },
+  { key: 'about', label: t('layout.about'), fixed: false },
+  { key: 'ariang', label: t('layout.ariang'), fixed: false },
+]);
+
+function isSidebarItemVisible(key: string) {
+  const hidden = configStore.config.sidebarHiddenItems;
+  return !Array.isArray(hidden) || !hidden.includes(key);
+}
+
+function toggleSidebarItem(key: string, event: Event) {
+  const checked = (event.target as HTMLInputElement).checked;
+  const hidden = new Set(Array.isArray(configStore.config.sidebarHiddenItems) ? configStore.config.sidebarHiddenItems : []);
+  if (checked) hidden.delete(key);
+  else hidden.add(key);
+  configStore.config.sidebarHiddenItems = [...hidden];
+}
 const maxSpeedKB = computed({
   get: () => Math.round((Number(configStore.config.maxSpeed) || 0) / 1024),
   set: (value: number) => {
@@ -731,6 +943,7 @@ function applyQuickHeader(event: Event) {
 }
 
 onMounted(async () => {
+  revealTab(activeTab.value);
   await configStore.loadConfig();
   token.value = configStore.token || localStorage.getItem('token') || '';
 
@@ -822,6 +1035,89 @@ async function handleUpdateLocalConfig() {
 </script>
 
 <style scoped>
+.config-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: var(--surface);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.config-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.config-tab {
+  position: relative;
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.config-tab:hover {
+  background-color: var(--surface-2);
+  color: var(--ink);
+}
+
+.config-tab.active {
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--brand) 16%, var(--surface)), var(--surface));
+  color: var(--brand);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--brand) 28%, transparent),
+    0 4px 12px -8px rgb(var(--brand-rgb) / 0.5);
+}
+
+.config-tab .tab-icon {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.config-tab .tab-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.config-tab .tab-dot.is-ok {
+  background-color: var(--status-active);
+}
+
+.config-tab .tab-dot.is-warning {
+  background-color: var(--status-pending);
+}
+
+@media (max-width: 640px) {
+  .config-tabs {
+    margin-bottom: 12px;
+  }
+
+  .config-tab {
+    padding: 0 12px;
+  }
+}
+
 details > summary {
   display: flex;
   align-items: center;

@@ -8,5 +8,11 @@ allowBuilds:
 # 注意：当前未配置 minimumReleaseAge（默认 0），因此本清单暂不产生拦截效果，
 # 仅作为"已知可用的新版本"记录；一旦启用 minimumReleaseAge 需同步维护此处版本号。
 minimumReleaseAgeExclude:
-  - '@lzwme/fe-utils@1.10.1'
-  - tsx@4.23.16
+  - '@intlify/core-base@11.5.1'
+  - '@intlify/devtools-types@11.5.1'
+  - '@intlify/message-compiler@11.5.1'
+  - '@intlify/shared@11.5.1'
+  - '@vue/language-core@3.4.2'
+  - vite@8.4.4
+  - vue-i18n@11.5.1
+  - vue-tsc@3.4.2

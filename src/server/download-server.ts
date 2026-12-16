@@ -5,7 +5,8 @@ import { assign, concurrency, formatByteSize, getUrlParams, md5, mkdirp } from '
 import { cyan, gray, green, red } from 'console-log-colors';
 import type { Express, Request } from 'express';
 import type { WebSocketServer } from 'ws';
-import { getCollectionDetail, searchCollection } from '../lib/collection-search.js';
+import { getCollectionDetail, normalizeCollectionApiInput, searchCollectionSites } from '../lib/collection-search.js';
+import type { CollectionSearchSiteTarget } from '../lib/collection-search.js';
 import { applyEpisodeNumbering } from '../lib/episode-numbering.js';
 import { getFfmpegVersion, getLatestFfmpegRelease } from '../lib/ffmpeg-manager.js';
 import { fileDownload } from '../lib/file-download.js';
@@ -21,6 +22,7 @@ import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '..
 import { VideoParser } from '../video-parser/index.js';
 import { getYtDlpVersion } from '../video-parser/parsers/ytdlp-parser.js';
 import { FfmpegManager } from './ffmpeg-manager.js';
+import { SearchApiManager } from './search-api-manager.js';
 import { SubscriptionManager } from './subscription-manager.js';
 
 interface DLServerOptions {
@@ -163,6 +165,10 @@ export class DLServer {
       notifyBarkUrl: process.env.DS_NOTIFY_BARK_URL || '',
       notifyTelegramToken: process.env.DS_NOTIFY_TELEGRAM_TOKEN || '',
       notifyTelegramChatId: process.env.DS_NOTIFY_TELEGRAM_CHAT_ID || '',
+      notifyFeishuUrl: process.env.DS_NOTIFY_FEISHU_URL || '',
+      notifyWecomUrl: process.env.DS_NOTIFY_WECOM_URL || '',
+      /** 侧栏中隐藏的导航项 key；下载管理、已完成、配置设置为固定项不可隐藏 */
+      sidebarHiddenItems: [] as string[],
     },
     /** download 下载默认参数 */
     dlOptions: {
@@ -194,10 +200,14 @@ export class DLServer {
   }
   /** ffmpeg 的按需安装与可用性探测 */
   private ffmpegManager: FfmpegManager;
+  /** 采集 API 配置管理 */
+  private searchApiManager: SearchApiManager;
   constructor(opts: DLServerOptions = {}) {
     opts = Object.assign(this.options, opts);
     opts.cacheDir = resolve(opts.cacheDir);
     if (!opts.configPath) opts.configPath = resolve(opts.cacheDir, 'config.json');
+    this.searchApiManager = new SearchApiManager(resolve(opts.cacheDir, 'api-sites.json'));
+    this.searchApiManager.load();
 
     if (opts.token) opts.token = md5(opts.token.trim()).slice(0, 8);
     this.ffmpegManager = new FfmpegManager({
@@ -482,6 +492,12 @@ export class DLServer {
       // 请求头统一以 `Key: Value` 文本保存，方便前端编辑
       if (key === 'headers') {
         this.cfg.dlOptions.headers = headersToText(value as M3u8DLOptions['headers']);
+        continue;
+      }
+      // 侧栏隐藏项只接受字符串数组并去重
+      if (key === 'sidebarHiddenItems') {
+        const hidden = Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+        this.cfg.webOptions.sidebarHiddenItems = [...new Set(hidden)];
         continue;
       }
       // @ts-expect-error 忽略类型错误
@@ -1054,18 +1070,103 @@ export class DLServer {
       }
     });
 
-    app.post('/api/search', async (req, res) => {
+    app.get('/api/search/apis', (_req, res) => {
+      res.json({ code: 0, data: this.searchApiManager.list() });
+    });
+
+    app.post('/api/search/apis/probe', async (req, res) => {
       try {
-        const data = await searchCollection(req.body.api, req.body.keyword);
+        const input = req.body?.url ?? req.body?.api ?? req.body?.domain ?? '';
+        const data = await this.searchApiManager.probe(String(input));
+        res.json({ code: 0, data });
+      } catch (error) {
+        logger.error('[search-api:probe]', error);
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+
+    app.post('/api/search/apis', (req, res) => {
+      try {
+        const data = this.searchApiManager.add(req.body || {});
+        res.json({ code: 0, data });
+      } catch (error) {
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+
+    app.patch('/api/search/apis/:id', (req, res) => {
+      try {
+        const data = this.searchApiManager.update(req.params.id, req.body || {});
+        res.json({ code: 0, data });
+      } catch (error) {
+        res.status(400).json({ code: 1, message: (error as Error).message });
+      }
+    });
+
+    app.delete('/api/search/apis/:id', (req, res) => {
+      const lang = this.getLangFromRequest(req);
+      const removed = this.searchApiManager.remove(req.params.id);
+      if (!removed) {
+        res.status(404).json({ code: 1, message: t('search.siteNotFound', lang) });
+        return;
+      }
+      res.json({ code: 0, data: { id: req.params.id } });
+    });
+
+    app.post('/api/search', async (req, res) => {
+      const lang = this.getLangFromRequest(req);
+      try {
+        const keyword = String(req.body?.keyword || '');
+        const apiIds: string[] = Array.isArray(req.body?.apiIds) ? req.body.apiIds.map(String) : [];
+        let sites: CollectionSearchSiteTarget[] = [];
+
+        if (apiIds.length) {
+          sites = apiIds.flatMap(id => {
+            const site = this.searchApiManager.get(id);
+            return site ? [site] : [];
+          });
+          if (!sites.length) {
+            res.status(400).json({ code: 1, message: t('search.siteNotFound', lang) });
+            return;
+          }
+        } else if (req.body?.api) {
+          const api = normalizeCollectionApiInput(String(req.body.api));
+          sites = [{ name: new URL(api).hostname.replace(/^www\./i, ''), api }];
+        } else {
+          sites = this.searchApiManager.list().filter(site => site.enabled);
+        }
+
+        if (!sites.length) {
+          res.status(400).json({ code: 1, message: t('search.noSites', lang) });
+          return;
+        }
+
+        const data = await searchCollectionSites(sites, keyword);
         res.json({ code: 0, data });
       } catch (error) {
         logger.error('[collection:search]', error);
         res.status(400).json({ code: 1, message: (error as Error).message });
       }
     });
+
     app.post('/api/search/detail', async (req, res) => {
+      const lang = this.getLangFromRequest(req);
       try {
-        const data = await getCollectionDetail(req.body.api, req.body.id);
+        const { apiId, api, id } = req.body || {};
+        let siteApi = api;
+        if (apiId) {
+          const site = this.searchApiManager.get(String(apiId));
+          if (!site) {
+            res.status(400).json({ code: 1, message: t('search.siteNotFound', lang) });
+            return;
+          }
+          siteApi = site.api;
+        }
+        if (!siteApi) {
+          res.status(400).json({ code: 1, message: t('search.apiUrlInvalid', lang) });
+          return;
+        }
+        const data = await getCollectionDetail(String(siteApi), id);
         res.json({ code: 0, data });
       } catch (error) {
         logger.error('[collection:detail]', error);

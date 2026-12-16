@@ -5,7 +5,14 @@ import { isOkStatus, request } from './utils.js';
 
 export type NotificationConfig = Pick<
   ServerConfig,
-  'notifyType' | 'notifyEvents' | 'notifyWebhookUrl' | 'notifyBarkUrl' | 'notifyTelegramToken' | 'notifyTelegramChatId'
+  | 'notifyType'
+  | 'notifyEvents'
+  | 'notifyWebhookUrl'
+  | 'notifyBarkUrl'
+  | 'notifyTelegramToken'
+  | 'notifyTelegramChatId'
+  | 'notifyFeishuUrl'
+  | 'notifyWecomUrl'
 >;
 
 export interface NotificationPayload {
@@ -46,6 +53,36 @@ async function requestNotification(url: string, method: 'GET' | 'POST', body?: R
       })
     );
   }
+
+  return response.buffer?.toString('utf8') || '';
+}
+
+/**
+ * 校验机器人 Webhook 响应体中的业务错误码。
+ *
+ * 飞书与企业微信在参数或配置错误时仍可能返回 HTTP 200，
+ * 需检查 JSON 中的 `code`、`errcode` 或 `StatusCode` 字段。
+ */
+function assertWebhookResponse(responseBody: string, lang: string) {
+  if (!responseBody.trim()) return;
+
+  let data: unknown;
+  try {
+    data = JSON.parse(responseBody);
+  } catch {
+    return;
+  }
+  if (!data || typeof data !== 'object') return;
+
+  const payload = data as Record<string, unknown>;
+  const rawCode = payload.errcode ?? payload.code ?? payload.StatusCode;
+  if (rawCode === undefined || rawCode === null) return;
+
+  const code = Number(rawCode);
+  if (!Number.isFinite(code) || code === 0) return;
+
+  const message = String(payload.errmsg ?? payload.msg ?? payload.StatusMessage ?? responseBody.slice(0, 300));
+  throw new Error(t('notifier.responseError', lang, { message }));
 }
 
 /** 发送任务通知。调用方负责按 notifyEvents 过滤成功/失败事件。 */
@@ -78,6 +115,38 @@ export async function sendNotification(config: NotificationConfig, payload: Noti
       text,
       disable_web_page_preview: true,
     });
+    return;
+  }
+
+  if (config.notifyType === 'feishu') {
+    const url = config.notifyFeishuUrl?.trim();
+    if (!url) throw new Error(t('notifier.feishuUrlRequired', lang));
+    const template = payload.event === 'success' ? 'green' : payload.event === 'error' ? 'red' : 'blue';
+    const responseBody = await requestNotification(url, 'POST', {
+      msg_type: 'interactive',
+      card: {
+        config: { wide_screen_mode: true },
+        header: {
+          template,
+          title: { tag: 'plain_text', content: payload.title },
+        },
+        elements: [{ tag: 'div', text: { tag: 'lark_md', content: payload.message || payload.title } }],
+      },
+    });
+    assertWebhookResponse(responseBody, lang);
+    return;
+  }
+
+  if (config.notifyType === 'wecom') {
+    const url = config.notifyWecomUrl?.trim();
+    if (!url) throw new Error(t('notifier.wecomUrlRequired', lang));
+    const color = payload.event === 'success' ? 'info' : payload.event === 'error' ? 'warning' : 'comment';
+    const content = [`### <font color="${color}">${payload.title}</font>`, payload.message].filter(Boolean).join('\n');
+    const responseBody = await requestNotification(url, 'POST', {
+      msgtype: 'markdown',
+      markdown: { content },
+    });
+    assertWebhookResponse(responseBody, lang);
     return;
   }
 

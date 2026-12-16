@@ -289,7 +289,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 </script>
 
 <style scoped>
+.task-page {
+  display: flex;
+  flex-direction: column;
+  /* 抵消 .page-shell 桌面端上下内边距（20 + 40），让列表恰好填满视口剩余高度 */
+  height: calc(100vh - 60px);
+  height: calc(100dvh - 60px);
+}
+
 .stats {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
@@ -405,7 +414,17 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .list-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
+}
+
+.toolbar,
+.bulk-bar,
+.select-row {
+  flex: none;
 }
 
 .toolbar {
@@ -524,8 +543,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
 }
 
 .task-list {
-  max-height: calc(100vh - 300px);
-  min-height: 180px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -566,8 +585,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleSlashKey));
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .task-page {
+    height: auto;
+  }
+
   .task-list {
-    max-height: none;
+    flex: none;
   }
 }
 
