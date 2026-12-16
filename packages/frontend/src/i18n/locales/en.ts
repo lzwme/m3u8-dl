@@ -219,7 +219,7 @@ export default {
     autoIncrement: 'Auto increment',
     nameTemplate: 'Naming Template',
     nameTemplatePlaceholder: 'Leave empty for the default series folder structure',
-    nameTemplateHint: 'Supports {series}, {season:02}, {episode:02}, {title}, {year}, {author}; use / for folders',
+    nameTemplateHint: "Supports {'{series}'}, {'{season:02}'}, {'{episode:02}'}, {'{title}'}, {'{year}'}, {'{author}'}; use / for folders",
     episodeTitle: 'Episode Title',
     episodeTitlePlaceholder: 'Defaults to the link name or video title',
     generateNfo: 'Generate a sibling Kodi NFO after download',
@@ -640,7 +640,7 @@ export default {
       'Auto Capture: The script automatically monitors network requests in web pages, when m3u8 or mp4 video links are detected, automatically adds them to the list',
     captureScriptFeature2: 'Video Name Extraction: Prioritizes extracting video names from page h1, h2, or document.title',
     captureScriptFeature3:
-      'Jump to Download: Click the "Jump to Download" button to automatically jump to m3u8-dl WebUI and fill in video link and name (format: url|name)',
+      "Jump to Download: Click the \"Jump to Download\" button to automatically jump to m3u8-dl WebUI and fill in video link and name (format: url{'|'}name)",
     captureScriptFeature4:
       'Exclusion Rules: In settings, you can configure exclusion URL rule list, matching URLs will not show panel and will not capture video links',
     captureScriptFeature4a: 'Supports plain string matching (contains match)',
@@ -755,7 +755,7 @@ export default {
     renameTitle: 'Rename File',
     newFilename: 'New Filename',
     filenamePlaceholder: 'Enter new filename (without extension)',
-    invalidFilename: 'Filename contains invalid characters (cannot contain < > : " / \\ | ? *)',
+    invalidFilename: "Filename contains invalid characters (cannot contain < > : \" / \\ {'|'} ? *)",
     play: 'Play',
     delete: 'Delete',
     noCompletedTasks: 'No completed tasks',
