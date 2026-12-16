@@ -93,7 +93,6 @@
                   <ul class="text-[10px] sm:text-xs text-blue-700 space-y-0.5 sm:space-y-1 ml-2 sm:ml-4">
                     <li>{{ $t('newDownload.urlHelpM3u8') }}</li>
                     <li>{{ $t('newDownload.urlHelpUrlName') }}</li>
-                    <li>{{ $t('newDownload.urlHelpNameUrl') }}</li>
                     <li>{{ $t('newDownload.urlHelpShare') }}</li>
                   </ul>
                 </div>
