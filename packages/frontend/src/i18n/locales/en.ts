@@ -196,7 +196,7 @@ export default {
     collapseAdvanced: 'Collapse Advanced Options',
     urlHelpTitle: 'Supported link formats:',
     urlHelpM3u8: '• M3U8 link',
-    urlHelpUrlName: '• URL {\'|\'} Name (either order)',
+    urlHelpUrlName: "• URL {'|'} Name (either order)",
     urlHelpShare: '• Video share link',
     ignoreSegmentsHint: 'Used to remove unwanted content like ad segments',
     quality: 'Quality',

@@ -194,7 +194,7 @@ export default {
     collapseAdvanced: '收起高级选项',
     urlHelpTitle: '支持的链接格式：',
     urlHelpM3u8: '• M3U8 链接',
-    urlHelpUrlName: '• URL {\'|\'} 名称（顺序不限）',
+    urlHelpUrlName: "• URL {'|'} 名称（顺序不限）",
     urlHelpShare: '• 视频分享链接',
     ignoreSegmentsHint: '用于移除广告片段等不需要的内容',
     quality: '清晰度',
