@@ -628,7 +628,7 @@ export default {
     captureScriptFeatures: '功能说明：',
     captureScriptFeature1: '自动抓取：脚本会自动监控网页中的网络请求，当检测到 m3u8 或 mp4 视频链接时，自动添加到列表中',
     captureScriptFeature2: '视频名称提取：优先从页面的 h1、h2 或 document.title 提取视频名称',
-    captureScriptFeature3: "跳转下载：点击\"跳转下载\"按钮，会自动跳转到 m3u8-dl WebUI 并填充视频链接和名称（格式：url{'|'}name）",
+    captureScriptFeature3: '跳转下载：点击"跳转下载"按钮，会自动跳转到 m3u8-dl WebUI 并填充视频链接和名称（格式：url{\'|\'}name）',
     captureScriptFeature4: '排除规则：在设置中可以配置排除网址规则列表，匹配的网址将不展示面板且不抓取视频链接',
     captureScriptFeature4a: '支持普通字符串匹配（包含匹配）',
     captureScriptFeature4b: '支持正则表达式（以 / 开头和结尾，如 /example\\.com/）',
