@@ -16,6 +16,7 @@ import { checkFileExists, headersToText, logger, resolveHeaders } from '../lib/u
 import type { ServerConfig, ServerInfo } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
+import { clearYtDlpVersionCache } from '../video-parser/parsers/ytdlp-parser.js';
 import { createServerApp } from './app.js';
 import { CacheStorageManager } from './cache-storage.js';
 import type { ServerRuntimeConfig } from './context.js';
@@ -273,6 +274,7 @@ export class DLServer {
       if (config) assign(this.cfg, config);
       // 请求头统一为字符串，便于前端编辑与展示
       this.cfg.dlOptions.headers = headersToText(this.cfg.dlOptions.headers);
+      this.cfg.dlOptions.ytDlpPath = this.cfg.dlOptions.ytDlpPath?.trim() || undefined;
     } catch (error) {
       logger.error('Load config failed:', error);
     }
@@ -313,6 +315,12 @@ export class DLServer {
         this.cfg.webOptions.sidebarHiddenItems = [...new Set(hidden)];
         continue;
       }
+      // yt-dlp 路径去除首尾空白；空串视为未配置，统一回退到环境变量/系统 PATH
+      if (key === 'ytDlpPath') {
+        const ytDlpPath = typeof value === 'string' ? value.trim() : '';
+        this.cfg.dlOptions.ytDlpPath = ytDlpPath || undefined;
+        continue;
+      }
       // @ts-expect-error 忽略类型错误
       if (key in this.cfg.webOptions) this.cfg.webOptions[key] = value;
       // @ts-expect-error 忽略类型错误
@@ -320,6 +328,7 @@ export class DLServer {
     }
 
     this.ffmpegManager.invalidateCache();
+    clearYtDlpVersionCache();
 
     await writeJsonFileAtomic(configPath, this.cfg);
 

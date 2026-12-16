@@ -24,6 +24,15 @@ RUN if [ "$USE_PREBUILT" = "true" ] && [ -d "/app/cjs" ] && [ -d "/app/client/ar
       rm ariang.zip; \
     fi
 
+# 下载最新 yt-dlp（zipapp，运行阶段需要 python3）
+FROM node:22-alpine AS yt-dlp-downloader
+ARG YT_DLP_VERSION=latest
+RUN apk add --no-cache curl ca-certificates && \
+    curl -fsSL --retry 3 \
+      "https://github.com/yt-dlp/yt-dlp/releases/${YT_DLP_VERSION}/download/yt-dlp" \
+      -o /yt-dlp && \
+    chmod a+rx /yt-dlp
+
 # 生产环境镜像
 FROM node:22-alpine
 WORKDIR /app
@@ -57,13 +66,15 @@ EXPOSE ${DS_PORT}
 COPY --from=builder /app/package.json /app/package.json
 COPY --from=builder /app/client /app/client
 COPY --from=builder /app/cjs /app/cjs
+COPY --from=yt-dlp-downloader /yt-dlp /usr/local/bin/yt-dlp
 
 # 安装生产依赖，并额外安装 express 和 ws（它们在 devDependencies 中但运行时需要）
 RUN npm install --omit dev
 RUN npm install express ws
 
-# Install FFmpeg
-RUN apk add --no-cache ffmpeg
+# Install FFmpeg（音视频合并）与 Python（运行 yt-dlp zipapp），并验证 yt-dlp 可执行
+RUN apk add --no-cache ffmpeg python3 && \
+    yt-dlp --version
 
 # Command to run the application
 CMD ["node", "/app/cjs/server/index.js"]

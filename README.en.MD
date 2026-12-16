@@ -14,7 +14,7 @@
 
 > **Language**: [English](README.en.md) | [中文简体](README.md)
 
-A free, open-source, and powerful m3u8 video batch downloader with multi-threaded downloading, play-while-downloading, WebUI management, video parsing, and more. Supports multiple usage methods including CLI command line, browser, PC client, Docker deployment, and Node.js API calls.
+A free, open-source, and powerful m3u8/HLS batch video downloader and recorder with multi-threaded downloading, HLS live recording, quality/audio-track/subtitle selection, play-while-downloading, WebUI management with subscriptions, multi-platform video parsing (with yt-dlp universal fallback), and more. Supports CLI, browser, desktop app, Docker deployment, and Node.js API integration.
 
 ## ✨ Features
 
@@ -30,14 +30,26 @@ A free, open-source, and powerful m3u8 video batch downloader with multi-threade
 - **Format Conversion**: Automatically merges and converts downloaded ts/m4s segments to mp4 format ([ffmpeg](https://ffmpeg.org/download.html) recommended; fMP4 also works without ffmpeg by emitting a playable concatenated mp4)
 - **Multi-format Support**: Supports downloading video files in mp4, mkv, and other formats
 - **Segment Filtering**: Supports ignoring video segments in specified time ranges (e.g., skip intro and outro)
+- **HLS Live Recording**: Records HLS live streams continuously into fragmented MP4; supports a recording duration limit (`0` records until stopped or the stream ends) and saves recorded data when pausing (requires ffmpeg)
+- **Quality, Audio Tracks & Subtitles**: Select HLS quality, external audio tracks, and subtitle tracks; subtitles are saved as a sibling WebVTT file by default or can be embedded into the MP4
+- **End-to-end Speed Limiting**: Set an average download speed limit per task (e.g. `500K`, `2M`) to avoid saturating your bandwidth
+- **Multiple Download Backends**: Regular file downloads support switching between the **built-in downloader** and **aria2 RPC**, with task progress, speed limit, and headers synced to aria2
+- **Failed Segment Tolerance**: Requires all segments to succeed by default; `--max-failed-ratio` allows a configurable failure ratio and outputs a `.partial` file while retaining the cache for resume
+- **Media Library Organization**: Supports series naming templates (with auto-incrementing season/episode numbers) and optional Kodi-compatible NFO metadata generation
 
 ### 🌐 WebUI Download Management
 
-- **Modern Interface**: Modern web interface built with Vue 3 + TypeScript
+- **Modern Interface**: Modern web interface built with Vue 3 + TypeScript, supporting light/dark themes
 - **Real-time Progress**: Real-time display of download progress and status via WebSocket
 - **Task Management**: Supports pausing, resuming, and deleting download tasks, supports batch operations
 - **Download Center**: Centralized management of all download tasks, supports search and filtering
-- **Configuration Management**: Visual configuration of download parameters (thread count, save directory, etc.)
+- **Subscriptions**: Periodically scans playback pages (configurable interval and sub-page filter regex), automatically queues newly discovered videos, and supports enable/disable and manual scan
+- **Aggregated Collection-Site Search**: Configure multiple collection site APIs, search and aggregate results from all of them, then batch download selected episodes
+- **Media Library Configuration**: Configure series name, season/episode numbers, naming templates, and NFO metadata when creating a task
+- **Task Notifications**: Push messages on download success/failure via Webhook, Bark, Telegram, Feishu bot, or WeCom bot
+- **Disk & Cache Management**: View segment cache and disk usage, and clean expired cache by retention days automatically or manually (merged videos are never deleted)
+- **PWA & Mobile Access**: Supports PWA installation (requires a secure context such as HTTPS or localhost) and QR-code access to the WebUI from mobile devices
+- **Configuration Management**: Visual configuration of download parameters (thread count, save directory, aria2, yt-dlp path, etc.)
 - **Access Control**: Supports setting access password (token) to protect the service
 
 ![](examples/img/m3u8dl-webui-new.jpg)
@@ -45,13 +57,17 @@ A free, open-source, and powerful m3u8 video batch downloader with multi-threade
 ### 🎬 Video Parsing Features
 
 - **Multi-platform Support**: Supports parsing video sharing links from platforms like Douyin, Weibo, Pipixia, Bilibili, etc.
+- **yt-dlp Universal Fallback**: Falls back to [yt-dlp](https://github.com/yt-dlp/yt-dlp) for unknown platforms or when a built-in parser fails; supports quality selection and automatic DASH audio/video stream merging (requires yt-dlp to be installed; bundled in the Docker image)
 - **Watermark-free Download**: Automatically extracts watermark-free video addresses and downloads
 - **Bilibili HD Quality**: Automatically merges DASH audio/video streams into an H.264/AAC mp4 (no login required)
+- **Bilibili List Batch Download**: Supports multi-part videos, favorites, watch later, and UP space submission lists, with page range control such as `all` or `1,3-5`
+- **Expired Direct-link Refresh**: Automatically re-parses the source page to obtain fresh URLs when a resolved direct link expires (e.g. HTTP 403)
+- **External Parser Plugins**: Load custom parsers from local modules or npm packages to support more platforms (`--parser-plugin` / `M3U8DL_PARSER_PLUGINS`)
 - **Smart Recognition**: Automatically recognizes video platforms and selects appropriate parsers
 
 ### 🔍 Smart m3u8 Address Extraction
 
-- **Web Page Extraction**: Supports automatic extraction of m3u8 addresses from video playback pages
+- **Web Page Extraction**: Automatically extracts m3u8 addresses from video playback pages (WebUI new-download dialog or the `getM3u8Urls` API)
 - **Deep Search**: Supports multi-level page search, automatically discovers video links
 - **Batch Extraction**: Extract multiple video links at once, supports batch downloading
 
@@ -71,7 +87,7 @@ A free, open-source, and powerful m3u8 video batch downloader with multi-threade
 
 ### 📺 Video Search Features
 
-- **Collection Site Support**: Supports standard collection site APIs, search and download through command-line interaction
+- **Collection Site Support**: Supports standard collection site APIs with interactive CLI search and download; the WebUI supports configuring multiple collection sites, aggregating search results, and batch downloading selected episodes
 - **Cache Mechanism**: Automatically caches search history, supports continuing unfinished downloads
 
 ![](./examples/img/m3u8dl-search-demo.png)
@@ -92,7 +108,7 @@ A free, open-source, and powerful m3u8 video batch downloader with multi-threade
 - **Command Line Tool**: Provides complete CLI commands with various parameter configurations
 - **Node.js API**: Provides programming interface for easy integration into other projects
 - **Web Service**: Supports starting as a web service, manage downloads through browser
-- **Docker Deployment**: Provides Docker image for one-click deployment to server
+- **Docker Deployment**: Multi-architecture Docker image (with ffmpeg and yt-dlp bundled) for one-click server deployment
 - **Electron Desktop App**: Supports packaging as desktop application with built-in browser functionality
 
 ### 🌍 Internationalization Support
@@ -126,8 +142,8 @@ Install as a PC client. Easy to use, suitable for most regular users, with built
 
 ## 📖 Usage Guide
 
-> **Tip**: If you need to download and convert to `mp4` video format, you need to globally install [ffmpeg](https://ffmpeg.org/download.html).
-> Or use the `--ffmpeg-path` parameter to specify the path to ffmpeg.
+> **Tip**: `ffmpeg` is optional — without it basic segment downloading still works, but format remuxing, DASH audio/video merging, live recording, subtitle embedding, and similar features are limited (failures in these optional steps only emit warnings). Use `--ffmpeg-path` to specify a path, and the WebUI can also download a managed build on demand.
+> Using yt-dlp fallback parsing requires [yt-dlp](https://github.com/yt-dlp/yt-dlp) to be installed (bundled in the Docker image); use `--ytdlp-path` to specify its path.
 
 ### Segment Containers and Merge Strategies
 
@@ -168,14 +184,33 @@ m3u8dl https://example.com/video.m3u8 --filename "My Video" --save-dir "./downlo
 # Enable play-while-downloading mode
 m3u8dl https://example.com/video.m3u8 --play
 
-# Set thread count (default 4)
+# Set thread count (default: CPU cores * 2)
 m3u8dl https://example.com/video.m3u8 --thread-num 8
+
+# Limit average download speed per task (e.g. 500K, 2M)
+m3u8dl https://example.com/video.m3u8 --max-speed 2M
 
 # Don't convert to mp4 (only download ts segments)
 m3u8dl https://example.com/video.m3u8 --no-convert
 
 # Ignore specified time segments (e.g., skip first 30 seconds and last 60 seconds)
 m3u8dl https://example.com/video.m3u8 --ignore-segments "0-30,END-60"
+```
+
+#### Live Recording, Subtitles & Audio Tracks
+
+```bash
+# Record an HLS live stream to fragmented MP4 (requires ffmpeg; 0 records until stopped or the stream ends)
+m3u8dl "https://example.com/live.m3u8" --live --live-duration 3600
+
+# Select quality (best, worst, 1080, 720, or an exact BANDWIDTH)
+m3u8dl "https://example.com/master.m3u8" --quality 1080
+
+# Select an external audio track (name, language, or groupId:name; none disables it)
+m3u8dl "https://example.com/master.m3u8" --audio-track zh
+
+# Download a subtitle track (saved as a sibling WebVTT file unless --embed-subtitle is set)
+m3u8dl "https://example.com/master.m3u8" --subtitle default --embed-subtitle
 ```
 
 #### Batch Download
@@ -203,30 +238,73 @@ Then execute:
 m3u8dl series-list.txt --filename "Series Name"
 ```
 
+#### Series Organization & NFO Metadata
+
+```bash
+# Group by series name, auto-increment episode numbers in batch downloads, and generate Kodi NFO metadata
+m3u8dl "Episode 1|https://example.com/ep1.m3u8" "Episode 2|https://example.com/ep2.m3u8" \
+  --series "Series Name" --season 1 --episode 1 --nfo
+
+# Custom media library naming template: {series}, {season:02}, {episode:02}, {title}, {year}, {author}
+m3u8dl "https://example.com/ep1.m3u8" --series "Series Name" --name-template "{series}/Season {season:02}/{series} - S{season:02}E{episode:02}"
+```
+
 #### Video Parsing Download
 
-Supports sharing links from platforms like Douyin, Weibo, Bilibili, etc.:
+Supports sharing links from platforms like Douyin, Weibo, Pipixia, Bilibili, etc.; unknown platforms and built-in parser failures automatically fall back to yt-dlp:
 
 ```bash
 # Douyin video sharing link
 m3u8dl "https://v.douyin.com/xxxxx/" --type parser
 
-# Weibo video sharing link
+# Weibo video sharing link (pass cookies etc. via -H)
 m3u8dl "https://weibo.com/xxxxx" --type parser
 
 # Bilibili video (supports BV ids, b23.tv short links and multi-part videos)
 m3u8dl "https://www.bilibili.com/video/BV1x411c7mD" --type parser
 m3u8dl "https://b23.tv/xxxxx" --type parser
+
+# Inspect parsed video info
+m3u8dl info "https://www.bilibili.com/video/BV1x411c7mD"
+
+# Bilibili multi-part and account list batch downloads (all or 1,3-5; favorites/watch later/UP space lists require a Cookie in headers)
+m3u8dl "https://www.bilibili.com/video/BV1x411c7mD" --type parser --bilibili-pages all
+m3u8dl "https://space.bilibili.com/<mid>/video" --type parser --bilibili-pages 1-10
+
+# Use yt-dlp fallback for unknown platforms or failed built-in parsing, with quality selection
+m3u8dl "https://example.com/video/123" --type parser --quality 1080 --ytdlp-path /usr/local/bin/yt-dlp
+
+# Load external parser plugins (local module paths or npm package names, space-separated)
+m3u8dl "https://example.com/video/123" --type parser --parser-plugin ./my-parser.js
 ```
 
 > Without logging in, Bilibili streams are limited to 1080P. Supplying a Bilibili cookie (`SESSDATA`) in the configuration unlocks higher quality and member-only content.
 > DASH audio/video streams are merged into an mp4 automatically, which requires `ffmpeg` to be available on the system.
+> Expired resolved direct links are automatically refreshed from the source page; parser plugins can also be loaded for the server via the `M3U8DL_PARSER_PLUGINS` environment variable.
+
+#### Regular File Downloads & aria2 RPC
+
+```bash
+# Download a regular file (mp4/mkv etc.) with the built-in downloader
+m3u8dl "https://example.com/video.mp4" --type file
+
+# Switch to the aria2 RPC backend (start aria2 with RPC enabled first)
+m3u8dl "https://example.com/video.mp4" --type file \
+  --download-backend aria2 \
+  --aria2-rpc-url http://127.0.0.1:6800/jsonrpc \
+  --aria2-secret your-aria2-secret
+```
 
 #### Extract m3u8 Address from Web Page
 
-```bash
-# Automatically extract m3u8 address from video playback page and download
-m3u8dl "https://example.com/play/12345" --type web
+In the WebUI "New Download" dialog, enter a playback page URL and click "Extract" to automatically discover m3u8/mp4 addresses on the page; the "Subscriptions" feature also uses the same capability to periodically scan playback/list pages. For programmatic use, see the API example below:
+
+```ts
+const urls = await getM3u8Urls({
+  url: 'https://example.com/play/12345',
+  headers: { 'User-Agent': 'Mozilla/5.0...' },
+  deep: 2, // Search depth
+});
 ```
 
 #### Video Search Download
@@ -248,18 +326,42 @@ m3u8dl search "keyword" -u https://api.example.com/provide/vod/
 
 | Option | Description |
 |--------|-------------|
-| `-f, --filename <name>` | Specify filename |
-| `-n, --thread-num <number>` | Set download thread count (default 4) |
+| `-f, --filename <name>` | Specify filename (defaults to URL md5; sequence numbers are appended for multiple URLs) |
+| `-n, --thread-num <number>` | Set download thread count (default: CPU cores * 2) |
+| `--max-speed <speed>` | Average download speed limit per task; supports bytes or `K`/`M`/`G`, e.g. `500K`, `2M` |
 | `-p, --play` | Enable play-while-downloading mode |
+| `-T, --type <type>` | Download type: `m3u8`, `file`, `parser` (auto-detected by default) |
 | `-C, --cache-dir <dirpath>` | Specify cache directory |
 | `-S, --save-dir <dirpath>` | Specify save directory |
 | `--no-convert` | Don't convert to mp4 |
 | `--no-del-cache` | Don't delete cache after download completes |
-| `--ffmpeg-path <path>` | Specify ffmpeg path |
-| `-H, --headers <headers>` | Set request headers (JSON format) |
-| `-I, --ignore-segments <time>` | Ignore specified time segments |
-| `--debug` | Enable debug mode |
-| `--lang <lang>` | Set language (zh-CN/en) |
+| `--force` / `-F` | Force mode: keep downloading/generating even when the file already exists |
+| `--max-failed-ratio <ratio>` | Allowed failed segment ratio (0-1); default 0 requires all segments to succeed |
+| `--no-progress` | Don't print progress information |
+| `--quality <quality>` | HLS quality: `best`, `worst`, `1080`, `720`, or an exact `BANDWIDTH` |
+| `--audio-track <name>` | HLS external audio track: name, language, or `groupId:name`; `none` disables it |
+| `--subtitle <name>` | HLS subtitle track: `default`, name, language, or `groupId:name` |
+| `--embed-subtitle` | Embed subtitles into the MP4 (otherwise saved as a sibling WebVTT file) |
+| `--live` | Continuously record HLS live streams to fragmented MP4 (requires ffmpeg) |
+| `--live-duration <seconds>` | Live recording duration in seconds; `0` records until stopped or the stream ends |
+| `--series <name>` | Series name for library grouping; episode numbers increment in batch downloads |
+| `--season <number>` | Season number (default 1) |
+| `--episode <number>` | Starting episode number (default 1) |
+| `--episode-title <title>` | Episode title used by naming templates and NFO metadata |
+| `--name-template <template>` | Naming template supporting `{series}`, `{season:02}`, `{episode:02}`, `{title}`, `{year}`, `{author}` |
+| `--nfo` | Generate a sibling Kodi NFO metadata file after a successful download |
+| `--plot <text>` / `--year <year>` / `--cover <url>` / `--author <name>` | Additional metadata written to NFO |
+| `--ffmpeg-path <path>` | Specify ffmpeg path (defaults to ffmpeg in PATH) |
+| `--ytdlp-path <path>` | Specify yt-dlp path for unknown platforms and parser fallback |
+| `--bilibili-pages <pages>` | Bilibili page/list range: `all` or `1,3-5` |
+| `--download-backend <backend>` | Regular file download backend: `builtin` (default) or `aria2` |
+| `--aria2-rpc-url <url>` | aria2 JSON-RPC URL (default `http://127.0.0.1:6800/jsonrpc`) |
+| `--aria2-secret <secret>` | aria2 RPC secret |
+| `--parser-plugin <paths...>` | Load external parser plugins (local module paths or npm package names, space-separated) |
+| `-H, --headers <headers>` | Set request headers (JSON or one `Key: Value` per line) |
+| `-I, --ignore-segments <time>` | Ignore specified time segments, e.g. `0-10,20-30` |
+| `--debug` / `--silent` | Enable debug mode / silent mode |
+| `--lang <lang>` | Set language (`zh-CN`/`en`) |
 
 ### WebUI Download Management
 
@@ -277,13 +379,19 @@ After starting, visit `http://localhost:6600` in your browser to use WebUI.
 
 **WebUI Main Features:**
 
-- 📥 Create download tasks (supports m3u8 links, Weibo, Pipixia and Bilibili video sharing links, video playback page extraction)
+- 📥 Create download tasks (m3u8 links, regular mp4 files, Douyin/Weibo/Pipixia/Bilibili share links, yt-dlp fallback parsing for unknown platforms, and web page extraction)
+- 🎬 Live recording, quality/audio-track/subtitle selection, series organization, and NFO metadata configuration
 - 📊 View download progress and speed in real-time
-- ⏸️ Pause/Resume download tasks
-- 🗑️ Delete tasks and downloaded files
-- ⚙️ Configure download parameters (thread count, save directory, etc.)
+- ⏸️ Pause/resume/delete tasks, with batch operations and queue clearing
 - 🔍 Search and filter tasks
-- 📁 View completed downloads
+- 📁 View completed downloads and media library
+- 📡 Playback page subscriptions: periodic scans automatically queue newly discovered videos
+- 🧩 Aggregated collection-site search: manage multiple collection site APIs, search and batch download selected episodes
+- 🔔 Task notifications: Webhook, Bark, Telegram, Feishu bot, and WeCom bot
+- 💾 Disk & cache management: view usage and clean expired segment cache by retention days
+- 📱 PWA and mobile QR-code access (PWA installation requires a secure context such as HTTPS or localhost)
+- ⚙️ Configuration management: visual configuration of download parameters (thread count, save directory, aria2, yt-dlp path, notifications, etc.)
+- 🌗 Light/dark themes and Chinese/English UI
 
 **Environment Variable Configuration:**
 
@@ -303,12 +411,30 @@ export DS_CACHE_DIR=./cache
 # Set ffmpeg path
 export DS_FFMPEG_PATH=/usr/local/bin/ffmpeg
 
+# Set yt-dlp path (unknown platforms and parser fallback)
+export DS_YTDLP_PATH=/usr/local/bin/yt-dlp
+
+# Switch regular file downloads to aria2 RPC
+export DS_DOWNLOAD_BACKEND=aria2
+export DS_ARIA2_RPC_URL=http://127.0.0.1:6800/jsonrpc
+export DS_ARIA2_SECRET=your-aria2-secret
+
+# Expired cache retention days (0 disables automatic cleanup)
+export DS_CACHE_RETENTION_DAYS=7
+
+# Task terminal notification example: Webhook (events: all / success / error)
+export DS_NOTIFY_TYPE=webhook
+export DS_NOTIFY_EVENTS=all
+export DS_NOTIFY_WEBHOOK_URL=https://example.com/webhook
+
 # Enable debug mode
 export DS_DEBUG=1
 
 # Limit file access (only allow access to download and cache directories)
 export DS_LIMTE_FILE_ACCESS=1
 ```
+
+> Notification channels also include `bark`, `telegram`, `feishu`, and `wecom`; the corresponding `DS_NOTIFY_*` variables and most configuration options can also be set in the WebUI settings page.
 
 ### Integration as Node.js API
 
@@ -364,14 +490,27 @@ const urls = await getM3u8Urls({
 });
 console.log('Extracted addresses:', Array.from(urls.keys()));
 
-// Example 5: Specify ffmpeg path
-import ffmpegStatic from 'ffmpeg-static';
-m3u8Download('https://example.com/video.m3u8', {
-  filename: 'Test Video',
-  ffmpegPath: ffmpegStatic, // Use ffmpeg-static package. Suitable for scenarios where ffmpeg is not globally installed
-  // Or specify the absolute path of installed ffmpeg (if already in PATH environment variable, no need to specify)
-  // ffmpegPath: '/usr/local/bin/ffmpeg',
+// Example 5: Live recording, with an optional explicit ffmpeg path
+await m3u8Download('https://example.com/live.m3u8', {
+  filename: 'Live Recording',
+  live: true, // record as fragmented MP4 in live mode (requires ffmpeg)
+  liveDuration: 3600, // seconds; 0 records until stopped or the stream ends
+  ffmpegPath: '/usr/local/bin/ffmpeg', // defaults to ffmpeg in PATH when omitted
 });
+
+// Example 5.1: Subtitles/audio tracks, speed limit, download backend options, etc.
+await m3u8Download('https://example.com/master.m3u8', {
+  filename: 'Video with Subtitles',
+  quality: 1080,
+  audioTrack: 'zh',
+  subtitle: 'default',
+  embedSubtitle: true, // otherwise saved as a sibling WebVTT file
+  maxSpeed: '2M',
+  saveDir: './downloads',
+});
+
+// Example 5.2: Load external parser plugins (or via the M3U8DL_PARSER_PLUGINS environment variable)
+await VideoParser.loadPlugins(['./my-parser.js']);
 
 // Example 6: Parse a playlist to inspect the container type and init segment
 const m3u8Info = await parseM3U8('https://example.com/video.m3u8', './cache');
@@ -444,7 +583,7 @@ docker-compose up -d
 
 After successful deployment, visit `http://your-server-ip:6600` in your browser to use.
 
-> **Tip**: The Docker image already includes ffmpeg, no need for additional installation. The image also includes [AriaNg](https://github.com/mayswind/AriaNg) static resources.
+> **Tip**: The Docker image bundles `ffmpeg` and `yt-dlp` (with a Python 3 runtime), so live recording, subtitle embedding, and yt-dlp fallback parsing work out of the box with no extra installation. The image also includes [AriaNg](https://github.com/mayswind/AriaNg) static resources and is built for multiple architectures (amd64 / arm64 / arm/v6 / arm/v7).
 
 ### Electron Desktop Application
 
@@ -539,6 +678,9 @@ pnpm build
 # Code check
 pnpm lint
 
+# Run tests (lint + type check + unit tests)
+pnpm test
+
 # Code format
 pnpm format
 
@@ -620,7 +762,7 @@ This plugin is developed and maintained by [Zhiwen Studio](https://lzw.me).
 [issues-url]: https://github.com/lzwme/m3u8-dl/issues
 [npm-badge]: https://img.shields.io/npm/v/@lzwme/m3u8-dl.svg?style=flat-square
 [npm-url]: https://npmjs.com/package/@lzwme/m3u8-dl
-[node-badge]: https://img.shields.io/badge/node.js-%3E=_14.18.0-green.svg?style=flat-square
+[node-badge]: https://img.shields.io/badge/node.js-%5E22.13%20%7C%7C%20%3E%3D24-green.svg?style=flat-square
 [node-url]: https://nodejs.org/download/
 [download-badge]: https://img.shields.io/npm/dm/@lzwme/m3u8-dl.svg?style=flat-square
 [download-url]: https://npmjs.com/package/@lzwme/m3u8-dl

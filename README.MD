@@ -14,7 +14,7 @@
 
 > **语言**: [English](README.en.md) | [中文简体](README.md)
 
-一个免费开源功能强大的 m3u8 视频批量下载工具，支持多线程下载、边下边播、WebUI 管理、视频解析等多种功能。支持 CLI命令行、浏览器、PC客户端、Docker 部署以及 Node.js API 调用等多种使用方式。
+一个免费开源功能强大的 m3u8/HLS 视频批量下载与录制工具，支持多线程下载、HLS 直播录制、清晰度/音轨/字幕选择、边下边播、WebUI 管理与订阅追更、多平台视频解析（含 yt-dlp 通用兜底）等。支持 CLI 命令行、浏览器、PC 客户端、Docker 部署以及 Node.js API 调用等多种使用方式。
 
 ## ✨ 功能特性
 
@@ -30,14 +30,26 @@
 - **格式转换**：自动将下载的 ts/m4s 片段合并转换为 mp4 格式（推荐安装 [ffmpeg](https://ffmpeg.org/download.html)；fMP4 在无 ffmpeg 时也可直接拼接为可播放的 mp4）
 - **多格式支持**：支持下载 mp4、mkv 等格式的视频文件
 - **片段过滤**：支持忽略指定时间段的视频片段（如跳过片头片尾）
+- **HLS 直播录制**：支持按直播模式持续录制 HLS 流为 fragmented MP4，可指定录制时长（0 表示直到手动停止或直播结束），暂停任务即保存已录制内容（需要 ffmpeg）
+- **清晰度与音轨/字幕**：支持 HLS 清晰度选择、外挂音轨选择与字幕下载；字幕默认保存为同名 WebVTT，也可内嵌到 MP4
+- **全链路限速**：支持按任务设置平均下载速度上限（如 `500K`、`2M`），避免下载占满带宽
+- **多下载后端**：普通文件下载支持在**内置下载器**与 **aria2 RPC** 之间切换，任务进度、限速与请求头同步到 aria2
+- **失败分片容忍**：默认要求全部分片成功；可通过 `--max-failed-ratio` 允许一定失败比例并输出 `.partial` 文件，保留缓存便于续传补片
+- **媒体库归集**：支持剧集命名模板（季/集号自动递增），下载成功后可按需生成 Kodi 兼容的 NFO 元数据文件
 
 ### 🌐 WebUI 下载管理
 
-- **现代化界面**：基于 Vue 3 + TypeScript 构建的现代化 Web 界面
+- **现代化界面**：基于 Vue 3 + TypeScript 构建的现代化 Web 界面，支持亮/暗主题
 - **实时进度**：通过 WebSocket 实时显示下载进度和状态
 - **任务管理**：支持暂停、恢复、删除下载任务，支持批量操作
 - **下载中心**：集中管理所有下载任务，支持搜索和筛选
-- **配置管理**：可视化配置下载参数（线程数、保存目录等）
+- **订阅追更**：按播放页定时扫描（自定义扫描间隔与子页面过滤规则），自动把新发现的视频加入下载队列，支持启用/停用与立即扫描
+- **采集站聚合搜索**：可配置多个采集站 API，同时搜索并聚合结果，选择剧集后批量下载
+- **媒体库配置**：在新建任务界面配置剧集名称、季/集号、命名模板与 NFO 元数据
+- **任务通知**：下载成功或失败后可通过 Webhook、Bark、Telegram、飞书机器人、企业微信机器人推送消息
+- **磁盘与缓存管理**：查看分片缓存与磁盘用量，按保留天数自动/手动清理过期缓存（不会删除已合并的视频）
+- **PWA 与移动访问**：支持 PWA 安装（需 HTTPS 或 localhost 等安全上下文）及二维码移动端访问 WebUI
+- **配置管理**：可视化配置下载参数（线程数、保存目录、aria2、yt-dlp 路径等）
 - **访问控制**：支持设置访问密码（token）保护服务
 
 ![](examples/img/m3u8dl-webui-new.jpg)
@@ -45,13 +57,17 @@
 ### 🎬 视频解析功能
 
 - **多平台支持**：支持抖音、微博、皮皮虾、哔哩哔哩（B 站）等平台的视频分享链接解析
+- **yt-dlp 通用兜底**：未知平台或内置解析器失败时自动回落到 [yt-dlp](https://github.com/yt-dlp/yt-dlp)；支持清晰度选择与 DASH 音视频分离流自动合并（需自行安装 yt-dlp，Docker 镜像已内置）
 - **无水印下载**：自动提取无水印视频地址并下载
 - **B 站高画质**：自动合并 DASH 音视频双流，输出 H.264/AAC 的 mp4（无需登录）
+- **B 站列表批量下载**：支持多 P、收藏夹、稍后再看与 UP 主空间投稿列表，可通过分 P 范围（如 `all`、`1,3-5`）控制下载范围
+- **直链过期自动刷新**：解析得到的直链失效（如 403/过期）时自动回源重新解析获取新地址
+- **外部解析器插件**：支持通过本地模块或 npm 包加载自定义解析器，扩展更多视频平台（`--parser-plugin` / `M3U8DL_PARSER_PLUGINS`）
 - **智能识别**：自动识别视频平台并选择合适的解析器
 
 ### 🔍 m3u8 地址智能提取功能
 
-- **网页提取**：支持从视频播放页面自动提取 m3u8 地址
+- **网页提取**：支持从视频播放页面自动提取 m3u8 地址（WebUI 新建下载页或 API `getM3u8Urls`）
 - **深度搜索**：支持多层级页面搜索，自动发现视频链接
 - **批量提取**：一次提取多个视频链接，支持批量下载
 
@@ -71,7 +87,7 @@
 
 ### 📺 视频搜索功能
 
-- **采集站支持**：支持标准采集站 API，通过命令行交互搜索和下载
+- **采集站支持**：支持标准采集站 API，通过命令行交互搜索和下载；WebUI 支持配置多个采集站并聚合搜索结果、选集批量下载
 - **缓存机制**：自动缓存搜索历史，支持继续未完成的下载
 
 ![](./examples/img/m3u8dl-search-demo.png)
@@ -92,7 +108,7 @@
 - **命令行工具**：提供完整的 CLI 命令，支持各种参数配置
 - **Node.js API**：提供编程接口，方便集成到其他项目
 - **Web 服务**：支持启动为 Web 服务，通过浏览器管理下载
-- **Docker 部署**：提供 Docker 镜像，一键部署到服务器
+- **Docker 部署**：提供多架构 Docker 镜像（内置 ffmpeg 与 yt-dlp），一键部署到服务器
 - **Electron 桌面应用**：支持打包为桌面应用，包含内置浏览器功能
 
 ### 🌍 国际化支持
@@ -126,8 +142,8 @@ npx @lzwme/m3u8-dl -h
 
 ## 📖 使用指南
 
-> **提示**：如需要下载并转换为 `mp4` 视频格式，您需全局安装 [ffmpeg](https://ffmpeg.org/download.html)。
-> 或者使用 `--ffmpeg-path` 参数指定 ffmpeg 的路径。
+> **提示**：`ffmpeg` 为可选组件——未安装时不影响基础分片下载，但格式封装、DASH 音视频合并、直播录制、字幕内嵌等能力会受限（相关可选步骤失败只会记录告警）。可通过 `--ffmpeg-path` 指定路径，WebUI 也支持按需下载托管版本。
+> 使用 yt-dlp 兜底解析时需安装 [yt-dlp](https://github.com/yt-dlp/yt-dlp)（Docker 镜像已内置），可通过 `--ytdlp-path` 指定路径。
 
 ### 分片容器类型与合并策略
 
@@ -168,14 +184,33 @@ m3u8dl https://example.com/video.m3u8 --filename "我的视频" --save-dir "./do
 # 启用边下边播模式
 m3u8dl https://example.com/video.m3u8 --play
 
-# 设置线程数（默认 4）
+# 设置线程数（默认 CPU 核数 * 2）
 m3u8dl https://example.com/video.m3u8 --thread-num 8
+
+# 限制单任务平均下载速度（如 500K、2M）
+m3u8dl https://example.com/video.m3u8 --max-speed 2M
 
 # 不转换为 mp4（仅下载 ts 片段）
 m3u8dl https://example.com/video.m3u8 --no-convert
 
 # 忽略指定时间片段（如跳过前 30 秒和最后 60 秒）
 m3u8dl https://example.com/video.m3u8 --ignore-segments "0-30,END-60"
+```
+
+#### 直播录制与字幕/音轨
+
+```bash
+# 录制 HLS 直播为 fragmented MP4（需要 ffmpeg；0 表示直到手动停止或直播结束）
+m3u8dl "https://example.com/live.m3u8" --live --live-duration 3600
+
+# 选择清晰度（best、worst、1080、720 或具体 BANDWIDTH）
+m3u8dl "https://example.com/master.m3u8" --quality 1080
+
+# 选择外挂音轨（名称、语言或 groupId:name；none 表示禁用）
+m3u8dl "https://example.com/master.m3u8" --audio-track zh
+
+# 下载字幕（不指定 --embed-subtitle 时保存为同名 WebVTT 文件）
+m3u8dl "https://example.com/master.m3u8" --subtitle default --embed-subtitle
 ```
 
 #### 批量下载
@@ -203,30 +238,73 @@ m3u8dl "第1集|https://example.com/ep1.m3u8" "第2集|https://example.com/ep2.m
 m3u8dl 剧集列表.txt --filename "剧集名称"
 ```
 
+#### 剧集归集与 NFO 元数据
+
+```bash
+# 按剧名归集，批量下载时集号自动递增，并生成 Kodi NFO 元数据
+m3u8dl "第1集|https://example.com/ep1.m3u8" "第2集|https://example.com/ep2.m3u8" \
+  --series "剧集名称" --season 1 --episode 1 --nfo
+
+# 自定义媒体库命名模板：支持 {series}、{season:02}、{episode:02}、{title}、{year}、{author}
+m3u8dl "https://example.com/ep1.m3u8" --series "剧集名称" --name-template "{series}/Season {season:02}/{series} - S{season:02}E{episode:02}"
+```
+
 #### 视频解析下载
 
-支持抖音、微博、B 站等平台的分享链接：
+支持抖音、微博、皮皮虾、B 站等平台的分享链接；未知平台或内置解析失败时会自动尝试 yt-dlp 兜底：
 
 ```bash
 # 抖音视频分享链接
 m3u8dl "https://v.douyin.com/xxxxx/" --type parser
 
-# 微博视频分享链接
+# 微博视频分享链接（Cookie 等可通过 -H 传入）
 m3u8dl "https://weibo.com/xxxxx" --type parser
 
 # B 站视频（支持 BV 号、b23.tv 短链、多 P 视频）
 m3u8dl "https://www.bilibili.com/video/BV1x411c7mD" --type parser
 m3u8dl "https://b23.tv/xxxxx" --type parser
+
+# 查看解析结果
+m3u8dl info "https://www.bilibili.com/video/BV1x411c7mD"
+
+# B 站分 P 与账号列表批量下载（all 或 1,3-5；收藏夹/稍后再看/UP 主空间投稿列表需在请求头中提供 Cookie）
+m3u8dl "https://www.bilibili.com/video/BV1x411c7mD" --type parser --bilibili-pages all
+m3u8dl "https://space.bilibili.com/<mid>/video" --type parser --bilibili-pages 1-10
+
+# 未知平台或内置解析失败时使用 yt-dlp 兜底，并指定清晰度
+m3u8dl "https://example.com/video/123" --type parser --quality 1080 --ytdlp-path /usr/local/bin/yt-dlp
+
+# 加载外部解析器插件（本地模块路径或 npm 包名，多个用空格分隔）
+m3u8dl "https://example.com/video/123" --type parser --parser-plugin ./my-parser.js
 ```
 
 > B 站在未登录状态下最高可取到 1080P；若在配置中提供 B 站 Cookie（SESSDATA），可获取更高画质及会员内容。
 > 音视频双流（DASH）会自动合并为 mp4，需要系统中存在 `ffmpeg`。
+> 解析得到的直链过期时会自动回源刷新；也可通过环境变量 `M3U8DL_PARSER_PLUGINS` 为服务端加载解析器插件。
+
+#### 普通文件下载与 aria2 RPC
+
+```bash
+# 使用内置下载器下载普通文件（mp4/mkv 等）
+m3u8dl "https://example.com/video.mp4" --type file
+
+# 切换为 aria2 RPC 后端（需先启动 aria2 并启用 RPC）
+m3u8dl "https://example.com/video.mp4" --type file \
+  --download-backend aria2 \
+  --aria2-rpc-url http://127.0.0.1:6800/jsonrpc \
+  --aria2-secret your-aria2-secret
+```
 
 #### 从网页提取 m3u8 地址
 
-```bash
-# 从视频播放页面自动提取 m3u8 地址并下载
-m3u8dl "https://example.com/play/12345" --type web
+在 WebUI「新建下载」中输入播放页地址并点击「提取」，即可自动提取页面中的 m3u8/mp4 地址；「订阅追更」也会定时使用相同能力扫描播放页/列表页。编程调用方式见下方 API 示例：
+
+```ts
+const urls = await getM3u8Urls({
+  url: 'https://example.com/play/12345',
+  headers: { 'User-Agent': 'Mozilla/5.0...' },
+  deep: 2, // 搜索深度
+});
 ```
 
 #### 视频搜索下载
@@ -248,18 +326,42 @@ m3u8dl search "关键词" -u https://api.example.com/provide/vod/
 
 | 选项 | 说明 |
 |------|------|
-| `-f, --filename <name>` | 指定文件名 |
-| `-n, --thread-num <number>` | 设置下载线程数（默认 4） |
+| `-f, --filename <name>` | 指定文件名（默认取 URL 的 md5；多个 URL 时会追加序号） |
+| `-n, --thread-num <number>` | 设置下载线程数（默认 CPU 核数 * 2） |
+| `--max-speed <speed>` | 单任务平均下载速度上限，支持字节数或 `K`/`M`/`G`，如 `500K`、`2M` |
 | `-p, --play` | 启用边下边播模式 |
+| `-T, --type <type>` | 下载类型：`m3u8`、`file`、`parser`（默认自动识别） |
 | `-C, --cache-dir <dirpath>` | 指定缓存目录 |
 | `-S, --save-dir <dirpath>` | 指定保存目录 |
-| `--no-convert` | 不转换为 mp4 |
+| `--no-convert` | 不合并转换为 mp4 |
 | `--no-del-cache` | 下载完成后不删除缓存 |
-| `--ffmpeg-path <path>` | 指定 ffmpeg 路径 |
-| `-H, --headers <headers>` | 设置请求头（JSON 格式） |
-| `-I, --ignore-segments <time>` | 忽略指定时间片段 |
-| `--debug` | 启用调试模式 |
-| `--lang <lang>` | 设置语言（zh-CN/en） |
+| `--force` / `-F` | 强制模式：文件已存在时仍继续下载和生成 |
+| `--max-failed-ratio <ratio>` | 允许的失败分片比例（0-1，默认 0 表示必须全部分片成功） |
+| `--no-progress` | 不打印进度信息 |
+| `--quality <quality>` | HLS 清晰度：`best`、`worst`、`1080`、`720` 或具体 `BANDWIDTH` |
+| `--audio-track <name>` | HLS 外挂音轨：名称、语言或 `groupId:name`；`none` 表示禁用 |
+| `--subtitle <name>` | HLS 字幕轨：`default`、名称、语言或 `groupId:name` |
+| `--embed-subtitle` | 将字幕内嵌到 MP4（不设置时保存为同名 WebVTT 文件） |
+| `--live` | 按 HLS 直播模式持续录制为 fragmented MP4（需要 ffmpeg） |
+| `--live-duration <seconds>` | 直播录制时长（秒），`0` 表示直到手动停止或直播结束 |
+| `--series <name>` | 剧集名称；设置后按剧名归集，批量下载时集号自动递增 |
+| `--season <number>` | 季号（默认 1） |
+| `--episode <number>` | 起始集号（默认 1） |
+| `--episode-title <title>` | 单集标题，用于命名模板与 NFO |
+| `--name-template <template>` | 命名模板，支持 `{series}`、`{season:02}`、`{episode:02}`、`{title}`、`{year}`、`{author}` |
+| `--nfo` | 下载成功后生成同名 Kodi NFO 元数据文件 |
+| `--plot <text>` / `--year <year>` / `--cover <url>` / `--author <name>` | 补充写入 NFO 的元数据 |
+| `--ffmpeg-path <path>` | 指定 ffmpeg 路径（默认使用 PATH 中的 ffmpeg） |
+| `--ytdlp-path <path>` | 指定 yt-dlp 路径，用于未知平台及内置解析失败时兜底 |
+| `--bilibili-pages <pages>` | B 站分 P/列表范围：`all` 或 `1,3-5` |
+| `--download-backend <backend>` | 普通文件下载后端：`builtin`（默认）或 `aria2` |
+| `--aria2-rpc-url <url>` | aria2 JSON-RPC 地址（默认 `http://127.0.0.1:6800/jsonrpc`） |
+| `--aria2-secret <secret>` | aria2 RPC 密钥 |
+| `--parser-plugin <paths...>` | 加载外部解析器插件（本地模块路径或 npm 包名，多个用空格分隔） |
+| `-H, --headers <headers>` | 设置请求头（JSON 或每行 `Key: Value` 格式） |
+| `-I, --ignore-segments <time>` | 忽略指定时间片段，如 `0-10,20-30` |
+| `--debug` / `--silent` | 启用调试模式 / 静默模式 |
+| `--lang <lang>` | 设置语言（`zh-CN`/`en`） |
 
 ### WebUI 下载管理
 
@@ -277,13 +379,19 @@ m3u8dl server -p 8080 -t "your-secret-token"
 
 **WebUI 主要功能：**
 
-- 📥 创建下载任务（支持 m3u8 链接、微博、皮皮虾和 B 站视频分享链接、视频播放网页提取）
+- 📥 创建下载任务（支持 m3u8 链接、mp4 普通文件、抖音/微博/皮皮虾/B 站分享链接、未知平台 yt-dlp 兜底解析及网页提取）
+- 🎬 直播录制、清晰度/音轨/字幕选择、剧集归集与 NFO 元数据配置
 - 📊 实时查看下载进度和速度
-- ⏸️ 暂停/恢复下载任务
-- 🗑️ 删除任务和已下载文件
-- ⚙️ 配置下载参数（线程数、保存目录等）
+- ⏸️ 暂停/恢复/删除下载任务，支持批量操作与清空队列
 - 🔍 搜索和筛选任务
-- 📁 查看已完成的下载
+- 📁 查看已完成的下载与媒体库
+- 📡 播放页订阅追更：定时扫描播放页，自动将新发现的视频加入下载队列
+- 🧩 采集站聚合搜索：管理多个采集站 API，搜索并选集批量下载
+- 🔔 任务通知：支持 Webhook、Bark、Telegram、飞书机器人、企业微信机器人
+- 💾 磁盘与缓存管理：查看用量，按保留天数清理过期分片缓存
+- 📱 支持 PWA 与移动端二维码访问（PWA 安装需 HTTPS 或 localhost 等安全上下文）
+- ⚙️ 配置管理：可视化配置下载参数（线程数、保存目录、aria2、yt-dlp 路径、通知等）
+- 🌗 亮/暗主题与中英文界面
 
 **环境变量配置：**
 
@@ -303,12 +411,30 @@ export DS_CACHE_DIR=./cache
 # 设置 ffmpeg 路径
 export DS_FFMPEG_PATH=/usr/local/bin/ffmpeg
 
+# 设置 yt-dlp 路径（未知平台及解析失败兜底）
+export DS_YTDLP_PATH=/usr/local/bin/yt-dlp
+
+# 普通文件下载切换为 aria2 RPC
+export DS_DOWNLOAD_BACKEND=aria2
+export DS_ARIA2_RPC_URL=http://127.0.0.1:6800/jsonrpc
+export DS_ARIA2_SECRET=your-aria2-secret
+
+# 过期缓存保留天数（0 表示关闭自动清理）
+export DS_CACHE_RETENTION_DAYS=7
+
+# 任务终态通知示例：Webhook（事件可选 all / success / error）
+export DS_NOTIFY_TYPE=webhook
+export DS_NOTIFY_EVENTS=all
+export DS_NOTIFY_WEBHOOK_URL=https://example.com/webhook
+
 # 启用调试模式
 export DS_DEBUG=1
 
 # 限制文件访问（仅允许访问下载和缓存目录）
 export DS_LIMTE_FILE_ACCESS=1
 ```
+
+> 通知渠道还支持 `bark`、`telegram`、`feishu`、`wecom`，对应的 `DS_NOTIFY_*` 变量及多数配置项也可在 WebUI 设置页中完成配置。
 
 ### 以 Node.js API 形式集成调用
 
@@ -364,14 +490,27 @@ const urls = await getM3u8Urls({
 });
 console.log('提取到的地址：', Array.from(urls.keys()));
 
-// 示例 5：指定 ffmpeg 路径
-import ffmpegStatic from 'ffmpeg-static';
-m3u8Download('https://example.com/video.m3u8', {
-  filename: '测试视频',
-  ffmpegPath: ffmpegStatic, // 使用 ffmpeg-static 包。适合未全局安装 ffmpeg 的场景
-  // 或指定已安装的绝对路径（若已在 PATH 环境变量中，则无需指定）
-  // ffmpegPath: '/usr/local/bin/ffmpeg',
+// 示例 5：直播录制，并按需指定 ffmpeg 路径
+await m3u8Download('https://example.com/live.m3u8', {
+  filename: '直播录制',
+  live: true, // 直播模式录制为 fragmented MP4（需要 ffmpeg）
+  liveDuration: 3600, // 秒；0 表示直到手动停止或直播结束
+  ffmpegPath: '/usr/local/bin/ffmpeg', // 未指定时使用 PATH 中的 ffmpeg
 });
+
+// 示例 5.1：字幕/音轨、限速与 aria2 下载后端等选项均可通过参数传入
+await m3u8Download('https://example.com/master.m3u8', {
+  filename: '带字幕视频',
+  quality: 1080,
+  audioTrack: 'zh',
+  subtitle: 'default',
+  embedSubtitle: true, // 省略时保存同名 WebVTT
+  maxSpeed: '2M',
+  saveDir: './downloads',
+});
+
+// 示例 5.2：加载外部解析器插件（也可通过环境变量 M3U8DL_PARSER_PLUGINS 加载）
+await VideoParser.loadPlugins(['./my-parser.js']);
 
 // 示例 6：解析播放列表，获取容器类型与初始化段信息
 const m3u8Info = await parseM3U8('https://example.com/video.m3u8', './cache');
@@ -444,7 +583,7 @@ docker-compose up -d
 
 部署成功后，浏览器访问 `http://your-server-ip:6600` 即可使用。
 
-> **提示**：Docker 镜像已包含 ffmpeg，无需额外安装。镜像同时包含了 [AriaNg](https://github.com/mayswind/AriaNg) 静态资源。
+> **提示**：Docker 镜像已内置 `ffmpeg` 与 `yt-dlp`（含 Python 3 运行时），直播录制、字幕内嵌、yt-dlp 兜底解析等开箱即用，无需额外安装。镜像同时包含了 [AriaNg](https://github.com/mayswind/AriaNg) 静态资源，并提供多架构构建（amd64 / arm64 / arm/v6 / arm/v7）。
 
 ### Electron 桌面应用
 
@@ -539,6 +678,9 @@ pnpm build
 # 代码检查
 pnpm lint
 
+# 运行测试（lint + 类型检查 + 单元测试）
+pnpm test
+
 # 代码格式化
 pnpm format
 
@@ -620,7 +762,7 @@ m3u8-dl/
 [issues-url]: https://github.com/lzwme/m3u8-dl/issues
 [npm-badge]: https://img.shields.io/npm/v/@lzwme/m3u8-dl.svg?style=flat-square
 [npm-url]: https://npmjs.com/package/@lzwme/m3u8-dl
-[node-badge]: https://img.shields.io/badge/node.js-%3E=_14.18.0-green.svg?style=flat-square
+[node-badge]: https://img.shields.io/badge/node.js-%5E22.13%20%7C%7C%20%3E%3D24-green.svg?style=flat-square
 [node-url]: https://nodejs.org/download/
 [download-badge]: https://img.shields.io/npm/dm/@lzwme/m3u8-dl.svg?style=flat-square
 [download-url]: https://npmjs.com/package/@lzwme/m3u8-dl

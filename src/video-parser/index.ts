@@ -12,6 +12,8 @@ import type {
   M3u8DLOptions,
   M3u8DLResult,
   VideoInfo,
+  VideoParserFallback,
+  VideoParserParseOptions,
   VideoParserPlugin,
   VideoParserPluginLoadResult,
   VideoSource,
@@ -23,8 +25,15 @@ import { PipixiaParser } from './parsers/pipixia-parser';
 import { WeiboParser } from './parsers/weibo-parser';
 import { YtDlpParser } from './parsers/ytdlp-parser.js';
 
-export type { VideoParserPlugin, VideoParserPluginLoadResult } from '../types/video-parser.js';
+export type {
+  VideoParserFallback,
+  VideoParserParseOptions,
+  VideoParserPlugin,
+  VideoParserPluginLoadResult,
+} from '../types/video-parser.js';
 export { BaseParser };
+
+const PREFETCH_TTL = 30_000;
 
 type Platforms = {
   [key: string]: {
@@ -56,6 +65,108 @@ export class VideoParser {
       domains: ['**'],
     },
   };
+  /** 兜底解析器链：未知平台或内置解析失败时按注册顺序依次尝试 */
+  private static readonly fallbacks: VideoParserFallback[] = [
+    {
+      name: 'yt-dlp',
+      isAvailable: options => YtDlpParser.isAvailable(options),
+      parse: (url, headers, options) => YtDlpParser.parse(url, headers, options),
+    },
+  ];
+  /** formatOptions 判定为 parser 后预取的结果，供紧随其后的 download 复用，避免重复解析 */
+  private static readonly prefetchedResults = new Map<string, { result: ApiResponse<VideoInfo>; expiresAt: number }>();
+
+  /** 注册兜底解析器。同名覆盖已注册项 */
+  public static registerFallbackParser(fallback: VideoParserFallback): void {
+    if (!fallback || typeof fallback !== 'object') throw new TypeError('Fallback parser must be an object');
+
+    const name = typeof fallback.name === 'string' ? fallback.name.trim() : '';
+    if (!name) throw new TypeError('Fallback parser name is required');
+    if (typeof fallback.parse !== 'function') throw new TypeError(`Fallback parser "${name}" must provide a parse function`);
+
+    const entry = { ...fallback, name };
+    const index = VideoParser.fallbacks.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+    if (index >= 0) VideoParser.fallbacks[index] = entry;
+    else VideoParser.fallbacks.push(entry);
+  }
+
+  /** 是否存在当前环境可用的兜底解析器 */
+  public static async hasAvailableFallback(options: VideoParserParseOptions = {}): Promise<boolean> {
+    for (const fallback of VideoParser.fallbacks) {
+      if (!fallback.isAvailable) return true;
+      try {
+        if (await fallback.isAvailable(options)) return true;
+      } catch {
+        // 单个兜底解析器探测失败不影响后续候选
+      }
+    }
+    return false;
+  }
+
+  private static parseCacheKey(url: string, headers: Record<string, string> = {}, options: VideoParserParseOptions = {}) {
+    const headerKey = Object.keys(headers)
+      .sort()
+      .map(key => [key, headers[key]]);
+    const optionKey = [
+      options.ytDlpPath?.trim() || '',
+      options.quality ?? '',
+      options.proxyMode || '',
+      options.proxyUrl?.trim() || '',
+      options.ffmpegPath?.trim() || '',
+    ].join('\n');
+    return `${url}\n${optionKey}\n${JSON.stringify(headerKey)}`;
+  }
+
+  /**
+   * 预取解析结果。
+   * 供 formatOptions 在判定为 parser 后复用刚取得的解析结果，避免 download 立即重复启动一次解析。
+   */
+  public static prefetch(url: string, headers: Record<string, string>, options: VideoParserParseOptions, result: ApiResponse<VideoInfo>) {
+    const now = Date.now();
+    for (const [key, entry] of VideoParser.prefetchedResults) {
+      if (entry.expiresAt <= now) VideoParser.prefetchedResults.delete(key);
+    }
+    while (VideoParser.prefetchedResults.size >= 50) {
+      const oldest = VideoParser.prefetchedResults.keys().next().value;
+      if (oldest === undefined) break;
+      VideoParser.prefetchedResults.delete(oldest);
+    }
+    VideoParser.prefetchedResults.set(VideoParser.parseCacheKey(url, headers, options), {
+      result,
+      expiresAt: now + PREFETCH_TTL,
+    });
+  }
+
+  private static takePrefetchedResult(url: string, headers: Record<string, string>, options: VideoParserParseOptions) {
+    const key = VideoParser.parseCacheKey(url, headers, options);
+    const entry = VideoParser.prefetchedResults.get(key);
+    if (!entry) return undefined;
+    VideoParser.prefetchedResults.delete(key);
+    return entry.expiresAt > Date.now() ? entry.result : undefined;
+  }
+
+  private static async parseWithFallbacks(
+    url: string,
+    headers: Record<string, string>,
+    options: VideoParserParseOptions
+  ): Promise<ApiResponse<VideoInfo>> {
+    let lastError: ApiResponse<VideoInfo> = null;
+    for (const fallback of VideoParser.fallbacks) {
+      let result: ApiResponse<VideoInfo>;
+      try {
+        result = await fallback.parse(url, headers, options);
+        if (!result || typeof result !== 'object' || typeof result.code !== 'number') {
+          throw new TypeError('Parser returned an invalid response');
+        }
+      } catch (error) {
+        result = { code: 500, message: `${fallback.name}: ${(error as Error)?.message || String(error)}` };
+      }
+      if (!result.code) return result;
+      lastError = result;
+    }
+    return lastError || { code: 400, message: '不支持的视频平台' };
+  }
+
   /** 注册外部解析器。同名平台会被覆盖，unknown 为内置兜底平台，不可覆盖 */
   public static registerPlugin(plugin: VideoParserPlugin): void {
     if (!plugin || typeof plugin !== 'object') throw new TypeError('Parser plugin must be an object');
@@ -128,16 +239,19 @@ export class VideoParser {
   public static async parse(
     url: string,
     headers: Record<string, string> = {},
-    options: Pick<M3u8DLOptions, 'ytDlpPath'> = {}
+    options: VideoParserParseOptions = {}
   ): Promise<ApiResponse<VideoInfo>> {
+    const prefetched = VideoParser.takePrefetchedResult(url, headers, options);
+    if (prefetched) return prefetched;
+
     const info = VideoParser.getPlatform(url);
     if (info.errmsg) return { code: 400, message: info.errmsg || '不支持的视频平台' };
-    if (info.platform === 'unknown') return YtDlpParser.parse(info.url, headers, options.ytDlpPath);
+    if (info.platform === 'unknown') return VideoParser.parseWithFallbacks(info.url, headers, options);
 
     const parserClass = VideoParser.platforms[info.platform].class;
     let result: ApiResponse<VideoInfo>;
     try {
-      result = await parserClass.parse(info.url, headers);
+      result = await parserClass.parse(info.url, headers, options);
       if (!result || typeof result !== 'object' || typeof result.code !== 'number') {
         throw new TypeError('Parser returned an invalid response');
       }
@@ -146,7 +260,7 @@ export class VideoParser {
     }
     if (!result.code) return result;
 
-    const fallback = await YtDlpParser.parse(info.url, headers, options.ytDlpPath);
+    const fallback = await VideoParser.parseWithFallbacks(info.url, headers, options);
     if (!fallback.code) return fallback;
     return { ...result, message: `${result.message}; ${fallback.message}` };
   }

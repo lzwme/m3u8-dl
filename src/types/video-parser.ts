@@ -1,4 +1,15 @@
 import type { ApiResponse } from './common.js';
+import type { M3u8DLOptions } from './m3u8.js';
+
+/** 解析器调用上下文：仅包含解析阶段需要的任务参数 */
+export interface VideoParserParseOptions extends Pick<M3u8DLOptions, 'ytDlpPath' | 'quality' | 'ffmpegPath' | 'proxyMode' | 'proxyUrl'> {
+  /** 外部解析子进程超时（毫秒），仅 yt-dlp 兜底使用 */
+  timeout?: number;
+  /** 覆盖 yt-dlp 的格式选择表达式 */
+  format?: string;
+  /** 追加给外部解析器的参数 */
+  extraArgs?: string[];
+}
 
 export interface VideoInfo {
   url: string;
@@ -42,8 +53,24 @@ export interface VideoParserPlugin {
   name: string;
   /** 匹配的域名片段，例如 example.com */
   domains: string[];
-  /** 解析页面并返回可直接下载的视频信息 */
-  parse(url: string, headers?: Record<string, string>): Promise<ApiResponse<VideoInfo>> | ApiResponse<VideoInfo>;
+  /** 解析页面并返回可直接下载的视频信息；options 提供 ytDlpPath/quality/proxy 等任务上下文 */
+  parse(
+    url: string,
+    headers?: Record<string, string>,
+    options?: VideoParserParseOptions
+  ): Promise<ApiResponse<VideoInfo>> | ApiResponse<VideoInfo>;
+}
+
+/** 兜底解析器：未知平台或内置平台解析失败时按注册顺序依次尝试 */
+export interface VideoParserFallback {
+  name: string;
+  /** 当前环境是否可用；缺省视为可用 */
+  isAvailable?(options: VideoParserParseOptions): Promise<boolean> | boolean;
+  parse(
+    url: string,
+    headers: Record<string, string>,
+    options: VideoParserParseOptions
+  ): Promise<ApiResponse<VideoInfo>> | ApiResponse<VideoInfo>;
 }
 
 export interface VideoParserPluginLoadResult {
