@@ -2,6 +2,41 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.14.0](https://github.com/lzwme/m3u8-dl/compare/v1.13.0...v1.14.0) (2026-12-17)
+
+
+### Features
+
+* **download:** 支持 aria2 RPC 普通文件下载后端 ([10ca84c](https://github.com/lzwme/m3u8-dl/commit/10ca84c8d92731a3c07720da1891aedffeecde81))
+* **download:** 支持 HLS 清晰度与外挂音轨选择 ([9f7e440](https://github.com/lzwme/m3u8-dl/commit/9f7e440ae765b33ed34c1f6d8a9d9df08426fe00))
+* **download:** 支持 HLS 直播录制与手动停止 ([dee3067](https://github.com/lzwme/m3u8-dl/commit/dee3067173fc5d8bf037aaaee48a64f9e99be416))
+* **download:** 支持 HLS 字幕下载与内嵌 ([47e37c6](https://github.com/lzwme/m3u8-dl/commit/47e37c6492b136ac858923b35773f5fd5598ef15))
+* **download:** 支持全链路平均下载限速 ([58bd972](https://github.com/lzwme/m3u8-dl/commit/58bd9723dedb9fa422cfcf4045cdff81c9ddd630))
+* **ffmpeg:** 版本查询并发请求镜像并统一镜像前缀 ([05411be](https://github.com/lzwme/m3u8-dl/commit/05411beb3a5ca3572c447d51741f6d4f9af83695))
+* **library:** 支持剧集归集命名模板与 NFO 元数据 ([1962c6e](https://github.com/lzwme/m3u8-dl/commit/1962c6e11bcced76e4c723a701e050276006cd7d))
+* **parser:** 完善 yt-dlp 兜底解析并更新 Docker 与文档 ([c07acf5](https://github.com/lzwme/m3u8-dl/commit/c07acf56fb18d1f14ffd682de710a33536d63359))
+* **parser:** 支持 B 站 UP 主空间投稿列表批量下载 ([b11da82](https://github.com/lzwme/m3u8-dl/commit/b11da822033e9eea89b5268f53f05591b5d45f7b))
+* **parser:** 支持 B 站分 P 与账号列表批量下载 ([b397038](https://github.com/lzwme/m3u8-dl/commit/b39703898a3f5c11054c2d0cb5bf0d9614b53924))
+* **parser:** 支持 yt-dlp 通用兜底解析 ([0d45048](https://github.com/lzwme/m3u8-dl/commit/0d4504846ec42ff4ec654ccde58c7ddf510bde40))
+* **parser:** 支持过期直链自动回源刷新 ([a89220e](https://github.com/lzwme/m3u8-dl/commit/a89220e804fe4a66ba7e22108ba1ef5a912af690))
+* **parser:** 支持外部解析器插件机制 ([196f68c](https://github.com/lzwme/m3u8-dl/commit/196f68cf9583a8750a442a3898a6f0872f7f9213))
+* **server:** 支持播放页订阅与定时追更 ([91aade7](https://github.com/lzwme/m3u8-dl/commit/91aade7b21cfc6f60f1cfa67e2fa0897740b7dd9))
+* **server:** 支持磁盘用量统计与过期缓存清理 ([cfbfd56](https://github.com/lzwme/m3u8-dl/commit/cfbfd5633133730c5ead815e794887109805d973))
+* **server:** 支持任务终态多渠道通知 ([c8bcf6e](https://github.com/lzwme/m3u8-dl/commit/c8bcf6eef04f36c4ff3803e92e6e995045410657))
+* URL 输入解析兼容全角竖线分隔符 ([ed46b1d](https://github.com/lzwme/m3u8-dl/commit/ed46b1dadc3d3dc02fb3f81f63276b6c0fee78db))
+* **webui:** 配置页分组与侧栏隐藏、通知渠道扩展 ([1b41a9b](https://github.com/lzwme/m3u8-dl/commit/1b41a9be6405c8230f8e0a75716903ac6bf2a22a))
+* **webui:** 支持 PWA 与移动端二维码访问 ([ff1f45f](https://github.com/lzwme/m3u8-dl/commit/ff1f45f58c3a80f8b7a9ed14a1d21b4ce5ef90f3))
+* **webui:** 支持采集站搜索与选集下载 ([5585b7e](https://github.com/lzwme/m3u8-dl/commit/5585b7ef19bb6fb5b863b532cd210002b0acabc3))
+
+
+### Bug Fixes
+
+* **download:** 可选步骤失败降级为告警，不再把已成功的下载判为失败 ([07e28ca](https://github.com/lzwme/m3u8-dl/commit/07e28ca38175de08b3225de816b2b824af052bcd))
+* **download:** 修复 file 类型下载缺扩展名及重命名失败 ([0b7ba25](https://github.com/lzwme/m3u8-dl/commit/0b7ba253ebdacd51df701a58e2805e5405b2754b))
+* **i18n:** 修复链接格式帮助中竖线被 vue-i18n 解析为复数分隔符 ([262dc05](https://github.com/lzwme/m3u8-dl/commit/262dc053612b89fed08606ca7f482458a58dabcb))
+* **i18n:** 修复其余文案中竖线与花括号被 vue-i18n 解析的问题 ([71c38d5](https://github.com/lzwme/m3u8-dl/commit/71c38d53d8fae2eaf87ded210e8005dcf26671d1))
+* **webui:** PWA 安装提示需安全上下文，并为前端接入 vue-tsc 类型检查 ([3276cb9](https://github.com/lzwme/m3u8-dl/commit/3276cb912bb41b659f708a80635aca2cbba10e80))
+
 ## [1.13.0](https://github.com/lzwme/m3u8-dl/compare/v1.12.1...v1.13.0) (2026-12-08)
 
 
