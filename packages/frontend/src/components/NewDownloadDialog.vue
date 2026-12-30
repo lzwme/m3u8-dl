@@ -228,6 +228,16 @@
               />
             </div>
             <div>
+              <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">
+                {{ $t('newDownload.filterAds') }}
+                <InfoTip :text="$t('newDownload.filterAdsHint')" />
+              </label>
+              <label class="flex items-center h-9 text-xs text-gray-600">
+                <input v-model="filterAds" type="checkbox" />
+                <span class="ml-2">{{ $t('newDownload.filterAdsLabel') }}</span>
+              </label>
+            </div>
+            <div>
               <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.quality') }}</label>
               <select v-model="quality" class="field" @change="writeFormMemory('quality', quality)">
                 <option value="best">Best</option>
@@ -428,6 +438,7 @@ const downloadUrls = ref('');
 const filename = ref('');
 const saveDir = ref(configStore.config.saveDir || '');
 const ignoreSegments = ref('');
+const filterAds = ref(configStore.config.filterAds ?? true);
 const bilibiliPages = ref('');
 // 记住上次选择，避免每次打开都要重选
 const quality = ref(readFormMemory('quality', 'best'));
@@ -471,6 +482,7 @@ const resetToDefault = () => {
   downloadUrls.value = '';
   filename.value = '';
   ignoreSegments.value = '';
+  filterAds.value = configStore.config.filterAds ?? true;
   bilibiliPages.value = '';
   quality.value = 'best';
   audioTrack.value = '';
@@ -528,6 +540,7 @@ watch(
         if (props.initialData.ignoreSegments) {
           ignoreSegments.value = props.initialData.ignoreSegments;
         }
+        filterAds.value = props.initialData.filterAds ?? (configStore.config.filterAds ?? true);
         bilibiliPages.value = props.initialData.bilibiliPages || '';
         quality.value = String(props.initialData.quality || 'best');
         audioTrack.value = props.initialData.audioTrack || '';
@@ -681,6 +694,7 @@ async function handleSubmit() {
     // 提交空串以表示「不使用默认请求头」；服务端据此与「未填写」区分
     headers: headers.value.trim(),
     ignoreSegments: ignoreSegments.value.trim() || undefined,
+    filterAds: filterAds.value,
     bilibiliPages: bilibiliPages.value.trim() || undefined,
     quality: quality.value || 'best',
     audioTrack: audioTrack.value.trim() || undefined,

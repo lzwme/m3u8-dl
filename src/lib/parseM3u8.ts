@@ -94,6 +94,7 @@ export async function parseM3U8(
   }
 
   const tsList = parser.manifest.segments || [];
+  const adMarkedIndexes = getAdMarkedIndexes(content);
   const result: M3u8Info = {
     manifest: parser.manifest,
     variants,
@@ -144,6 +145,7 @@ export async function parseM3U8(
    */
   const lastByteEnd = new Map<string, number>();
 
+  let timelineSec = 0;
   for (const [i, item] of tsList.entries()) {
     if (!item.uri.includes('://')) item.uri = new URL(item.uri, url).toString();
 
@@ -163,11 +165,17 @@ export async function parseM3U8(
     // 有 byterange 时纳入区间信息作为缓存文件名种子，避免共用 url 的分片相互覆盖
     const nameSeed = byterange ? `${item.uri}@${byterange.offset ?? 0}+${byterange.length}` : item.uri;
 
+    // m3u8-parser 的 item.timeline 是 discontinuity 分组序号而非秒数，这里按分片时长累计真实时间起点
+    const timeline = +timelineSec.toFixed(3);
+    timelineSec += Number(item.duration) || 0;
+
     result.data.push({
       index: i,
       seq: mediaSequence + i,
       duration: item.duration,
-      timeline: item.timeline || result.duration,
+      timeline,
+      discontinuity: Boolean(item.discontinuity),
+      adMarked: adMarkedIndexes.has(i),
       uri: item.uri,
       tsOut: resolve(cacheDir, `${md5(nameSeed)}${segmentExt}`),
       byterange,
@@ -178,6 +186,94 @@ export async function parseM3U8(
   }
   result.duration = +Number(result.duration).toFixed(2);
   return result;
+}
+
+/** 单个源站标记广告段允许的最大分片数，超出仍未闭合则视为标记异常并整段作废 */
+const AD_MARK_MAX_SEGMENTS = 30;
+/** 单个源站标记广告段允许的最大时长（秒），超出仍未闭合则视为标记异常并整段作废 */
+const AD_MARK_MAX_DURATION = 180;
+
+/** 精确匹配 DISCONTINUITY 标签本身，排除 EXT-X-DISCONTINUITY-SEQUENCE */
+const DISCONTINUITY_TAG_RE = /^#EXT-X-DISCONTINUITY(?:\s|$)/i;
+/** 源站广告注释标记（如 `# ppvod-ad-injected v1`） */
+const AD_MARK_RE = /ad-injected|ad_injected/i;
+
+/**
+ * 找出源站显式标记的广告分片序号。
+ *
+ * 兼容 `# ppvod-ad-injected` 这类注释，支持两种源站排版：
+ * - 注释 -> DISCONTINUITY -> 广告分片 -> DISCONTINUITY -> 正片（起始边界在标记后）；
+ * - 注释 -> 广告分片 -> DISCONTINUITY -> 正片（标记紧跟广告分片）。
+ *
+ * 安全约束（宁可漏标也不误标正片）：
+ * - 必须在收集到至少 1 个分片后、遇到下一个闭合的 DISCONTINUITY 才确认标记生效；
+ * - 未闭合（直到 EOF 都没有闭合 DISCONTINUITY）或超过 30 片仍未闭合的标记段整段作废，避免延伸到正片；
+ * - 精确匹配 `EXT-X-DISCONTINUITY` 标签，不会被 `EXT-X-DISCONTINUITY-SEQUENCE` 干扰。
+ *
+ * m3u8-parser 不保留普通注释行，因此在原始文本层面单独扫描。
+ */
+export function getAdMarkedIndexes(content: string): Set<number> {
+  const confirmed = new Set<number>();
+  let pending: number[] = [];
+  let pendingDuration = 0;
+  let nextDuration = 0;
+  let inAd = false;
+  let startBoundarySeen = false;
+  let segIndex = -1;
+
+  const resetPending = () => {
+    inAd = false;
+    startBoundarySeen = false;
+    pending = [];
+    pendingDuration = 0;
+    nextDuration = 0;
+  };
+
+  for (const raw of content.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith('#')) {
+      if (line.startsWith('#EXTINF:')) {
+        nextDuration = Number(line.slice(8).split(',')[0]) || 0;
+        continue;
+      }
+      if (!line.toUpperCase().startsWith('#EXT') && AD_MARK_RE.test(line)) {
+        // 新标记开始时，上一段若未闭合则直接作废
+        resetPending();
+        inAd = true;
+        continue;
+      }
+      if (inAd && DISCONTINUITY_TAG_RE.test(line)) {
+        if (pending.length > 0) {
+          for (const idx of pending) confirmed.add(idx);
+          resetPending();
+        } else if (startBoundarySeen) {
+          // 标记后连续两个 DISCONTINUITY 且中间没有任何分片：说明广告区间为空，立即退出标记状态
+          resetPending();
+        } else {
+          // 标记后的起始 DISCONTINUITY，继续保持 inAd 等待广告分片
+          startBoundarySeen = true;
+        }
+      }
+      continue;
+    }
+    segIndex++;
+    if (inAd) {
+      if (pending.length >= AD_MARK_MAX_SEGMENTS || pendingDuration + nextDuration > AD_MARK_MAX_DURATION) {
+        // 超上限仍未闭合：视为标记异常，整段作废
+        resetPending();
+      } else {
+        pending.push(segIndex);
+        pendingDuration += nextDuration;
+      }
+      nextDuration = 0;
+    } else {
+      nextDuration = 0;
+    }
+  }
+  // 文件结束仍有未闭合 pending：不并入 confirmed，直接丢弃
+
+  return confirmed;
 }
 
 export function selectVariant(variants: M3u8Variant[], quality: string | number | undefined, lang: string) {

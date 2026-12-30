@@ -11,6 +11,7 @@ export const useConfigStore = defineStore('config', () => {
     saveDir: '',
     delCache: true,
     convert: true,
+    filterAds: true,
     showPreview: true,
     showLocalPlay: true,
     maxDownloads: 3,

@@ -6,6 +6,7 @@ import { Barrier, formatTimeCost, md5, rmrfAsync } from '@lzwme/fe-utils';
 import { formatByteSize } from '@lzwme/fe-utils/cjs/common/helper';
 import { blueBright, cyan, cyanBright, green, greenBright, magenta, magentaBright, yellowBright } from 'console-log-colors';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
+import { AD_MAX_REMOVE_RATIO, filterAdSegments } from './ad-filter.js';
 import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
@@ -157,6 +158,40 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
 
   if (m3u8Info && m3u8Info?.tsCount > 0) {
     result.m3u8Info = m3u8Info;
+
+    if (options.filterAds && !options.live) {
+      const isVod = m3u8Info.manifest?.endList === true;
+      // 外挂音轨/字幕默认不随视频轨同步删减，过滤视频广告会导致音画与字幕错位，此时保守跳过
+      const hasExternalTracks = Boolean(m3u8Info.audioTrack || m3u8Info.subtitle);
+      if (!isVod) {
+        logger.debug('[filterAds] skipped: playlist has no EXT-X-ENDLIST (not VOD)');
+      } else if (hasExternalTracks) {
+        logger.info(t('download.status.adsFilterSkippedTracks', lang));
+      } else {
+        const adResult = filterAdSegments(m3u8Info.data);
+        if (adResult.removed.length) {
+          // 重排保留分片的 index 与秒级 timeline，保证后续 ignoreSegments（含 END-x）基于最终时间轴匹配
+          let timeline = 0;
+          const nextData = adResult.data.map((item, index) => {
+            const nextItem = { ...item, index, timeline: +timeline.toFixed(3) };
+            timeline += Number(item.duration) || 0;
+            return nextItem;
+          });
+          m3u8Info.data = nextData;
+          m3u8Info.tsCount = nextData.length;
+          m3u8Info.duration = +timeline.toFixed(2);
+          logger.debug('[filterAds] removed segments:', adResult.removed.length, 'reasons:', adResult.reasons);
+          logger.info(
+            t('download.status.adsFiltered', lang, {
+              count: cyanBright(adResult.removed.length),
+              duration: adResult.removedDuration,
+            })
+          );
+        } else if (adResult.aborted && adResult.abortedReason === 'ratio-exceeded') {
+          logger.warn(t('download.status.adsFilterAborted', lang, { ratio: Math.round(AD_MAX_REMOVE_RATIO * 100) }));
+        }
+      }
+    }
 
     if (options.ignoreSegments) {
       const totalDuration = m3u8Info.duration;

@@ -59,6 +59,7 @@ export default {
       type: 'Specify download type. Default is auto-detect based on URL. If batch downloading multiple different URL types, do not set this. Options: m3u8, file, parser',
       ignoreSegments:
         'Ignore video segments, use - to separate start and end time points, multiple separated by commas. Example: 0-10,20-30',
+      noFilterAds: 'Disable automatic filtering of suspected ad segments (enabled by default)',
       port: 'Specify web service port. Default is 6600',
       token: 'Specify web service password (authorization header). Default is empty',
       host: 'Specify web service listen address. Default 127.0.0.1 (local only); use 0.0.0.0 for LAN access',
@@ -201,6 +202,9 @@ export default {
       retry: 'Retry',
       parseFailed: 'Failed to parse M3U8',
       segmentsIgnored: 'Ignored {count} segments',
+      adsFiltered: 'Automatically filtered {count} suspected ad segments (~{duration}s)',
+      adsFilterAborted: 'Suspected ad segments exceed {ratio}% of total duration, automatic filtering skipped',
+      adsFilterSkippedTracks: 'External audio or subtitle track is selected; skipping ad filtering to keep audio/subtitle in sync',
       tsDownloadError: 'TS segment download error',
       retryTimes: 'Retry times: {times}',
       totalSegments: 'Total segments: {count}, duration: {duration}sec',

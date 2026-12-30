@@ -52,6 +52,10 @@ export interface TsItemInfo {
   duration: number;
   /** 时间线(起点) */
   timeline: number;
+  /** 该分片前有 EXT-X-DISCONTINUITY，即它是新分段组的起点 */
+  discontinuity?: boolean;
+  /** 源站显式标记的广告段（如 # ppvod-ad-injected） */
+  adMarked?: boolean;
   /** ts 文件下载 url 地址 */
   uri: string;
   /** 如果 ts 使用了加密算法，加密 key 的获取 uri */
@@ -227,6 +231,11 @@ export interface M3u8DLOptions {
   cacheDir?: string;
   /** 忽略的时间片段，单位为秒，多段以逗号分割。示例: 0-10,100-110 */
   ignoreSegments?: string;
+  /**
+   * 是否自动识别并过滤疑似广告分片。默认为 true。
+   * 仅作用于点播 HLS：下载前在播放列表层面按多信号保守剔除，删除总时长超过 15% 时整批放弃。
+   */
+  filterAds?: boolean;
   /** 下载成功后是否删除临时文件。默认为 true。保存临时文件可以在重复下载时识别缓存 */
   delCache?: boolean;
   /**

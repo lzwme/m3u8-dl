@@ -62,6 +62,7 @@ export const SERVER_DL_OPTION_KEYS = [
   'priority',
   'saveDir',
   'ignoreSegments',
+  'filterAds',
   'delCache',
   'maxFailedRatio',
   'force',

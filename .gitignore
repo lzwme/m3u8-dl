@@ -52,6 +52,7 @@ pnpm-lock.yaml
 !/client/local/cdn/font-awesome/
 
 .codegraph
+.workbuddy/
 
 eslintWhitelist.json
 tsCheckWhiteList.json

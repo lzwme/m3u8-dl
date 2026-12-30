@@ -156,6 +156,9 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   // CLI 传入的是字符串；非法值一律回退为 0（必须全部分片成功才合并）
   const maxFailedRatio = Number(options.maxFailedRatio);
   options.maxFailedRatio = Number.isFinite(maxFailedRatio) && maxFailedRatio > 0 && maxFailedRatio <= 1 ? maxFailedRatio : 0;
+  // 自动过滤疑似广告分片：默认开启；服务端全局设置与任务参数均可显式关闭
+  // 严格布尔判断：避免 API 传入字符串 "false" 时被误判为开启
+  options.filterAds = typeof options.filterAds === 'boolean' ? options.filterAds : true;
 
   if (options.debug) {
     logger.updateOptions({ levelType: 'debug' });

@@ -174,6 +174,10 @@ export default {
     saveDirPlaceholder: 'Enter save path',
     ignoreSegments: 'Ignore Time Segments (for removing ad segments)',
     ignoreSegmentsPlaceholder: 'Use - to separate start and end times, multiple separated by commas. Example: 0-10,20-100',
+    filterAds: 'Filter Ad Segments',
+    filterAdsLabel: 'Detect and remove suspected ad segments',
+    filterAdsHint:
+      'Conservatively removes suspected ad segments from the playlist (foreign directory, repeated segments, ad keywords, numbering/fps anomalies). Skips filtering if over 15% of total duration would be removed. Defaults to the global setting; can be overridden per task',
     headers: 'Custom Headers',
     headersPlaceholder:
       'One per line (Weibo videos require Cookie), format: Key: Value. Example:\nReferer: https://example.com\nCookie: token=123',
@@ -431,6 +435,10 @@ export default {
     delCache: 'Delete ts segment cache after download completes',
     delCacheLabel: 'Delete segment files',
     delCacheHint: 'Saving temporary files can identify cache when re-downloading',
+    filterAds: 'Filter ad segments',
+    filterAdsLabel: 'Auto-filter suspected ad segments for new downloads',
+    filterAdsHint:
+      'Conservatively removes suspected ad segments from the playlist (foreign directory, repeated segments, ad keywords, numbering/fps anomalies). Gives up when more than 15% of total duration would be removed; can be toggled per download',
     convert: 'Convert format after download completes',
     convertLabel: 'Merge and convert to MP4/TS file',
     convertHint: 'Automatically merge and convert to MP4 format after download completes',

@@ -72,6 +72,7 @@ program
   .option('-H, --headers <headers>', t('cli.option.headers', initialLang))
   .option('-T, --type <type>', t('cli.option.type', initialLang))
   .option('-I, --ignore-segments <time-segments>', t('cli.option.ignoreSegments', initialLang))
+  .option('--no-filter-ads', t('cli.option.noFilterAds', initialLang))
   .option('--lang <lang>', t('cli.option.lang', initialLang))
   .action(async (urls: string[]) => {
     const options = getOptions();

@@ -91,6 +91,8 @@ export interface TaskOptions {
   title?: string;
   saveDir?: string;
   ignoreSegments?: string;
+  /** 是否自动识别并过滤疑似广告分片；未设置时使用服务端全局配置 */
+  filterAds?: boolean;
   /** HLS 清晰度：best/worst、分辨率高度或 BANDWIDTH */
   quality?: string | number;
   /** HLS 外挂音轨名称、语言或 groupId:name；none 表示禁用 */
@@ -175,6 +177,8 @@ export interface ServerConfig {
   saveDir: string;
   delCache: boolean;
   convert: boolean;
+  /** 是否自动识别并过滤疑似广告分片（全局默认值，新建下载可单独覆盖） */
+  filterAds?: boolean;
   /** 允许合并已有分片的失败比例（0-1），0 表示必须全部分片成功才合并 */
   maxFailedRatio?: number;
   /**

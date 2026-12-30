@@ -208,6 +208,18 @@
               </div>
 
               <div>
+                <label class="field-label">{{ $t('config.filterAds') }}</label>
+                <div class="flex items-center mt-2">
+                  <label class="inline-flex items-center">
+                    <input v-model="configStore.config.filterAds" type="checkbox"
+                      />
+                    <span class="ml-2 text-gray-700">{{ $t('config.filterAdsLabel') }}</span>
+                  </label>
+                </div>
+                <p class="field-hint">{{ $t('config.filterAdsHint') }}</p>
+              </div>
+
+              <div>
                 <label class="field-label">{{ $t('config.convert') }}</label>
                 <div class="flex items-center mt-2">
                   <label class="inline-flex items-center">

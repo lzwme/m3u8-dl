@@ -148,6 +148,7 @@ export class DLServer {
       maxSpeed: 0,
       // 0：必须全部分片成功才合并；大于 0 时允许按失败率产出 .partial 文件
       maxFailedRatio: 0,
+      filterAds: true,
       ffmpegPath: process.env.DS_FFMPEG_PATH || undefined,
       ytDlpPath: process.env.DS_YTDLP_PATH || process.env.YTDLP_PATH || undefined,
       downloadBackend: process.env.DS_DOWNLOAD_BACKEND === 'aria2' ? 'aria2' : 'builtin',
@@ -409,6 +410,10 @@ export class DLServer {
       const isDl = DL_OPTION_KEY_SET.has(key);
       if (!isWeb && !isDl) {
         if (!SERVER_DERIVED_CONFIG_KEYS.has(key)) logger.warn('[saveConfig] 忽略未知配置项:', key);
+        continue;
+      }
+      if (key === 'filterAds' && typeof value !== 'boolean') {
+        logger.warn('[saveConfig] filterAds 必须为布尔值，已忽略:', value);
         continue;
       }
       if (isWeb) {
