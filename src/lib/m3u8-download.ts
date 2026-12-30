@@ -14,6 +14,7 @@ import { localPlay, toLocalM3u8 } from './local-play.js';
 import { m3u8Convert, muxExternalAudio } from './m3u8-convert.js';
 import { processMediaLibrary } from './media-library.js';
 import { parseM3U8 } from './parseM3u8.js';
+import { resolveWithin } from './safe-path.js';
 import { processSubtitle } from './subtitle.js';
 import { addWarning, getHttpStatusCode, isSupportFfmpeg, logger } from './utils.js';
 import { WorkerPool } from './worker_pool.js';
@@ -107,7 +108,9 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
    * 最终合并转换后的文件路径。
    * 仅在未指定视频类扩展名时补充默认扩展名，实际扩展名由合并阶段依据容器类型确定
    */
-  let filepath = resolve(options.saveDir, options.filename);
+  // formatOptions 已清洗过 filename，这里再校验一次：调用方可能直接传 M3u8DLOptions
+  // 绕过 formatOptions（如服务端复用已缓存的 dlOptions），不能只依赖上游。
+  let filepath = resolveWithin(options.saveDir, options.filename);
   if (!VIDEO_EXT_RE.test(filepath)) filepath += ffmpegSupport ? '.mp4' : '.ts';
 
   const result = {
@@ -474,7 +477,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
       let mergeOptions = options;
       if (partial) {
         let filename = options.filename.replace(VIDEO_EXT_RE, '.partial$&');
-        const partialPath = resolve(options.saveDir, filename);
+        const partialPath = resolveWithin(options.saveDir, filename);
         const possibleOutputs = [partialPath, partialPath.replace(VIDEO_EXT_RE, '.ts'), partialPath.replace(VIDEO_EXT_RE, '.mp4')];
         if (possibleOutputs.some(existsSync)) {
           filename = options.filename.replace(VIDEO_EXT_RE, `.${randomUUID()}.partial$&`);

@@ -1,12 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname } from 'node:path';
 import { formatByteSize, mkdirp } from '@lzwme/fe-utils';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types/m3u8.js';
 import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
 import { processMediaLibrary } from './media-library.js';
+import { resolveWithin } from './safe-path.js';
 import { formatHeaders, isSupportFfmpeg, logger } from './utils.js';
 
 interface LiveProcess {
@@ -34,7 +35,7 @@ export async function liveDownload(url: string, opts: M3u8DLOptions): Promise<M3
   const { url: inputUrl, options } = await formatOptions(url, { ...opts, type: 'm3u8' });
   const lang = getLang(options.lang);
   options.filename = options.filename.replace(VIDEO_EXT_RE, '.mp4');
-  const filepath = resolve(options.saveDir, options.filename);
+  const filepath = resolveWithin(options.saveDir, options.filename);
   const result: M3u8DLResult = { filepath, options };
   if (existsSync(filepath) && !options.force) {
     result.isExist = true;

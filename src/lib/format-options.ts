@@ -5,6 +5,7 @@ import type { M3u8DLOptions } from '../types';
 import { VideoParser } from '../video-parser';
 import { VIDEO_EXT_RE } from './container.js';
 import { applyMediaLibraryOptions } from './media-library.js';
+import { normalizeSaveDir, sanitizeRelativePath } from './safe-path.js';
 import { parseSpeedLimit } from './speed-limiter.js';
 import { formatHeaders, logger } from './utils';
 
@@ -139,6 +140,13 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   }
 
   applyMediaLibraryOptions(options);
+
+  // 统一收口：用户输入、URL 推导、媒体库模板三处的产物都在这里做一次边界校验。
+  // 必须放在 applyMediaLibraryOptions 之后，否则会破坏 `{series}/Season 01/x.mp4`
+  // 这类合法的相对路径；同时它也会拦住模板里的 `..` 与绝对路径。
+  options.filename = sanitizeRelativePath(options.filename);
+  const normalizedSaveDir = normalizeSaveDir(options.saveDir);
+  if (normalizedSaveDir) options.saveDir = normalizedSaveDir;
 
   if (!options.cacheDir) options.cacheDir = 'cache';
   if (options.headers) options.headers = formatHeaders(options.headers);

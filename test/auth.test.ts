@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allowAttempt, clearAttempts, clientKeyOf, hashToken, isPublicPath, pruneAttempts, recordFailedAttempt, verifyToken } from '../src/server/auth';
+import {
+  allowAttempt,
+  clearAttempts,
+  clientKeyOf,
+  hashToken,
+  isPublicPath,
+  pruneAttempts,
+  recordFailedAttempt,
+  verifyToken,
+} from '../src/server/auth';
 
 describe('auth', () => {
   describe('hashToken', () => {
