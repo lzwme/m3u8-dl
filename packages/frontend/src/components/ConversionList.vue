@@ -43,7 +43,15 @@
       <div v-if="loading" class="list-loading">
         <LoadingSpinner />
       </div>
-      <EmptyState v-else-if="!tasks.length" @new-download="showDialog = true" />
+      <EmptyState
+        v-else-if="!tasks.length"
+        icon="fa-exchange-alt"
+        :title="$t('conversion.empty.title')"
+        :desc="$t('conversion.empty.desc')"
+        :hint="$t('conversion.empty.hint')"
+        :cta-text="$t('conversion.empty.cta')"
+        @new-download="showDialog = true"
+      />
       <div v-else class="task-list">
         <div v-for="task in tasks" :key="task.id" class="task-item">
           <div class="item-main">

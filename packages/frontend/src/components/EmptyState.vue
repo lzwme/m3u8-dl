@@ -4,20 +4,20 @@
       <span class="art-ring art-ring-1" />
       <span class="art-ring art-ring-2" />
       <span class="art-core" :class="{ 'is-filtered': filtered }">
-        <AppIcon :icon="filtered ? 'fa-search' : 'fa-cloud-download-alt'" />
+        <AppIcon :icon="filtered ? 'fa-search' : icon || 'fa-cloud-download-alt'" />
       </span>
     </div>
-    <h3 class="empty-title">{{ filtered ? $t('emptyState.noMatch') : $t('emptyState.noTasks') }}</h3>
-    <p class="empty-desc">{{ filtered ? $t('emptyState.noMatchDesc') : $t('emptyState.desc') }}</p>
+    <h3 class="empty-title">{{ filtered ? $t('emptyState.noMatch') : title || $t('emptyState.noTasks') }}</h3>
+    <p class="empty-desc">{{ filtered ? $t('emptyState.noMatchDesc') : desc || $t('emptyState.desc') }}</p>
     <button v-if="filtered" class="btn btn-secondary empty-cta" @click="$emit('clear-filter')">
       <AppIcon icon="fa-filter" />
       {{ $t('emptyState.clearFilter') }}
     </button>
     <button v-else class="btn btn-primary empty-cta" @click="$emit('new-download')">
       <AppIcon icon="fa-plus" />
-      {{ $t('emptyState.addTask') }}
+      {{ ctaText || $t('emptyState.addTask') }}
     </button>
-    <p v-if="!filtered" class="empty-hint">{{ $t('emptyState.hint') }}</p>
+    <p v-if="!filtered" class="empty-hint">{{ hint || $t('emptyState.hint') }}</p>
   </div>
 </template>
 
@@ -26,6 +26,12 @@ withDefaults(
   defineProps<{
     /** 是否为「有筛选条件但无结果」的场景 */
     filtered?: boolean;
+    /** 以下为空状态文案/图标的覆盖项，未传时使用下载任务的默认文案 */
+    icon?: string;
+    title?: string;
+    desc?: string;
+    hint?: string;
+    ctaText?: string;
   }>(),
   { filtered: false },
 );

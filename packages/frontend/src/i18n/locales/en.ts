@@ -358,6 +358,12 @@ export default {
     emptyDir: 'No convertible media files in this directory',
     createFailed: 'Failed to create conversion task',
     startFailed: 'Failed to start conversion',
+    empty: {
+      title: 'No conversion tasks yet',
+      desc: 'Convert downloaded videos to another container format, or extract the audio track.',
+      hint: 'Requires ffmpeg; input files must be inside the download or cache directory',
+      cta: 'New conversion',
+    },
     status: {
       pending: 'Pending',
       converting: 'Converting',

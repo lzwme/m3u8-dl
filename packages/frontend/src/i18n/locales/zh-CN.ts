@@ -356,6 +356,12 @@ export default {
     emptyDir: '该目录下没有可转换的媒体文件',
     createFailed: '创建转换任务失败',
     startFailed: '启动转换失败',
+    empty: {
+      title: '暂无转换任务',
+      desc: '把已下载的视频转换为其他封装格式，或提取音频。',
+      hint: '需要已安装 ffmpeg；输入文件须位于下载目录或缓存目录内',
+      cta: '新建转换',
+    },
     status: {
       pending: '待处理',
       converting: '转换中',
