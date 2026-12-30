@@ -552,13 +552,14 @@ docker pull renxia/m3u8-dl:latest
 
 # 运行容器
 docker run --rm -it \
-  -v ./cache:/app/cache \
-  -v ./downloads:/app/downloads \
+  -v ./data:/app/data \
   -p 6600:6600 \
   -e DS_PORT=6600 \
   -e DS_SECRET=your-secret-token \
   renxia/m3u8-dl:latest
 ```
+
+> **从旧版 Docker 数据布局升级**：新版数据统一放在 `/app/data`（`cache/`、`bin/`、`log/`、`downloads/`）。若继续使用旧的三个挂载目录，请在升级前迁移：`mkdir -p data && mv cache data/cache && mv downloads data/downloads && mv log data/log`（`log` 若不存在可忽略），或保留旧路径并显式设置 `DS_CACHE_DIR=/app/cache`、`DS_SAVE_DIR=/app/downloads`、`DS_LOG_DIR=/app/log`。
 
 #### 使用 Docker Compose
 
@@ -581,8 +582,7 @@ services:
       # 统一基础目录。cache/、bin/、log/、config.json 自动派生到其下，
       # 因此无需再单独设置 DS_CACHE_DIR / DS_LOG_DIR / DS_FFMPEG_DIR
       DS_BASE_DIR: '/app/data'
-      # saveDir 不跟随 DS_BASE_DIR（保持与旧版本一致，避免更新后路径变化），
-      # 因此需要显式指定到挂载卷内
+      # saveDir 本身不自动跟随 DS_BASE_DIR，这里显式指向统一数据卷内
       DS_SAVE_DIR: '/app/data/downloads'
       DS_SECRET: '' # 设置访问密码。留空则任何人都能访问，生产环境务必设置
       DS_DEBUG: ''

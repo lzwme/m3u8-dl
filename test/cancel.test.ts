@@ -100,4 +100,29 @@ describe('下载取消', () => {
       clearTimeout(timer);
     }
   });
+
+  it('同一 URL 并发运行两个实例时，取消注册表互不误删且 m3u8DLStop 能停止全部', async () => {
+    const opts = (cacheSub: string) => ({
+      cacheDir: join(base, cacheSub),
+      saveDir: join(base, `out-${cacheSub}`),
+      threadNum: 2,
+      convert: false,
+      showProgress: false,
+    });
+    const p1 = m3u8Download(url, opts('conc1'));
+    const p2 = m3u8Download(url, opts('conc2'));
+
+    await new Promise(r => setTimeout(r, 500));
+    m3u8DLStop(url);
+
+    const [r1, r2] = await Promise.race([
+      Promise.all([p1, p2]),
+      new Promise<never>((_, reject) => {
+        const timer = setTimeout(() => reject(new Error('并发同 URL 下载未全部停止')), 30_000);
+        timer.unref?.();
+      }),
+    ]);
+    assert.equal(r1.paused, true);
+    assert.equal(r2.paused, true);
+  });
 });

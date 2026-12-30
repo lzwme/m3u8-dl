@@ -114,6 +114,11 @@ function _connect(token: string) {
             useConversionStore().upsert(data as ConversionTask);
           }
           break;
+        case 'conversionDelete':
+          if (typeof data === 'string' && data) {
+            useConversionStore().remove(data);
+          }
+          break;
         case 'conversionProgress':
           if (data?.id) {
             useConversionStore().setProgress(data.id, Number(data.percent) || 0);

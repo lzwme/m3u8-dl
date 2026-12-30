@@ -103,9 +103,15 @@ const cache = {
  * TypeScript 源码时（`tsx` / 单元测试）同目录下只有 `.ts`，worker 无法加载，
  * 因此回退到编译产物。这样测试才能覆盖真实的分片调度路径。
  */
-const tsDlFile = existsSync(resolve(__dirname, './ts-download.js'))
-  ? resolve(__dirname, './ts-download.js')
-  : resolve(__dirname, '../../cjs/lib/ts-download.js');
+const tsDlFile = (() => {
+  const localJs = resolve(__dirname, './ts-download.js');
+  if (existsSync(localJs)) return localJs;
+  const localTs = resolve(__dirname, './ts-download.ts');
+  // 直接以 tsx 跑源码且尚无 cjs 产物（如干净 CI 检出）时，直接加载同目录 TS worker，
+  // WorkerPool 会对 .ts 入口附加 `--import tsx`，无需预先 build:cjs。
+  if (existsSync(localTs)) return localTs;
+  return resolve(__dirname, '../../cjs/lib/ts-download.js');
+})();
 export const workPollPublic: M3u8WorkerPool = new WorkerPool(tsDlFile);
 
 async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
@@ -405,13 +411,24 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     // 增量累加器：替代每次全量 reduce，避免 O(N²)
     const speedWindow = new SpeedWindow();
     let downloadedSize = 0;
+    const unregisterCancel = () => {
+      const cancels = activeCancels.get(url);
+      if (!cancels) return;
+      cancels.delete(abort);
+      if (cancels.size === 0) activeCancels.delete(url);
+    };
     const abort = () => {
       if (aborted) return;
       aborted = true;
-      activeCancels.delete(url);
+      unregisterCancel();
       barrier.open();
     };
-    activeCancels.set(url, abort);
+    let cancels = activeCancels.get(url);
+    if (!cancels) {
+      cancels = new Set();
+      activeCancels.set(url, cancels);
+    }
+    cancels.add(abort);
 
     const runTask = (data: TsItemInfo[]) => {
       for (const info of data) {
@@ -521,7 +538,7 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
 
     await barrier.wait();
     workPoll.close();
-    activeCancels.delete(url);
+    unregisterCancel();
 
     // 用户暂停/删除：保留已下载分片供续传，不做合并，结果标记 paused
     // 让服务端能区分「暂停」与「失败」
@@ -587,18 +604,20 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
 }
 
 /**
- * 当前正在运行的 m3u8 下载的取消器，按 url 索引。
+ * 当前正在运行的 m3u8 下载的取消器集合，按 url 索引。
  *
- * `m3u8DLStop` 只清队列是不够的：已在 worker 里跑的分片不会回滚，
- * 而 `barrier` 只在全部分片完成时才 open。没有这个注册表，暂停后
- * `m3u8Download` 的 Promise 会一直悬挂。
+ * 同一 URL 可能并发存在多个实例（如 SDK 并发调用或暂停后立即恢复），
+ * 用 Set 保存并各自注销，避免旧实例结束时误删新实例的取消器。
  */
-const activeCancels = new Map<string, () => void>();
+const activeCancels = new Map<string, Set<() => void>>();
 
 export function m3u8DLStop(url: string, wp = workPollPublic) {
   const liveCount = stopLiveDownload(url);
   // 先触发取消，让 barrier 立刻释放、后续分片不再提交
-  activeCancels.get(url)?.();
+  const cancels = activeCancels.get(url);
+  if (cancels) {
+    for (const cancel of [...cancels]) cancel();
+  }
   if (!wp?.removeTask) return liveCount;
   const count = wp.removeTask(task => task.url === url);
   // 进行中的任务，最多允许继续下载 10s。

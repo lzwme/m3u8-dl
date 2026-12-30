@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, promises as fsPromises } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
 import {
   buildOutputPath,
   ConversionError,
@@ -29,6 +30,14 @@ export interface ConversionManagerOptions {
   /** 状态变化回调，用于 WS 广播 */
   onChange?: (task: ConversionTask) => void;
   onProgress?: (id: string, percent: number) => void;
+  /** 任务被移除时的回调（用于 WS 广播删除，而不是伪装成失败任务 upsert） */
+  onRemove?: (id: string) => void;
+  /** 可注入的执行器，便于测试替换真实 ffmpeg 子进程 */
+  runConversion?: (
+    task: ConversionTask,
+    ffmpegBin: string,
+    onProgress?: (percent: number) => void
+  ) => Promise<void> & { cancel?: () => void };
 }
 
 /**
@@ -86,10 +95,12 @@ export class ConversionManager {
     const quality = validateQuality(input.quality || 'medium');
     const inputPath = this.resolveInput(input.inputPath);
 
+    // 避免两个并发任务写同一个输出路径（ffmpeg -y 会互相覆盖），也不覆盖已有成品
+    const outputPath = this.resolveUniqueOutputPath(inputPath, format);
     const task: ConversionTask = {
       id: randomUUID(),
       inputPath,
-      outputPath: buildOutputPath(inputPath, format),
+      outputPath,
       format,
       quality,
       status: 'pending',
@@ -100,6 +111,19 @@ export class ConversionManager {
     this.save();
     this.options.onChange?.(task);
     return task;
+  }
+
+  private resolveUniqueOutputPath(inputPath: string, format: OutputFormat): string {
+    const used = new Set([...this.tasks.values()].map(task => task.outputPath));
+    const defaultPath = buildOutputPath(inputPath, format);
+    if (!used.has(defaultPath) && !existsSync(defaultPath)) return defaultPath;
+
+    const base = basename(inputPath, extname(inputPath));
+    const dir = dirname(inputPath);
+    for (let index = 1; ; index++) {
+      const candidate = join(dir, `${base}_converted_${index}.${format}`);
+      if (!used.has(candidate) && !existsSync(candidate)) return candidate;
+    }
   }
 
   /** 校验输入路径在允许的根目录内 */
@@ -172,25 +196,34 @@ export class ConversionManager {
     this.options.onChange?.(task);
 
     try {
-      const promise = runConversion(task, ffmpeg, percent => {
+      const runImpl = this.options.runConversion || runConversion;
+      const promise = runImpl(task, ffmpeg, percent => {
+        if (this.tasks.get(task.id) !== task) return;
         task.progress = percent;
         this.options.onProgress?.(task.id, percent);
       });
       this.handles.set(task.id, { cancel: () => promise.cancel?.() });
       await promise;
 
-      task.status = 'done';
-      task.progress = 100;
-      task.finishedAt = Date.now();
+      if (this.tasks.get(task.id) === task) {
+        task.status = 'done';
+        task.progress = 100;
+        task.finishedAt = Date.now();
+      }
     } catch (error) {
-      task.status = 'failed';
-      task.error = (error as Error)?.message || String(error);
-      task.finishedAt = Date.now();
+      if (this.tasks.get(task.id) === task) {
+        task.status = 'failed';
+        task.error = (error as Error)?.message || String(error);
+        task.finishedAt = Date.now();
+      }
     } finally {
       this.handles.delete(task.id);
       this.running.delete(task.id);
-      this.save();
-      this.options.onChange?.(task);
+      // 任务若已被 remove() 从 Map 中删除，不再落盘或广播状态，避免已删任务被 WS 重新推回前端
+      if (this.tasks.get(task.id) === task) {
+        this.save();
+        this.options.onChange?.(task);
+      }
       this.pump();
     }
   }
@@ -216,29 +249,14 @@ export class ConversionManager {
   remove(id: string): void {
     const task = this.tasks.get(id);
     if (!task) return;
-    if (task.status === 'converting') this.cancel(id);
+    if (task.status === 'converting') {
+      // 只终止子进程，不改已删除任务的状态；run() 收尾会检查 Map 中是否仍存在该任务
+      this.handles.get(id)?.cancel();
+    }
     this.queue = this.queue.filter(item => item !== id);
     this.tasks.delete(id);
     this.save();
-    this.options.onChange?.({ ...task, status: 'failed', error: '已删除' });
-  }
-
-  /** 清理已完成的输出文件（不影响输入） */
-  async cleanupCompleted(): Promise<number> {
-    let removed = 0;
-    for (const task of this.tasks.values()) {
-      if (task.status !== 'done') continue;
-      try {
-        if (task.outputPath && existsSync(task.outputPath)) {
-          // 只删自己生成的输出，不碰输入
-          await fsPromises.rm(task.outputPath, { force: true });
-          removed++;
-        }
-      } catch {
-        // 忽略清理失败
-      }
-    }
-    return removed;
+    this.options.onRemove?.(id);
   }
 }
 

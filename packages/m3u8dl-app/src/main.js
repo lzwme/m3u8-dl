@@ -143,19 +143,35 @@ const T = {
       // ffmpeg 为可选组件：不随包发布，由用户在 WebUI 配置页按需下载，或依赖系统 PATH 中的 ffmpeg。
       // 安装路径为 ~/.m3u8-dl/bin/ffmpeg[.exe]，服务端的 ffmpeg 状态探测会自动识别，无需在此设置 DS_FFMPEG_PATH。
 
-      // 目录统一由 DS_BASE_DIR 派生（默认 ~/.m3u8-dl），与服务端保持一致
-      const baseDir = process.env.DS_BASE_DIR || path.resolve(userHome, '.m3u8-dl');
+      // 目录统一由 DS_BASE_DIR 派生（默认 ~/.m3u8-dl），与服务端保持一致。
+      // 注意不能命名为 baseDir：外层 baseDir 是应用代码目录，同名块级声明会让上面的 require 触发 TDZ ReferenceError。
+      const dataBaseDir = process.env.DS_BASE_DIR || path.resolve(userHome, '.m3u8-dl');
+      let configPath = process.env.DS_CONFIG_PATH || path.resolve(dataBaseDir, 'cache/config.json');
+
+      // 旧版 Electron 的配置在 ~/.m3u8-dl/config.json，迁移到新的 cache/config.json，避免升级后设置丢失
+      const legacyConfigPath = path.resolve(userHome, '.m3u8-dl/config.json');
+      if (!process.env.DS_CONFIG_PATH && !fs.existsSync(configPath) && fs.existsSync(legacyConfigPath)) {
+        try {
+          fs.mkdirSync(path.dirname(configPath), { recursive: true });
+          fs.copyFileSync(legacyConfigPath, configPath);
+        } catch (error) {
+          console.error('[Main] 迁移旧配置失败，继续使用旧配置文件:', error);
+          configPath = legacyConfigPath;
+        }
+      }
+
       const dlServer = new DLServer({
         port,
-        cacheDir: process.env.DS_CACHE_DIR || path.resolve(baseDir, 'cache'),
-        configPath: process.env.DS_CONFIG_PATH || path.resolve(baseDir, 'cache/config.json'),
+        cacheDir: process.env.DS_CACHE_DIR || path.resolve(dataBaseDir, 'cache'),
+        configPath,
       });
 
       if (isDev) mainWindow.webContents.openDevTools();
 
       // 必须等内置服务真正开始监听后再加载页面，否则会因启动竞态得到空白错误页
       await utils.waitForServerReady(port);
-      const appUrl = `http://localhost:${port}/?from=app`;
+      // 服务端默认只监听 127.0.0.1，直接访问 IPv4 回环地址避免 localhost 解析到 ::1 导致连接被拒
+      const appUrl = `http://127.0.0.1:${port}/?from=app`;
       mainWindow.loadURL(appUrl);
 
       // 兜底：主框架加载失败（如服务尚未就绪、端口被瞬时占用）时自动重试，避免窗口永久白屏

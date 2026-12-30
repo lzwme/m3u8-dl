@@ -24,6 +24,7 @@ export function registerLocalRouters(app: Express, deps: LocalRouterOptions) {
   const { cfg, options } = deps;
 
   app.get(/^\/localplay\/(.*)$/, async (req, res) => {
+    // Express 已对路由参数做过一次 decodeURIComponent，直接传入，切勿重复解码
     const rawPath = req.params[0];
     const allowedDirs = [options.cacheDir, cfg.dlOptions.saveDir].filter(Boolean) as string[];
 

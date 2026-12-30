@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseBatchUrlRows, validBatchRows } from '../src/shared/format-title';
+import { parseBatchUrlRows, urlsTextFormat, validBatchRows } from '../src/shared/format-title';
 
 describe('parseBatchUrlRows', () => {
   it('逐行保留行号', () => {
@@ -69,5 +69,18 @@ describe('parseBatchUrlRows', () => {
     );
     assert.equal(rows[1].valid, false);
     assert.equal(rows[2].valid, true);
+  });
+
+  it('urlsTextFormat 与预览的有效/无效判定完全一致', () => {
+    const text = 'HTTPS://a.com/1.m3u8|Ep1\nhttp://bad host/x.m3u8\n第2集|https://a.com/2.m3u8\nbad';
+    const previewValid = validBatchRows(text).map(row => ({ url: row.url, name: row.name }));
+    assert.deepEqual(urlsTextFormat(text), previewValid);
+    assert.equal(urlsTextFormat(text).length, 2);
+
+    // 重名后缀逻辑保持不变
+    assert.deepEqual(urlsTextFormat('https://a.com/1.m3u8|同名\nhttps://a.com/2.m3u8|同名'), [
+      { url: 'https://a.com/1.m3u8', name: '同名' },
+      { url: 'https://a.com/2.m3u8', name: '同名 (2)' },
+    ]);
   });
 });

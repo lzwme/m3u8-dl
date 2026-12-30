@@ -64,7 +64,7 @@ export class WorkerPool<T = unknown, R = unknown> extends EventEmitter {
       throw Error(`Not Found: ${processorFile}`);
     }
 
-    const worker = new Worker(processorFile);
+    const worker = new Worker(processorFile, processorFile.endsWith('.ts') ? { execArgv: ['--import', 'tsx'] } : undefined);
 
     worker.on('message', (result: R) => {
       // 如果成功：调用传递给`runTask`的回调，删除与Worker关联的`TaskInfo`，并再次将其标记为空闲。
@@ -89,13 +89,18 @@ export class WorkerPool<T = unknown, R = unknown> extends EventEmitter {
       } else this.emit('error', err);
 
       // 从列表中删除 Worker 并启动一个新的 Worker 来替换当前的 Worker
-      this.workers.splice(this.workers.indexOf(worker), 1);
+      const workerIndex = this.workers.indexOf(worker);
+      if (workerIndex >= 0) this.workers.splice(workerIndex, 1);
+      const freeIndex = this.freeWorkers.indexOf(worker);
+      if (freeIndex >= 0) this.freeWorkers.splice(freeIndex, 1);
       this.addNewWorker();
     });
 
     this.workers.push(worker);
     this.freeWorkers.push(worker);
     this.emit(kWorkerFreedEvent);
+    // 若未被 kWorkerFreedEvent 同步调度占用，保持 unref，避免空闲池撑住进程退出
+    if (!this.workerTaskInfo.has(worker)) worker.unref();
     if (this.numThreads < this.workers.length) this.numThreads = this.workers.length;
   }
   runTask(task: T, callback: WorkerPoolCallback<R>) {

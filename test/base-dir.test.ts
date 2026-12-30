@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { getBaseDir, getBinDir, getCacheDir, getConfigPath, getDirSummary, getLogDir, getLogRetentionDays } from '../src/lib/base-dir';
+import {
+  getBaseDir,
+  getBinDir,
+  getCacheDir,
+  getConfigPath,
+  getDirSummary,
+  getLogDir,
+  getLogRetentionDays,
+  resolveServerConfigPath,
+} from '../src/lib/base-dir';
+import { getManagedFfmpegDir } from '../src/lib/ffmpeg-manager';
 
 /** 构造只含指定键的环境变量，避免宿主环境干扰 */
 function env(values: Record<string, string> = {}): NodeJS.ProcessEnv {
@@ -41,6 +51,33 @@ describe('base-dir', () => {
   describe('getBinDir', () => {
     it('是 baseDir/bin', () => {
       assert.equal(getBinDir(env({ DS_BASE_DIR: '/data/m3u8' })), '/data/m3u8/bin');
+    });
+
+    it('DS_FFMPEG_DIR 优先，且与 getManagedFfmpegDir 保持一致', () => {
+      const e = env({ DS_BASE_DIR: '/data/m3u8', DS_FFMPEG_DIR: '/opt/ff' });
+      assert.equal(getBinDir(e), '/opt/ff');
+      assert.equal(getDirSummary(e).binDir, '/opt/ff');
+    });
+
+    it('只设自定义 DS_CACHE_DIR 而未设 DS_BASE_DIR 时回退到 cacheDir 同级 bin', () => {
+      const e = env({ DS_CACHE_DIR: '/mnt/data/cache' });
+      assert.equal(getBinDir(e), resolve('/mnt/data/bin'));
+      assert.equal(getDirSummary(e).binDir, '/mnt/data/bin');
+    });
+  });
+
+  describe('resolveServerConfigPath', () => {
+    it('默认跟随传入的 cacheDir，而不是全局环境变量 cacheDir', () => {
+      assert.equal(resolveServerConfigPath('/custom/cache', undefined, env()), resolve('/custom/cache/config.json'));
+      assert.equal(
+        resolveServerConfigPath('/custom/cache', undefined, env({ DS_CACHE_DIR: '/env/cache' })),
+        resolve('/custom/cache/config.json')
+      );
+    });
+
+    it('显式 configPath 与 DS_CONFIG_PATH 优先', () => {
+      assert.equal(resolveServerConfigPath('/c', '/explicit.json', env()), '/explicit.json');
+      assert.equal(resolveServerConfigPath('/c', undefined, env({ DS_CONFIG_PATH: '/env.json', DS_CACHE_DIR: '/env/cache' })), '/env.json');
     });
   });
 
@@ -92,5 +129,23 @@ describe('base-dir', () => {
       assert.equal(summary.logDir, '/data/m3u8/log');
       assert.equal(summary.configPath, join('/data/m3u8', 'cache/config.json'));
     });
+  });
+
+  it('getManagedFfmpegDir 与 getBinDir 同源', () => {
+    const prevDir = process.env.DS_FFMPEG_DIR;
+    const prevBase = process.env.DS_BASE_DIR;
+    try {
+      delete process.env.DS_FFMPEG_DIR;
+      process.env.DS_BASE_DIR = '/data/m3u8';
+      assert.equal(getManagedFfmpegDir('/tmp/x/cache'), '/data/m3u8/bin');
+
+      delete process.env.DS_BASE_DIR;
+      assert.equal(getManagedFfmpegDir('/tmp/x/cache'), '/tmp/x/bin');
+    } finally {
+      if (prevDir === undefined) delete process.env.DS_FFMPEG_DIR;
+      else process.env.DS_FFMPEG_DIR = prevDir;
+      if (prevBase === undefined) delete process.env.DS_BASE_DIR;
+      else process.env.DS_BASE_DIR = prevBase;
+    }
   });
 });

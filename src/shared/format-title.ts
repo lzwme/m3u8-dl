@@ -68,18 +68,10 @@ export function optimizeTitle(title: string): string {
  * @returns url 和 name 的数组
  */
 export function urlsTextFormat(urlsText: string) {
-  const items = String(urlsText || '')
-    .split('\n')
-    .map(line => {
-      const parts = line.split(/[|｜$]+/).map(s => s.trim());
-      let url = parts[0];
-      let name = parts[1] || '';
-      if (name.startsWith('http')) {
-        [name, url] = [url, name];
-      }
-      return { url, name };
-    })
-    .filter(item => item.url.startsWith('http'));
+  // 与逐行预览共用同一套解析与有效性判定，避免「预览显示有效、提交却被丢弃」的规则漂移
+  const items = parseBatchUrlRows(urlsText)
+    .filter(row => row.valid)
+    .map(({ url, name }) => ({ url, name }));
 
   // 统计每个 name 出现的次数
   const nameCountMap = new Map<string, number>();
@@ -131,8 +123,8 @@ export function parseBatchUrlRows(text: string): BatchUrlRow[] {
       const parts = trimmed.split(/[|｜$]+/).map(part => part.trim());
       let url = parts[0] || '';
       let name = parts[1] || '';
-      // 兼容 `文件名|链接` 的书写顺序
-      if (name.startsWith('http')) [name, url] = [url, name];
+      // 兼容 `文件名|链接` 的书写顺序（协议大小写不敏感）
+      if (/^https?:\/\//i.test(name)) [name, url] = [url, name];
 
       if (!/^https?:\/\//i.test(url)) {
         return { line, url: '', name, valid: false, reason: 'not-http' as const };

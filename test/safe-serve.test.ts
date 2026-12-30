@@ -3,7 +3,9 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import express from 'express';
 import { resolveFileWithinRoots } from '../src/lib/safe-serve';
+import { registerLocalRouters } from '../src/server/routes/local';
 
 describe('resolveFileWithinRoots', () => {
   let base: string;
@@ -69,6 +71,26 @@ describe('resolveFileWithinRoots', () => {
     });
   });
 
+  describe('绝对路径与盘符', () => {
+    it('允许位于根目录内的绝对路径（localVideo 场景）', async () => {
+      const absPath = join(root, 'video.mp4');
+      const result = await resolveFileWithinRoots(absPath, [root]);
+      assert.equal(result?.filepath, join(realRoot, 'video.mp4'));
+    });
+
+    it('拒绝位于根目录之外的绝对路径', async () => {
+      assert.equal(await resolveFileWithinRoots(join(outside, 'passwd'), [root]), undefined);
+      assert.equal(await resolveFileWithinRoots('/etc/passwd', [root]), undefined);
+    });
+
+    it('拒绝盘符路径与反斜杠根路径', async () => {
+      assert.equal(await resolveFileWithinRoots('C:\\Windows\\win.ini', [root]), undefined);
+      assert.equal(await resolveFileWithinRoots('C:foo.mp4', [root]), undefined);
+      assert.equal(await resolveFileWithinRoots('\\\\server\\share\\x.mp4', [root]), undefined);
+      assert.equal(await resolveFileWithinRoots('\\Windows\\win.ini', [root]), undefined);
+    });
+  });
+
   describe('路径穿越', () => {
     it('拒绝 ../', async () => {
       assert.equal(await resolveFileWithinRoots('../secret/passwd', [root]), undefined);
@@ -78,34 +100,13 @@ describe('resolveFileWithinRoots', () => {
       assert.equal(await resolveFileWithinRoots('../../etc/passwd', [root]), undefined);
     });
 
-    it('拒绝编码后的 ../', async () => {
-      assert.equal(await resolveFileWithinRoots('%2e%2e/secret/passwd', [root]), undefined);
-      assert.equal(await resolveFileWithinRoots('%2E%2E%2Fsecret%2Fpasswd', [root]), undefined);
-    });
-
-    it('拒绝二次编码', async () => {
-      assert.equal(await resolveFileWithinRoots('%252e%252e/secret/passwd', [root]), undefined);
-    });
-
     it('拒绝反斜杠形式的 ..', async () => {
       assert.equal(await resolveFileWithinRoots('..\\secret\\passwd', [root]), undefined);
     });
 
-    it('拒绝绝对路径', async () => {
-      assert.equal(await resolveFileWithinRoots('/etc/passwd', [root]), undefined);
-    });
-
-    it('拒绝盘符路径', async () => {
-      assert.equal(await resolveFileWithinRoots('C:\\Windows\\win.ini', [root]), undefined);
-    });
-
-    it('拒绝 NUL', async () => {
+    it('NUL 与空值一律拒绝', async () => {
       assert.equal(await resolveFileWithinRoots('video.mp4\u0000.txt', [root]), undefined);
-    });
-
-    it('拒绝空值与非法解码', async () => {
       assert.equal(await resolveFileWithinRoots('', [root]), undefined);
-      assert.equal(await resolveFileWithinRoots('%zz', [root]), undefined);
     });
   });
 
@@ -141,5 +142,54 @@ describe('resolveFileWithinRoots', () => {
     it('目录本身不算文件', async () => {
       assert.equal(await resolveFileWithinRoots('cache', [root]), undefined);
     });
+  });
+});
+
+/**
+ * 路由层集成测试：Express 5 已对 req.params 做过一次 URI 解码，
+ * 验证编码穿越、百分号文件名与绝对路径在完整请求链路上的真实行为。
+ */
+describe('/localplay 路由集成', () => {
+  let base: string;
+  let server: import('node:http').Server;
+  let origin: string;
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), 'm3u8dl-local-route-'));
+    const root = join(base, 'downloads');
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, '50% off.mp4'), 'PERCENT');
+    await writeFile(join(root, 'a.mp4'), 'ABS');
+
+    const app = express();
+    registerLocalRouters(app, { cfg: { dlOptions: { saveDir: root } } as never, options: { cacheDir: root } });
+    server = app.listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => server.once('listening', resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    origin = `http://127.0.0.1:${port}`;
+  });
+
+  after(async () => {
+    server.closeAllConnections?.();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await rm(base, { recursive: true, force: true });
+  });
+
+  it('单次编码的百分号文件名正常返回', async () => {
+    const res = await fetch(`${origin}/localplay/${encodeURIComponent('50% off.mp4')}`);
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), 'PERCENT');
+  });
+
+  it('根目录内的绝对路径经编码后可访问，编码的 ../ 被拒', async () => {
+    const absInside = join(base, 'downloads', 'a.mp4');
+    const ok = await fetch(`${origin}/localplay/${encodeURIComponent(absInside)}`);
+    assert.equal(ok.status, 200);
+
+    for (const bad of ['%2e%2e%2fsecret%2fpasswd', '%252e%252e%252fsecret%252fpasswd', encodeURIComponent(join(base, 'other'))]) {
+      const res = await fetch(`${origin}/localplay/${bad}`);
+      assert.notEqual(res.status, 200, bad);
+    }
   });
 });

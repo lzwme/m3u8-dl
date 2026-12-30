@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { buildOutputPath, isAudioFormat, resolveConversionInput, validateFormat, validateQuality } from '../src/lib/converter';
+import {
+  buildConversionArgs,
+  buildOutputPath,
+  isAudioFormat,
+  resolveConversionInput,
+  validateFormat,
+  validateQuality,
+} from '../src/lib/converter';
+import { listConversionSources } from '../src/server/routes/conversion';
 
 describe('converter', () => {
   let base: string;
@@ -99,6 +107,64 @@ describe('converter', () => {
 
     it('处理无扩展名的输入', () => {
       assert.equal(buildOutputPath('/data/a/video', 'mp4'), '/data/a/video_converted.mp4');
+    });
+  });
+
+  describe('buildConversionArgs', () => {
+    const base = { inputPath: '/in/a.mp4', outputPath: '/out/a' };
+
+    it('webm 使用 VP9 + Opus，不用 libx264/aac 也不加 faststart', () => {
+      const args = buildConversionArgs({ ...base, outputPath: '/out/a.webm', format: 'webm', quality: 'medium' });
+      assert.ok(args.includes('libvpx-vp9'));
+      assert.ok(args.includes('libopus'));
+      assert.ok(!args.includes('libx264'));
+      assert.ok(!args.includes('-movflags'));
+    });
+
+    it('mp4 保留 libx264/aac 与 faststart', () => {
+      const args = buildConversionArgs({ ...base, outputPath: '/out/a.mp4', format: 'mp4', quality: 'high' });
+      assert.ok(args.includes('libx264'));
+      assert.ok(args.includes('aac'));
+      assert.ok(args.includes('+faststart'));
+    });
+
+    it('音频提取带 -vn 去掉视频流，且非 mov 系不加 faststart', () => {
+      const mp3 = buildConversionArgs({ ...base, outputPath: '/out/a.mp3', format: 'mp3', quality: 'medium' });
+      assert.ok(mp3.includes('-vn'));
+      assert.ok(!mp3.includes('-c:v'));
+      assert.ok(!mp3.includes('-movflags'));
+
+      const ogg = buildConversionArgs({ ...base, outputPath: '/out/a.ogg', format: 'ogg', quality: 'low' });
+      assert.ok(ogg.includes('-vn'));
+      assert.ok(!ogg.includes('-movflags'));
+
+      const m4a = buildConversionArgs({ ...base, outputPath: '/out/a.m4a', format: 'm4a', quality: 'medium' });
+      assert.ok(m4a.includes('-vn'));
+      assert.ok(m4a.includes('+faststart'));
+    });
+  });
+
+  describe('listConversionSources 多根目录浏览', () => {
+    it('可通过 selectedRoot 浏览下载目录之外的缓存根，并拒绝未授权根目录', async () => {
+      const cacheRoot = join(base, 'cache');
+      await mkdir(cacheRoot, { recursive: true });
+      await writeFile(join(cacheRoot, 'cached.mp4'), 'x');
+      await writeFile(join(cacheRoot, 'notes.txt'), 'x');
+
+      const roots = [root, cacheRoot];
+      const first = await listConversionSources(roots, '');
+      assert.equal(first?.root, resolve(root));
+      assert.deepEqual(
+        first?.roots,
+        roots.map(r => resolve(r))
+      );
+
+      const second = await listConversionSources(roots, '', cacheRoot);
+      assert.equal(second?.root, resolve(cacheRoot));
+      assert.deepEqual(second?.files, ['cached.mp4'], '非媒体扩展名应被过滤');
+
+      assert.equal(await listConversionSources(roots, '', base), undefined, '未列入 allowedRoots 的根目录必须拒绝');
+      assert.equal(await listConversionSources(roots, '../secret', root), undefined, '目录越界返回 undefined');
     });
   });
 });

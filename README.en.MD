@@ -553,13 +553,14 @@ docker pull renxia/m3u8-dl:latest
 
 # Run container
 docker run --rm -it \
-  -v ./cache:/app/cache \
-  -v ./downloads:/app/downloads \
+  -v ./data:/app/data \
   -p 6600:6600 \
   -e DS_PORT=6600 \
   -e DS_SECRET=your-secret-token \
   renxia/m3u8-dl:latest
 ```
+
+> **Upgrading from the old Docker data layout**: Data now lives under `/app/data` (`cache/`, `bin/`, `log/`, `downloads/`). Before upgrading, migrate old mounts with `mkdir -p data && mv cache data/cache && mv downloads data/downloads` (and `mv log data/log` if present), or keep old paths by explicitly setting `DS_CACHE_DIR=/app/cache`, `DS_SAVE_DIR=/app/downloads`, and `DS_LOG_DIR=/app/log`.
 
 #### Using Docker Compose
 
@@ -582,8 +583,7 @@ services:
       # Base directory. cache/, bin/, log/ and config.json derive beneath it,
       # so DS_CACHE_DIR / DS_LOG_DIR / DS_FFMPEG_DIR are not needed.
       DS_BASE_DIR: '/app/data'
-      # saveDir does not follow DS_BASE_DIR (kept for backward compatibility),
-      # so point it into the mounted volume explicitly.
+      # saveDir does not derive from DS_BASE_DIR automatically, so point it into the data volume
       DS_SAVE_DIR: '/app/data/downloads'
       DS_SECRET: '' # Set access password. Empty means anyone can access it.
       DS_DEBUG: ''

@@ -68,8 +68,9 @@ async function cancelTask(id: string) {
 }
 
 async function deleteTask(id: string) {
-  await del(`/api/conversions/${id}`);
-  conversionStore.remove(id);
+  const result = await del(`/api/conversions/${id}`);
+  if (result.code === 0) conversionStore.remove(id);
+  else toast({ text: result.message || t('conversion.delete'), type: 'error' });
 }
 
 async function startAll() {

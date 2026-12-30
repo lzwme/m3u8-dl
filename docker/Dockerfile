@@ -44,7 +44,7 @@ ARG DS_DEBUG=
 ARG DS_SECRET=
 ARG DS_HOST=0.0.0.0
 ARG DS_BASE_DIR=/app/data
-ARG DS_SAVE_DIR=/app/downloads
+ARG DS_SAVE_DIR=/app/data/downloads
 ARG DS_LIMTE_FILE_ACCESS=1
 ARG DS_FFMPEG_PATH=
 
@@ -66,7 +66,7 @@ ENV DS_PORT=${DS_PORT} \
   NODE_ENV=production \
   TZ=Asia/Shanghai
 
-VOLUME ["/app/data", "/app/downloads"]
+VOLUME ["/app/data"]
 
 EXPOSE ${DS_PORT}
 

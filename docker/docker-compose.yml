@@ -3,7 +3,6 @@ services:
     image: renxia/m3u8-dl:latest
     volumes:
       - ./data:/app/data
-      - ./downloads:/app/downloads
     ports:
       - '6600:6600'
     environment:
@@ -12,7 +11,7 @@ services:
       DS_HOST: '0.0.0.0'
       # 统一基础目录。cache/、bin/、log/、config.json 自动派生到其下
       DS_BASE_DIR: '/app/data'
-      DS_SAVE_DIR: '/app/downloads'
+      DS_SAVE_DIR: '/app/data/downloads'
       DS_SECRET: '' # 设置访问密码。留空则任何人都能访问，生产环境务必设置
       DS_DEBUG: ''
       DS_FFMPEG_PATH: '' # 留空则使用系统 PATH 中的 ffmpeg

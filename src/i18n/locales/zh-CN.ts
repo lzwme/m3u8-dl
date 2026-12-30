@@ -159,7 +159,7 @@ export default {
     },
     success: {
       configUpdated: '配置更新成功',
-      hostUpdated: '监听地址已切换，服务已重启',
+      hostUpdated: '正在切换监听地址，监听服务将在后台重启',
       notificationSent: '测试通知发送成功',
       queueCleared: '已清空 {count} 个等待中的下载任务',
       downloadStarted: '已开始下载 {count} 个任务',

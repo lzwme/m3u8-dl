@@ -94,16 +94,26 @@ export function buildOutputPath(inputPath: string, format: OutputFormat): string
   return join(dir, `${base}_converted.${format}`);
 }
 
-/** 画质 → ffmpeg 参数 */
+/** 画质 → ffmpeg 参数（按容器约束选择编码器，避免不兼容的容器/编码组合） */
 function qualityArgs(format: OutputFormat, quality: Quality): string[] {
   if (isAudioFormat(format)) {
-    // 音频用码率控制
+    // 提取音频必须丢弃视频流（-vn），否则 ogg 等容器会尝试用默认视频编码器编码画面而失败
     const bitrate = quality === 'high' ? '192k' : quality === 'low' ? '96k' : '128k';
-    return ['-b:a', bitrate];
+    return ['-vn', '-b:a', bitrate];
   }
   // 视频用 CRF：数字越小质量越高、体积越大
   const crf = quality === 'high' ? '20' : quality === 'low' ? '28' : '24';
+  if (format === 'webm') {
+    // WebM 容器只接受 VP8/VP9/AV1 与 Vorbis/Opus；libvpx-vp9 的 CRF 模式要求 -b:v 0
+    return ['-c:v', 'libvpx-vp9', '-crf', crf, '-b:v', '0', '-c:a', 'libopus'];
+  }
   return ['-c:v', 'libx264', '-crf', crf, '-preset', 'medium', '-c:a', 'aac', '-b:a', '128k'];
+}
+
+/** 构造完整 ffmpeg 参数；faststart 仅对 MP4/MOV 系容器有效 */
+export function buildConversionArgs(task: Pick<ConversionTask, 'inputPath' | 'outputPath' | 'format' | 'quality'>): string[] {
+  const faststart = task.format === 'mp4' || task.format === 'mov' || task.format === 'm4a' ? ['-movflags', '+faststart'] : [];
+  return ['-y', '-i', task.inputPath, ...qualityArgs(task.format, task.quality), ...faststart, task.outputPath];
 }
 
 /**
@@ -122,7 +132,7 @@ export function runConversion(
   ffmpegBin: string,
   onProgress?: (percent: number) => void
 ): Promise<void> & { cancel?: () => void } {
-  const args = ['-y', '-i', task.inputPath, ...qualityArgs(task.format, task.quality), '-movflags', '+faststart', task.outputPath];
+  const args = buildConversionArgs(task);
 
   // 取消器在 Promise executor 里赋值，但 executor 同步执行时 promise 尚未初始化，
   // 因此先用一个容器承接，最后再挂到返回的 Promise 上。
@@ -140,6 +150,8 @@ export function runConversion(
     let stderr = '';
     let totalSeconds = 0;
     let cancelled = false;
+    let closed = false;
+    let killTimer: NodeJS.Timeout | undefined;
 
     child.stderr?.on('data', (chunk: Buffer) => {
       const text = chunk.toString();
@@ -163,6 +175,8 @@ export function runConversion(
 
     child.on('error', error => reject(error));
     child.on('close', code => {
+      closed = true;
+      if (killTimer) clearTimeout(killTimer);
       if (cancelled) {
         reject(new ConversionError('转换已取消'));
         return;
@@ -176,8 +190,14 @@ export function runConversion(
     });
 
     cancelFn = () => {
+      if (cancelled || closed) return;
       cancelled = true;
       child.kill('SIGTERM');
+      // SIGTERM 可能被忽略：3s 后仍未退出则强杀，避免任务一直卡在 converting
+      killTimer = setTimeout(() => {
+        if (!closed) child.kill('SIGKILL');
+      }, 3000);
+      killTimer.unref();
     };
   });
 

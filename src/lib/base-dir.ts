@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { isAbsolute, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 
 /**
  * 统一的基础目录。
@@ -12,7 +12,7 @@ import { isAbsolute, resolve } from 'node:path';
  *     ├── bin/            # 按需下载的 ffmpeg 等工具
  *     └── log/            # 运行日志
  *
- * 所有派生项都允许用各自的环境变量单独覆盖（DS_CACHE_DIR / DS_FFMPEG_PATH），
+ * 派生项都允许用各自的环境变量单独覆盖（DS_CACHE_DIR / DS_FFMPEG_DIR / DS_LOG_DIR / DS_CONFIG_PATH），
  * 覆盖优先级：专用环境变量 > DS_BASE_DIR 派生 > 默认值。
  */
 
@@ -33,9 +33,17 @@ export function getCacheDir(env: NodeJS.ProcessEnv = process.env): string {
   return resolve(getBaseDir(env), 'cache');
 }
 
-/** 工具托管目录（ffmpeg 等）：baseDir/bin */
-export function getBinDir(env: NodeJS.ProcessEnv = process.env): string {
-  return resolve(getBaseDir(env), 'bin');
+/**
+ * 工具托管目录（ffmpeg 等）。
+ *
+ * 与 `getManagedFfmpegDir` 保持同一规则：DS_FFMPEG_DIR > DS_BASE_DIR/bin >
+ * `<cacheDir>/../bin`（未设 DS_BASE_DIR 但单独设置了 DS_CACHE_DIR 时的兼容回退）。
+ */
+export function getBinDir(env: NodeJS.ProcessEnv = process.env, cacheDir: string = getCacheDir(env)): string {
+  const configured = env.DS_FFMPEG_DIR?.trim();
+  if (configured) return resolve(configured);
+  if (env.DS_BASE_DIR?.trim()) return resolve(getBaseDir(env), 'bin');
+  return resolve(dirname(resolve(cacheDir)), 'bin');
 }
 
 /** 日志目录：DS_LOG_DIR > baseDir/log */
@@ -57,6 +65,12 @@ export function getLogRetentionDays(env: NodeJS.ProcessEnv = process.env): numbe
   const raw = Number(env.DS_LOG_RETENTION_DAYS);
   if (!Number.isFinite(raw) || raw < 0) return 7;
   return Math.floor(raw);
+}
+
+/** 服务端 config.json 路径：显式 configPath > DS_CONFIG_PATH > `<cacheDir>/config.json` */
+export function resolveServerConfigPath(cacheDir: string, configPath?: string, env: NodeJS.ProcessEnv = process.env): string {
+  if (configPath) return configPath;
+  return env.DS_CONFIG_PATH?.trim() ? getConfigPath(env) : resolve(cacheDir, 'config.json');
 }
 
 /**

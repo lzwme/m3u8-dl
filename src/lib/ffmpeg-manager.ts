@@ -124,16 +124,11 @@ export function getCustomMirrorSource(input: string): FfmpegSource | null {
 }
 
 /**
- * 托管 ffmpeg 的默认安装目录。
- *
- * 优先 `DS_FFMPEG_DIR`，其次 `DS_BASE_DIR/bin`，最后退回「cacheDir 同级 bin」
- * 以兼容旧部署（此前约定 cacheDir 在 baseDir/cache 下，两者等价）。
+ * 托管 ffmpeg 的安装目录（与 `getDirSummary().binDir` 同源）：
+ * `DS_FFMPEG_DIR` > `DS_BASE_DIR/bin` > `<cacheDir>/../bin`。
  */
 export function getManagedFfmpegDir(cacheDir: string): string {
-  const configured = process.env.DS_FFMPEG_DIR?.trim();
-  if (configured) return resolve(configured);
-  if (process.env.DS_BASE_DIR?.trim()) return getBinDir();
-  return resolve(dirname(resolve(cacheDir)), 'bin');
+  return getBinDir(process.env, cacheDir);
 }
 
 export function getManagedFfmpegPath(cacheDir: string): string {

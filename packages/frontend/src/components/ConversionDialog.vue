@@ -28,6 +28,11 @@
 
         <!-- 目录浏览：只列出允许目录下的媒体文件 -->
         <div v-if="browsing" class="browser">
+          <div v-if="roots.length > 1" class="browser-roots">
+            <select v-model="selectedRoot" class="field text-xs" :aria-label="$t('conversion.rootDir')" @change="changeRoot">
+              <option v-for="item in roots" :key="item" :value="item">{{ item }}</option>
+            </select>
+          </div>
           <div class="browser-head">
             <button type="button" class="btn btn-ghost btn-sm" :disabled="!canGoUp" @click="goUp">
               <AppIcon icon="fa-level-up-alt" />
@@ -134,25 +139,34 @@ const currentDir = ref('');
 const dirs = ref<string[]>([]);
 const files = ref<string[]>([]);
 const rootPath = ref('');
+const roots = ref<string[]>([]);
+const selectedRoot = ref('');
 const canGoUp = computed(() => Boolean(currentDir.value));
 
 async function loadDir(dir: string) {
   browserLoading.value = true;
   try {
-    const result = await get<{ root: string; relativeDir: string; dirs: string[]; files: string[] }>(
-      `/api/conversions/sources?dir=${encodeURIComponent(dir)}`,
+    const rootParam = selectedRoot.value ? `&root=${encodeURIComponent(selectedRoot.value)}` : '';
+    const result = await get<{ root: string; roots?: string[]; relativeDir: string; dirs: string[]; files: string[] }>(
+      `/api/conversions/sources?dir=${encodeURIComponent(dir)}${rootParam}`,
     );
     if (result.code === 0 && result.data) {
       currentDir.value = result.data.relativeDir;
       dirs.value = result.data.dirs;
       files.value = result.data.files;
       rootPath.value = result.data.root;
+      roots.value = result.data.roots?.length ? result.data.roots : [result.data.root];
+      selectedRoot.value = result.data.root;
     } else {
       toast({ text: result.message || t('conversion.browseFailed'), type: 'error' });
     }
   } finally {
     browserLoading.value = false;
   }
+}
+
+async function changeRoot() {
+  await loadDir('');
 }
 
 async function browse() {
@@ -187,6 +201,7 @@ watch(
       outputType.value = 'video';
       quality.value = 'medium';
       format.value = props.options.videoFormats[0] || 'mp4';
+      selectedRoot.value = '';
     }
   },
 );
@@ -272,6 +287,10 @@ void t;
   border-radius: 8px;
   background: var(--surface-2);
   overflow: hidden;
+}
+
+.browser-roots {
+  padding: 6px 8px 0;
 }
 
 .browser-head {

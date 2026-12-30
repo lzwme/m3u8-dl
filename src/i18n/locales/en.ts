@@ -162,7 +162,7 @@ export default {
     },
     success: {
       configUpdated: 'Config updated successfully',
-      hostUpdated: 'Listen address changed and the server was restarted',
+      hostUpdated: 'Switching listen address; the listener is restarting in the background',
       notificationSent: 'Test notification sent successfully',
       queueCleared: 'Cleared {count} pending download tasks',
       downloadStarted: 'Started {count} download task(s)',

@@ -648,9 +648,11 @@ function isSensitiveConfigured(key: string): boolean {
 async function applyHost() {
   const result = await post<{ host: string; port: number }>('/api/host', { host: host.value });
   if (result.code === 0) {
+    configStore.config.host = result.data?.host || host.value;
     toast({ text: t('config.hostApplied', { host: result.data?.host }), type: 'success' });
     return;
   }
+  host.value = configStore.config.host || '127.0.0.1';
   toast({ text: result.message || t('config.hostApplyFailed'), type: 'error' });
 }
 const ytDlpStatus = ref<YtDlpStatus>({ available: false, version: '', path: 'yt-dlp' });
@@ -996,6 +998,7 @@ function applyQuickHeader(event: Event) {
 onMounted(async () => {
   revealTab(activeTab.value);
   await configStore.loadConfig();
+  host.value = configStore.config.host || '127.0.0.1';
   token.value = configStore.token || localStorage.getItem('token') || '';
 
   // 如果代理模式未设置，初始化为 disabled

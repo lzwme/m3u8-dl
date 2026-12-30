@@ -4,7 +4,7 @@ import { assign, formatByteSize } from '@lzwme/fe-utils';
 import { cyan, gray, red } from 'console-log-colors';
 import type { Express } from 'express';
 import type { WebSocketServer } from 'ws';
-import { getCacheDir, getConfigPath, getDirSummary } from '../lib/base-dir.js';
+import { getCacheDir, getDirSummary, resolveServerConfigPath } from '../lib/base-dir.js';
 import { fileDownload } from '../lib/file-download.js';
 import { formatOptions } from '../lib/format-options.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
@@ -20,7 +20,7 @@ import { clearYtDlpVersionCache } from '../video-parser/parsers/ytdlp-parser.js'
 import { createServerApp, type ServerHandle } from './app.js';
 import { hashToken } from './auth.js';
 import { CacheStorageManager } from './cache-storage.js';
-import type { ServerRuntimeConfig } from './context.js';
+import { SERVER_DERIVED_CONFIG_KEYS, SERVER_DL_OPTION_KEYS, SERVER_WEB_OPTION_KEYS, type ServerRuntimeConfig } from './context.js';
 import { ConversionManager } from './conversion-manager.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
@@ -34,7 +34,7 @@ import { registerSubscriptionRouters } from './routes/subscription.js';
 import { registerTaskRouters } from './routes/tasks.js';
 import { SearchApiManager } from './search-api-manager.js';
 import { SubscriptionManager } from './subscription-manager.js';
-import { TaskStore } from './task-store.js';
+import { type CacheItem, TaskStore } from './task-store.js';
 
 interface DLServerOptions {
   port?: number;
@@ -59,6 +59,8 @@ const rootDir = resolve(__dirname, '../..');
 const CACHE_CLEANUP_INTERVAL = 6 * 60 * 60 * 1000;
 /** 进度推送节流间隔：每任务最多 5 次/秒 */
 const PROGRESS_PUSH_INTERVAL = 200;
+const WEB_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_WEB_OPTION_KEYS);
+const DL_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_DL_OPTION_KEYS);
 
 let processGuardInstalled = false;
 
@@ -106,6 +108,9 @@ export class DLServer {
   private progressPushAt = new Map<string, number>();
   /** 各任务待定的进度推送定时器 */
   private progressPushTimers = new Map<string, NodeJS.Timeout>();
+  /** 每次启动下载的代次标识（WeakMap 不写入持久化 JSON），用于丢弃旧一轮的迟到收尾 */
+  private readonly taskRunIds = new WeakMap<CacheItem, number>();
+  private nextTaskRunId = 0;
   private cfg: ServerRuntimeConfig = {
     /** 支持 web 设置修改的参数 */
     webOptions: {
@@ -166,7 +171,8 @@ export class DLServer {
   constructor(opts: DLServerOptions = {}) {
     opts = Object.assign(this.options, opts);
     opts.cacheDir = resolve(opts.cacheDir);
-    if (!opts.configPath) opts.configPath = getConfigPath();
+    // 默认跟随传入/生效的 cacheDir，避免 CLI -C 指定缓存目录时配置却写到全局默认目录
+    opts.configPath = resolveServerConfigPath(opts.cacheDir, opts.configPath);
     this.taskStore = new TaskStore(opts.cacheDir);
     this.cacheStorage = new CacheStorageManager({
       cacheDir: opts.cacheDir,
@@ -194,6 +200,7 @@ export class DLServer {
       resolveFfmpeg: () => this.ffmpegManager.resolveBin(this.cfg.dlOptions.ffmpegPath || ''),
       onChange: task => this.wsSend('conversion', task),
       onProgress: (id, percent) => this.wsSend('conversionProgress', { id, percent }),
+      onRemove: id => this.wsSend('conversionDelete', id),
     });
     installProcessGuard();
     process.on('exit', () => this.taskStore.flushSync());
@@ -358,16 +365,18 @@ export class DLServer {
         this.cfg.dlOptions.ytDlpPath = ytDlpPath || undefined;
         continue;
       }
-      // 只允许写入已知字段：否则任意请求体都能往配置里塞键，
-      // 落盘后变成一份不受控的 config.json
-      if (!(key in this.cfg.webOptions) && !(key in this.cfg.dlOptions)) {
-        logger.warn('[saveConfig] 忽略未知配置项:', key);
+      // 用固定白名单而非 `key in this.cfg.xxx`：后者会把默认对象里尚未赋值的合法可选字段（如 convert/delCache）误拒
+      const isWeb = WEB_OPTION_KEY_SET.has(key);
+      const isDl = DL_OPTION_KEY_SET.has(key);
+      if (!isWeb && !isDl) {
+        if (!SERVER_DERIVED_CONFIG_KEYS.has(key)) logger.warn('[saveConfig] 忽略未知配置项:', key);
         continue;
       }
-      // @ts-expect-error 忽略类型错误
-      if (key in this.cfg.webOptions) this.cfg.webOptions[key] = value;
-      // @ts-expect-error 忽略类型错误
-      else this.cfg.dlOptions[key] = value;
+      if (isWeb) {
+        (this.cfg.webOptions as Record<string, unknown>)[key] = value;
+      } else {
+        (this.cfg.dlOptions as Record<string, unknown>)[key] = value;
+      }
     }
 
     this.ffmpegManager.invalidateCache();
@@ -432,6 +441,8 @@ export class DLServer {
       }
     }
 
+    const runId = ++this.nextTaskRunId;
+    this.taskRunIds.set(cacheItem, runId);
     cacheItem.status = this.downloading >= this.cfg.webOptions.maxDownloads ? 'pending' : 'resume';
     // pending 优先级靠后
     if (cacheItem.status === 'pending' && this.taskStore.items.has(url)) this.taskStore.items.delete(url);
@@ -462,6 +473,7 @@ export class DLServer {
       onProgress: (_finished, _total, current, stats) => {
         const item = this.taskStore.items.get(url);
         if (!item) return false; // 已删除
+        if (this.taskRunIds.get(item) !== runId) return false; // 已有新一轮运行接管，停止旧运行
         const status = item.status || 'resume';
 
         if (!item.cacheDir && current?.tsOut) item.cacheDir = dirname(current.tsOut);
@@ -482,11 +494,13 @@ export class DLServer {
       },
     };
     const afterDownload = async (r: M3u8DLResult, url: string) => {
+      const current = this.taskStore.items.get(url);
+      // 任务已删除或已有新一轮运行接管（runId 已变更）时，旧一轮的迟到收尾直接丢弃
+      if (!current || this.taskRunIds.get(current) !== runId) return;
+
       // aria2 等外部后端在暂停/删除后异步退出：保留暂停状态，且不要把已删除任务重新写回队列
       if (r.paused) {
-        const current = this.taskStore.items.get(url);
-        if (current) {
-          current.status = 'pause';
+        if (current.status === 'pause') {
           current.errmsg = '';
           delete current.endTime;
           this.taskStore.items.set(url, current);
@@ -611,12 +625,19 @@ export class DLServer {
   /** 切换监听地址（WebUI 设置「局域网访问」后调用）。返回实际端口。 */
   async rebindHost(host: string, port?: number): Promise<number> {
     if (!this.serverHandle) throw new Error('服务尚未启动');
-    this.options.host = host;
-    if (port) this.options.port = port;
-    const actualPort = await this.serverHandle.rebind(host, this.options.port);
-    this.wss = this.serverHandle.getWss() as never;
-    this.serverInfo.accessUrls = host === '127.0.0.1' || host === 'localhost' ? [] : this.serverInfo.accessUrls;
-    return actualPort;
+    const previousHost = this.options.host || '127.0.0.1';
+    const nextPort = port || this.options.port || 6600;
+    try {
+      const actualPort = await this.serverHandle.rebind(host, nextPort);
+      this.options.host = host;
+      this.options.port = actualPort;
+      this.wss = this.serverHandle.getWss() as never;
+      return actualPort;
+    } catch (error) {
+      this.options.host = previousHost;
+      this.wss = this.serverHandle.getWss() as never;
+      throw error;
+    }
   }
 
   private wsSend(type = 'progress', data?: unknown) {
@@ -649,6 +670,7 @@ export class DLServer {
       cfg: this.cfg,
       saveConfig: config => this.saveConfig(config),
       getHost: () => this.options.host || '127.0.0.1',
+      getPort: () => this.options.port || 0,
       rebindHost: host => this.rebindHost(host),
       getToken: () => this.options.token,
     });

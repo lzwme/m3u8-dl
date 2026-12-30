@@ -36,11 +36,19 @@ const MEDIA_EXTENSIONS = new Set([
  * 浏览允许目录内的子目录与媒体文件。
  *
  * 只读、只列不传内容，且严格限制在 saveDir / cacheDir 内。
+ * 传入 `selectedRoot` 时必须精确命中 allowedRoots 之一，否则返回 undefined（不回退到其它根目录）。
  */
-async function listConversionSources(roots: string[], relativeDir: string) {
-  for (const root of roots) {
-    if (!root) continue;
-    const target = relativeDir ? resolve(root, relativeDir) : resolve(root);
+export async function listConversionSources(roots: string[], relativeDir: string, selectedRoot = '') {
+  const allowed = roots.filter(Boolean).map(root => resolve(root));
+  let candidates = allowed;
+  if (selectedRoot) {
+    const wanted = resolve(selectedRoot);
+    candidates = allowed.filter(root => root === wanted);
+    if (!candidates.length) return undefined;
+  }
+
+  for (const root of candidates) {
+    const target = relativeDir ? resolve(root, relativeDir) : root;
     if (!isWithinRoot(root, target)) continue;
     try {
       const entries = await fsPromises.readdir(target, { withFileTypes: true });
@@ -58,6 +66,7 @@ async function listConversionSources(roots: string[], relativeDir: string) {
       }
       return {
         root,
+        roots: allowed,
         relativeDir: relativeDir || '',
         dirs: dirs.sort((a, b) => a.localeCompare(b)),
         files: files.sort((a, b) => a.localeCompare(b)),
@@ -89,13 +98,15 @@ export function registerConversionRouters(app: Express, options: ConversionRoute
    */
   app.get('/api/conversions/sources', async (req, res) => {
     const lang = getLangFromRequest(req);
-    const dir = String((req.query as { dir?: string }).dir || '').trim();
-    // 拒绝穿越：允许的根目录内才继续
-    if (dir.split(/[\\/]/).some(segment => segment === '..')) {
+    const query = req.query as { dir?: string; root?: string };
+    const dir = String(query.dir || '').trim();
+    const root = String(query.root || '').trim();
+    // 拒绝穿越与绝对子路径：允许的根目录内才继续
+    if (dir.split(/[\\/]/).some(segment => segment === '..') || dir.startsWith('/') || dir.startsWith('\\') || /^[a-zA-Z]:/.test(dir)) {
       res.status(400).json({ code: 1, message: t('api.error.invalidUrl', lang) });
       return;
     }
-    const result = await listConversionSources(options.getAllowedRoots(), dir);
+    const result = await listConversionSources(options.getAllowedRoots(), dir, root);
     if (!result) {
       res.status(404).json({ code: 1, message: t('api.error.notFound', lang) });
       return;

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import express from 'express';
+import { DLServer } from '../src/server/download-server';
 import { registerBaseRouters } from '../src/server/routes/base';
 
 /**
@@ -111,5 +112,45 @@ describe('配置脱敏', () => {
     });
 
     assert.equal(savedConfig!.notifyTelegramToken, 'new-token');
+  });
+
+  it('saveConfig 白名单允许 convert/delCache/parserPlugin 等可选字段，拒绝未知键与派生回显键', async () => {
+    const configPath = join(base, 'saved-config.json');
+    const fakeCfg = {
+      webOptions: { maxDownloads: 3 },
+      // 模拟新装环境：dlOptions 默认字面量里没有 convert、delCache、parserPlugin 属性
+      dlOptions: { saveDir: '/tmp/dl', proxyMode: 'disabled' },
+    };
+    const fakeThis = {
+      cfg: fakeCfg,
+      options: { configPath },
+      ffmpegManager: { invalidateCache() {} },
+    };
+    await DLServer.prototype.saveConfig.call(
+      fakeThis as never,
+      {
+        convert: false,
+        delCache: true,
+        parserPlugin: ['some-plugin'],
+        host: '0.0.0.0',
+        tokenConfigured: true,
+        sensitiveHasValue: { aria2Secret: true },
+        arbitraryUnknownKey: 'nope',
+      } as never,
+      configPath
+    );
+
+    const dl = fakeCfg.dlOptions as Record<string, unknown>;
+    const web = fakeCfg.webOptions as Record<string, unknown>;
+    assert.equal(dl.convert, false);
+    assert.equal(dl.delCache, true);
+    assert.deepEqual(dl.parserPlugin, ['some-plugin']);
+    assert.equal('arbitraryUnknownKey' in dl, false);
+    assert.equal('host' in dl || 'host' in web, false);
+    assert.equal('tokenConfigured' in web, false);
+    assert.equal('sensitiveHasValue' in web, false);
+
+    const persisted = JSON.parse(await readFile(configPath, 'utf8'));
+    assert.equal(persisted.dlOptions.convert, false);
   });
 });

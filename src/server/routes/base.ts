@@ -10,6 +10,8 @@ export interface BaseRouterOptions {
   saveConfig: (config: M3u8DLOptions & { cacheRetentionDays?: number }) => Promise<void>;
   /** 当前监听地址 */
   getHost: () => string;
+  /** 当前监听端口 */
+  getPort?: () => number;
   /** 切换监听地址并重启 HTTP 服务；返回实际端口 */
   rebindHost: (host: string) => Promise<number>;
   /** 当前是否配置了访问密码（只用于回显布尔值） */
@@ -103,12 +105,19 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
       res.status(400).json({ message: t('api.error.invalidHost', lang), code: 1 });
       return;
     }
-    try {
-      const port = await options.rebindHost(host);
-      res.json({ code: 0, data: { host, port }, message: t('api.success.hostUpdated', lang) });
-    } catch (error) {
-      logger.error('[rebindHost]', (error as Error)?.message || error);
-      res.status(500).json({ message: t('api.error.hostRebindFailed', lang), code: 1 });
-    }
+    // 不能在请求处理中 await 关闭当前监听：oldServer.close() 会等待这条 HTTP 连接结束，
+    // 而响应又要等它完成，形成自锁。先正常返回响应，待响应连接关闭后再异步切换。
+    res.once('close', () => {
+      setImmediate(() => {
+        Promise.resolve(options.rebindHost(host)).catch((error: unknown) => {
+          logger.error('[rebindHost]', (error as Error)?.message || error);
+        });
+      });
+    });
+    res.json({
+      code: 0,
+      data: { host, port: options.getPort?.() ?? 0 },
+      message: t('api.success.hostUpdated', lang),
+    });
   });
 }

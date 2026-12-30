@@ -57,9 +57,12 @@ interface AttemptRecord {
 }
 
 const attempts = new Map<string, AttemptRecord>();
+const MAX_TRACKED_CLIENTS = 10_000;
+let lastPruneAt = 0;
 
 /** 返回 true 表示该 IP 仍可尝试。 */
 export function allowAttempt(clientKey: string, now = Date.now()): boolean {
+  pruneStalePeriodically(now);
   const record = attempts.get(clientKey);
   if (!record || record.resetAt <= now) return true;
   return record.count < ATTEMPTS_PER_WINDOW;
@@ -67,12 +70,31 @@ export function allowAttempt(clientKey: string, now = Date.now()): boolean {
 
 /** 记录一次失败尝试。 */
 export function recordFailedAttempt(clientKey: string, now = Date.now()): void {
+  pruneStalePeriodically(now);
   const record = attempts.get(clientKey);
   if (!record || record.resetAt <= now) {
+    if (attempts.size >= MAX_TRACKED_CLIENTS) {
+      // 超出容量上限时先清理过期项，仍超限则按插入顺序淘汰一半，保证内存有硬上界
+      pruneAttempts(now);
+      if (attempts.size >= MAX_TRACKED_CLIENTS) {
+        const evictCount = MAX_TRACKED_CLIENTS / 2;
+        let i = 0;
+        for (const key of attempts.keys()) {
+          attempts.delete(key);
+          if (++i >= evictCount) break;
+        }
+      }
+    }
     attempts.set(clientKey, { count: 1, resetAt: now + WINDOW_MS });
     return;
   }
   record.count++;
+}
+
+function pruneStalePeriodically(now: number): void {
+  if (now - lastPruneAt < WINDOW_MS) return;
+  lastPruneAt = now;
+  pruneAttempts(now);
 }
 
 /** 成功后清空该 IP 的失败计数。 */
@@ -87,9 +109,12 @@ export function pruneAttempts(now = Date.now()): void {
   }
 }
 
-/** 只取用于日志的调用方标识，绝不输出 token 本身。 */
-export function clientKeyOf(req: { socket: { remoteAddress?: string }; headers: Record<string, unknown> }): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '';
-  return first || req.socket.remoteAddress || 'unknown';
+/**
+ * 取限流计数与日志用的调用方标识。
+ *
+ * 默认不信任 `X-Forwarded-For`：服务直接监听且未强制只经可信反向代理访问时，
+ * 攻击者可以任意轮换该头绕过失败限流并伪造受害 IP。只使用 TCP 对端地址。
+ */
+export function clientKeyOf(req: { socket: { remoteAddress?: string }; headers?: Record<string, unknown> }): string {
+  return req.socket.remoteAddress || 'unknown';
 }

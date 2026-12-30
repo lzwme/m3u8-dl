@@ -84,9 +84,11 @@ export interface ServerHandle {
    * 因此重启期间不会丢失路由或中间件状态。
    */
   rebind(host: string, port: number): Promise<number>;
+  /** 关闭当前 WSS 客户端与底层 HTTP 监听（用于优雅停机与测试清理） */
+  close(): Promise<void>;
 }
 
-/** 启动 HTTP 监听并挂载 WS。rebind 复用同一份逻辑。 */
+/** 启动 HTTP 监听。rebind 复用同一份逻辑。 */
 function listen(
   app: Express,
   host: string,
@@ -94,16 +96,28 @@ function listen(
   onBound: (port: number) => void
 ): Promise<{ server: import('node:http').Server; port: number }> {
   return new Promise((resolvePromise, reject) => {
-    const server = app.listen(port, host, () => {
+    const onError = (error: Error) => {
+      try {
+        server.close();
+      } catch {
+        // 未成功 listen 时 close 可能抛 ERR_SERVER_NOT_RUNNING，忽略
+      }
+      reject(error);
+    };
+    // Express app.listen 会把该回调注册成 'error' 监听器：出错时会带着 error 调用它，
+    // 因此必须检查回调参数，否则 EADDRINUSE 会被当成绑定成功。
+    const server = app.listen(port, host, (listenError?: Error) => {
+      server.off('error', onError);
+      if (listenError) {
+        onError(listenError);
+        return;
+      }
       const address = server.address();
       const actualPort = typeof address === 'object' && address ? address.port : port;
       onBound(actualPort);
       resolvePromise({ server, port: actualPort });
     });
-    server.once('error', error => {
-      server.close();
-      reject(error);
-    });
+    server.once('error', onError);
   });
 }
 
@@ -118,17 +132,15 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
   const app = express();
   let host = options.host || '127.0.0.1';
 
-  const onBound = (port: number) => {
-    options.serverInfo.accessUrls = host === '127.0.0.1' || host === 'localhost' ? [] : getLocalAccessUrls(port);
-    logger.info(`Server running on http://${host}:${green(port)}`);
-    if (!options.token && host !== '127.0.0.1' && host !== 'localhost') {
+  const onBoundFor = (bindHost: string) => (port: number) => {
+    options.serverInfo.accessUrls = bindHost === '127.0.0.1' || bindHost === 'localhost' ? [] : getLocalAccessUrls(port);
+    logger.info(`Server running on http://${bindHost}:${green(port)}`);
+    if (!options.token && bindHost !== '127.0.0.1' && bindHost !== 'localhost') {
       logger.warn('[安全提示] 服务已监听所有网卡且未设置 token，任何能访问该端口的人都可以下载与读写文件。建议设置 DS_SECRET。');
     }
   };
 
-  const { server } = await listen(app, host, options.port, onBound);
-  // 用可变引用持有 WSS：rebind 时替换为新实例，调用方通过 getWss() 取当前值
-  let wss = new WebSocketServer({ server });
+  const initial = await listen(app, host, options.port, onBoundFor(host));
   const hasLocalCdnDir = await checkFileExists(resolve(rootDir, 'client/local/cdn'));
 
   app.use(async (req, res, next) => {
@@ -218,34 +230,102 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
     ws.send(JSON.stringify({ type: 'tasks', data: options.getTasks() }));
   };
 
-  wss.on('connection', onConnection);
-  wss.on('close', () => logger.info('WebSocket server closed'));
-  wss.on('error', err => logger.error('WebSocket server error:', err));
-
-  let currentServer = server;
-
-  const rebind = async (nextHost: string, nextPort: number): Promise<number> => {
-    const previousHost = host;
-    const oldServer = currentServer;
-    wss.close();
-    await new Promise<void>(resolvePromise => oldServer.close(() => resolvePromise()));
-
-    host = nextHost;
-    const bound = await listen(app, host, nextPort, onBound);
-    currentServer = bound.server;
-
-    // 新建 WSS 挂到新 server，并重新接上同样的处理逻辑
-    const nextWss = new WebSocketServer({ server: bound.server });
-    nextWss.on('connection', onConnection);
-    nextWss.on('close', () => logger.info('WebSocket server closed'));
-    nextWss.on('error', err => logger.error('WebSocket server error:', err));
-    wss = nextWss;
-
-    if (previousHost !== host) {
-      logger.info(`监听地址已从 ${previousHost} 切换为 ${host}`);
-    }
-    return bound.port;
+  const attachWss = (server: import('node:http').Server): WebSocketServer => {
+    // 显式标注类型：动态 import('ws') 推导出的泛型参数可能与顶层 import type 的 @types/ws 实例不同
+    const instance = new WebSocketServer({ server }) as unknown as WebSocketServer;
+    instance.on('connection', onConnection);
+    instance.on('close', () => logger.info('WebSocket server closed'));
+    instance.on('error', err => logger.error('WebSocket server error:', err));
+    return instance;
   };
 
-  return { app, getWss: () => wss, rebind };
+  let currentServer = initial.server;
+  let currentPort = initial.port;
+  let wss: WebSocketServer = attachWss(currentServer);
+  let rebindChain: Promise<void> = Promise.resolve();
+
+  const closeWss = (instance: WebSocketServer) => {
+    try {
+      for (const client of instance.clients) client.terminate();
+      instance.close();
+    } catch (error) {
+      logger.warn('WebSocket close failed:', (error as Error)?.message || error);
+    }
+  };
+
+  const closeServer = (serverToClose: import('node:http').Server) => {
+    try {
+      // close() 立即停止监听并释放端口，不必等所有活跃 HTTP 流结束才绑定新监听
+      serverToClose.close(() => {});
+      serverToClose.closeIdleConnections?.();
+    } catch {
+      // 已关闭时忽略
+    }
+  };
+
+  const doRebind = async (nextHost: string, nextPort: number): Promise<number> => {
+    if (nextHost === host && nextPort === currentPort) return currentPort;
+
+    const previousHost = host;
+    const previousPort = currentPort;
+    const oldServer = currentServer;
+    const oldWss = wss;
+
+    closeWss(oldWss);
+    closeServer(oldServer);
+
+    try {
+      host = nextHost;
+      const bound = await listen(app, nextHost, nextPort, onBoundFor(nextHost));
+      currentServer = bound.server;
+      currentPort = bound.port;
+      wss = attachWss(currentServer);
+    } catch (error) {
+      // 新地址绑定失败时恢复旧监听，避免服务彻底离线
+      logger.error(`绑定监听地址失败，回滚到 ${previousHost}:${previousPort}:`, (error as Error)?.message || error);
+      const restored = await listen(app, previousHost, previousPort, onBoundFor(previousHost));
+      host = previousHost;
+      currentServer = restored.server;
+      currentPort = restored.port;
+      wss = attachWss(currentServer);
+      throw error;
+    }
+
+    // 旧监听器上残留的连接只挂在 oldServer 上，不影响新 server，最后统一清掉
+    try {
+      oldServer.closeAllConnections?.();
+    } catch {
+      // 忽略清理失败
+    }
+
+    logger.info(`监听地址已从 ${previousHost}:${previousPort} 切换为 ${host}:${currentPort}`);
+    return currentPort;
+  };
+
+  const rebind = (nextHost: string, nextPort: number): Promise<number> => {
+    const result = rebindChain.then(
+      () => doRebind(nextHost, nextPort),
+      () => doRebind(nextHost, nextPort)
+    );
+    rebindChain = result.then(
+      () => {},
+      () => {}
+    );
+    return result;
+  };
+
+  const close = async (): Promise<void> => {
+    const closingServer = currentServer;
+    closeWss(wss);
+    await new Promise<void>(resolvePromise => {
+      try {
+        closingServer.close(() => resolvePromise());
+        closingServer.closeAllConnections?.();
+      } catch {
+        resolvePromise();
+      }
+    });
+  };
+
+  return { app, getWss: () => wss, rebind, close };
 }

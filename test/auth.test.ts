@@ -116,9 +116,9 @@ describe('auth', () => {
   });
 
   describe('clientKeyOf', () => {
-    it('优先取 x-forwarded-for 的首个地址', () => {
+    it('不信任可伪造的 x-forwarded-for，始终用 socket 对端地址', () => {
       const req = { socket: { remoteAddress: '127.0.0.1' }, headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' } };
-      assert.equal(clientKeyOf(req), '1.2.3.4');
+      assert.equal(clientKeyOf(req), '127.0.0.1');
     });
 
     it('回退到 socket 地址', () => {
