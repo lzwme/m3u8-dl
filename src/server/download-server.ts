@@ -41,7 +41,10 @@ interface DLServerOptions {
   debug?: boolean;
   /** 登录 token，默认取环境变量 DS_SECRET */
   token?: string;
-  /** 是否限制文件访问(localplay视频资源等仅可读取下载和缓存目录) */
+  /**
+   * @deprecated 文件访问自 1.15 起始终限制在 cacheDir / saveDir 内，此选项已失效。
+   * 保留字段只为兼容仍显式传入 `DS_LIMTE_FILE_ACCESS` 的部署与文档。
+   */
   limitFileAccess?: boolean;
 }
 

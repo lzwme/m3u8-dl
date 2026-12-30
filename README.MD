@@ -430,7 +430,7 @@ export DS_NOTIFY_WEBHOOK_URL=https://example.com/webhook
 # 启用调试模式
 export DS_DEBUG=1
 
-# 限制文件访问（仅允许访问下载和缓存目录）
+# 文件访问自 1.15 起始终限制在下载与缓存目录内，此变量已失效（保留仅为兼容旧配置）
 export DS_LIMTE_FILE_ACCESS=1
 ```
 
@@ -571,7 +571,7 @@ services:
       DS_SECRET: '' # 设置访问密码
       DS_DEBUG: ''
       DS_FFMPEG_PATH: ''  # 留空则使用系统 PATH 中的 ffmpeg
-      DS_LIMTE_FILE_ACCESS: '1' # 限制文件访问
+      DS_LIMTE_FILE_ACCESS: '1' # 已失效：文件访问默认限制在下载/缓存目录内
     restart: unless-stopped
 ```
 

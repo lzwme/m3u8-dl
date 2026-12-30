@@ -1,10 +1,10 @@
 import { promises as fsPromises } from 'node:fs';
-import { extname, resolve } from 'node:path';
-import { gray, red } from 'console-log-colors';
+import { gray } from 'console-log-colors';
 import type { Express } from 'express';
 import { getM3u8Urls } from '../../lib/getM3u8Urls.js';
 import { t } from '../../lib/i18n.js';
-import { checkFileExists, logger, resolveHeaders } from '../../lib/utils.js';
+import { resolveFileWithinRoots } from '../../lib/safe-serve.js';
+import { logger, resolveHeaders } from '../../lib/utils.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
 
@@ -12,6 +12,9 @@ export interface LocalRouterOptions {
   cfg: ServerRuntimeConfig;
   options: {
     cacheDir: string;
+    /**
+     * @deprecated 文件访问始终受限，此字段已不参与判定，仅为兼容调用方而保留。
+     */
     limitFileAccess?: boolean;
   };
 }
@@ -21,66 +24,43 @@ export function registerLocalRouters(app: Express, deps: LocalRouterOptions) {
   const { cfg, options } = deps;
 
   app.get(/^\/localplay\/(.*)$/, async (req, res) => {
-    let filepath = decodeURIComponent(req.params[0]);
+    const rawPath = req.params[0];
+    const allowedDirs = [options.cacheDir, cfg.dlOptions.saveDir].filter(Boolean) as string[];
 
-    if (filepath) {
-      // 无扩展名时默认按 .m3u8 处理（原来用 split('.').pop()，无点时会把文件名本身当成扩展名，兜底分支永远不会命中）
-      let ext = extname(filepath).slice(1).toLowerCase();
-      if (!ext) {
-        ext = 'm3u8';
-        if (!(await checkFileExists(filepath))) filepath += '.m3u8';
-      }
+    // 默认即限制在 cacheDir / saveDir 内。原先 `limitFileAccess` 默认关闭，
+    // 导致任意路径都能读，这里不再提供「全开」的隐式回退。
+    const located = await resolveFileWithinRoots(rawPath, allowedDirs);
 
-      const allowedDirs = [options.cacheDir, cfg.dlOptions.saveDir];
-
-      if (!(await checkFileExists(filepath))) {
-        for (const dir of allowedDirs) {
-          const tpath = resolve(dir, filepath);
-          if (await checkFileExists(tpath)) {
-            filepath = tpath;
-            break;
-          }
-        }
-      } else {
-        filepath = resolve(filepath);
-        const isAllow = !options.limitFileAccess || allowedDirs.some(d => filepath.startsWith(resolve(d)));
-
-        if (!isAllow) {
-          logger.error('[Localplay] Access denied:', filepath);
-          const lang = getLangFromRequest(req);
-          res.send({ message: t('api.error.accessDenied', lang), code: 403 });
-          return;
-        }
-      }
-
-      if (await checkFileExists(filepath)) {
-        const stats = await fsPromises.stat(filepath);
-        const headers = new Headers({
-          'Last-Modified': stats.mtime.toUTCString(),
-          'Access-Control-Allow-Headers': '*',
-          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Credentials': 'true',
-          'Content-Length': String(stats.size),
-          'Content-Type':
-            ext === 'ts' ? 'video/mp2t' : ext === 'm3u8' ? 'application/vnd.apple.mpegurl' : ext === 'mp4' ? 'video/mp4' : 'text/plain',
-        });
-        res.setHeaders(headers);
-
-        if (ext === 'm3u8' || ('ts' === ext && stats.size < 1024 * 1024 * 3)) {
-          const data = await fsPromises.readFile(filepath);
-          res.send(data);
-          logger.debug('[Localplay]file sent:', gray(filepath), 'Size:', stats.size, 'bytes');
-        } else {
-          res.sendFile(filepath);
-        }
-        return;
-      }
+    if (!located) {
+      logger.error('[Localplay] Access denied:', rawPath);
+      const lang = getLangFromRequest(req);
+      res.status(403).send({ message: t('api.error.accessDenied', lang), code: 403 });
+      return;
     }
 
-    logger.error('[Localplay]file not found:', red(filepath));
-    const lang = getLangFromRequest(req);
-    res.status(404).send({ message: t('api.error.notFound', lang), code: 404 });
+    const { filepath, ext } = located;
+
+    // 能走到这里说明文件已在允许根目录内且 realpath 校验通过
+    const stats = await fsPromises.stat(filepath);
+    const headers = new Headers({
+      'Last-Modified': stats.mtime.toUTCString(),
+      'Access-Control-Allow-Headers': '*',
+      'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Credentials': 'true',
+      'Content-Length': String(stats.size),
+      'Content-Type': ext === 'ts' ? 'video/mp2t' : ext === 'm3u8' ? 'application/vnd.apple.mpegurl' : ext === 'mp4' ? 'video/mp4' : 'text/plain',
+    });
+    res.setHeaders(headers);
+
+    if (ext === 'm3u8' || ('ts' === ext && stats.size < 1024 * 1024 * 3)) {
+      const data = await fsPromises.readFile(filepath);
+      res.send(data);
+      logger.debug('[Localplay]file sent:', gray(filepath), 'Size:', stats.size, 'bytes');
+    } else {
+      res.sendFile(filepath);
+    }
+    return;
   });
 
   app.post('/api/getM3u8Urls', (req, res) => {

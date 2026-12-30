@@ -430,7 +430,8 @@ export DS_NOTIFY_WEBHOOK_URL=https://example.com/webhook
 # Enable debug mode
 export DS_DEBUG=1
 
-# Limit file access (only allow access to download and cache directories)
+# Since 1.15 file access is always limited to download/cache directories;
+# this variable is a no-op kept only for backward compatibility.
 export DS_LIMTE_FILE_ACCESS=1
 ```
 
@@ -571,7 +572,7 @@ services:
       DS_SECRET: '' # Set access password
       DS_DEBUG: ''
       DS_FFMPEG_PATH: ''  # Leave empty to use ffmpeg from system PATH
-      DS_LIMTE_FILE_ACCESS: '1' # Limit file access
+      DS_LIMTE_FILE_ACCESS: '1' # No-op: access is limited to download/cache dirs
     restart: unless-stopped
 ```
 
