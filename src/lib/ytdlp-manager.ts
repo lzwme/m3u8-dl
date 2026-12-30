@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { mkdirp } from '@lzwme/fe-utils';
 import type { YtDlpProgress, YtDlpSource, YtDlpStatus } from '../types/contract.js';
 import { getBinDir } from './base-dir.js';
-import { GH_PROXY_MIRRORS } from './ffmpeg-manager.js';
+import { GH_PROXY_MIRRORS } from './github-mirror.js';
 import { isOkStatus, request } from './utils.js';
 
 /**
@@ -24,7 +24,9 @@ import { isOkStatus, request } from './utils.js';
  * - 版本号形如 `2026.12.12`，不是 semver。
  */
 
-const YTDLP_REPO = 'yt-dlp/yt-dlp';
+/** yt-dlp 的 GitHub 仓库路径，供服务端拼接自定义镜像地址 */
+export const YTDLP_REPO_PATH = 'yt-dlp/yt-dlp';
+const YTDLP_REPO = YTDLP_REPO_PATH;
 const RELEASE_BASE = `https://github.com/${YTDLP_REPO}/releases/download`;
 const API_LATEST_PATH = `api.github.com/repos/${YTDLP_REPO}/releases/latest`;
 const API_LATEST_URL = `https://${API_LATEST_PATH}`;

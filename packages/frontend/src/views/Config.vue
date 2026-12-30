@@ -628,6 +628,60 @@
           <p class="mt-4 text-xs text-hint break-all">
             {{ $t('config.ytdlp.managedPath', { path: ytDlpStore.status.managedPath }) }}
           </p>
+
+          <!-- 高级下载设置：与 ffmpeg 相同的下载源、自定义前缀与自定义地址 -->
+          <details class="mt-4 border-t border-gray-100 pt-4">
+            <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ytdlp.advanced') }}</summary>
+            <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label class="field-label">{{ $t('config.ytdlp.source') }}</label>
+                <select v-model="ytdlpSourceId" class="field">
+                  <option v-for="source in ytDlpStore.sources" :key="source.id" :value="source.id">
+                    {{ source.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label class="field-label">{{ $t('config.ytdlp.customPrefix') }}</label>
+                <input v-model="configStore.config.ffmpegMirrorPrefix" type="text" @change="refreshYtDlpSources"
+                  class="field font-mono text-xs" :placeholder="$t('config.ytdlp.customPrefixPlaceholder')" />
+                <p v-if="ytdlpCustomPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
+                  {{ $t('config.ytdlp.customPrefixPreview', { url: ytdlpCustomPrefixPreview }) }}
+                </p>
+                <p v-else class="mt-1 text-xs text-hint">{{ $t('config.ytdlp.customPrefixHint') }}</p>
+              </div>
+
+              <div>
+                <label class="field-label">{{ $t('config.ytdlp.customUrl') }}</label>
+                <input v-model="ytdlpCustomUrl" type="text" class="field font-mono text-xs"
+                  :placeholder="$t('config.ytdlp.customUrlPlaceholder')" />
+                <p class="mt-1 text-xs text-hint">{{ $t('config.ytdlp.downloadHint') }}</p>
+              </div>
+            </div>
+          </details>
+
+          <!-- 使用已有 yt-dlp：手动指定路径并检测 -->
+          <details class="mt-4 border-t border-gray-100 pt-4">
+            <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ytdlp.useExisting') }}</summary>
+            <div class="mt-3">
+              <p v-if="ytDlpDetectedSystemPath" class="text-sm text-hint mb-2 break-all">
+                {{ $t('config.ytdlp.detectedSystem', { path: ytDlpDetectedSystemPath }) }}
+                <button type="button" class="ml-1 text-blue-500 hover:underline" @click="fillYtDlpDetectedPath">
+                  {{ $t('config.ytdlp.fill') }}
+                </button>
+              </p>
+              <div class="flex gap-2">
+                <input v-model="ytdlpManualPath" type="text" class="field flex-1"
+                  :placeholder="ytdlpManualPathPlaceholder" />
+                <button type="button" class="btn btn-secondary"
+                  :disabled="ytDlpStore.checking || !ytdlpManualPath.trim()" @click="checkYtDlpManualPath">
+                  {{ $t('config.ytdlp.detectSave') }}
+                </button>
+              </div>
+              <p class="field-hint">{{ $t('config.ytdlp.pathHint') }}</p>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -946,17 +1000,67 @@ const ytDlpProgressLabel = computed(() => {
   return t('config.ytdlp.downloading');
 });
 
+const ytdlpSourceId = ref('');
+const ytdlpCustomUrl = ref('');
+const ytdlpManualPath = ref(configStore.config.ytDlpPath || '');
+
+const ytDlpDetectedSystemPath = computed(() => (ytDlpStore.status.source === 'system' ? ytDlpStore.status.path : ''));
+const ytdlpManualPathPlaceholder = computed(() =>
+  ytDlpDetectedSystemPath.value || t('config.ytdlp.manualPathPlaceholder'),
+);
+const ytdlpCustomPrefixPreview = computed(
+  () => ytDlpStore.sources.find(source => source.id === 'custom-prefix')?.url || '',
+);
+
+async function refreshYtDlpSources() {
+  await ytDlpStore.loadSources(ytDlpStore.status.latestVersion || undefined);
+  const list = ytDlpStore.sources;
+  if (!list.length) return;
+  if (!ytdlpSourceId.value || !list.some(item => item.id === ytdlpSourceId.value)) {
+    ytdlpSourceId.value = list[0].id;
+  }
+}
+
 async function startYtDlpDownload(update: boolean) {
   // 更新时显式带上版本，否则会被「托管目录已存在」拦下
   const release = update ? ytDlpStore.status.latestVersion || undefined : undefined;
-  const result = await ytDlpStore.startDownload(release ? { release } : {});
+  const result = await ytDlpStore.startDownload({
+    release,
+    sourceId: ytdlpSourceId.value || undefined,
+    url: ytdlpCustomUrl.value.trim() || undefined,
+  });
   if (result.code) toast({ text: result.message || t('config.ytdlp.downloadFailed'), type: 'error' });
+}
+
+function fillYtDlpDetectedPath() {
+  ytdlpManualPath.value = ytDlpDetectedSystemPath.value;
+}
+
+/** 校验手动填写的 yt-dlp 路径，通过后写入配置 */
+async function checkYtDlpManualPath() {
+  const path = ytdlpManualPath.value.trim();
+  if (!path) return;
+  const result = await ytDlpStore.checkPath(path);
+  if (!result.ok) {
+    toast({ text: result.message || t('config.ytdlp.pathInvalid'), type: 'error' });
+    return;
+  }
+  configStore.config.ytDlpPath = path;
+  const saved = await configStore.updateConfig();
+  if (saved.code) {
+    toast({ text: saved.message || t('config.ytdlp.pathInvalid'), type: 'error' });
+    return;
+  }
+  await ytDlpStore.loadStatus();
+  toast({ text: t('config.ytdlp.pathVerified'), type: 'success' });
 }
 
 async function loadYtDlpStatus() {
   await ytDlpStore.loadStatus();
   // 首次进入时顺手查一次最新版，用于判断是否需要更新
   if (!ytDlpStore.status.latestVersion) void ytDlpStore.checkLatest();
+  // 源列表依赖版本号，拿到后再加载
+  if (!ytDlpStore.sources.length) void refreshYtDlpSources();
 }
 
 async function loadStorage() {

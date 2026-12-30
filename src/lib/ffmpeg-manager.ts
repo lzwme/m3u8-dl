@@ -8,6 +8,11 @@ import { createGunzip } from 'node:zlib';
 import { mkdirp } from '@lzwme/fe-utils';
 import type { FfmpegLatestRelease, FfmpegProgress, FfmpegSource, FfmpegStatus } from '../types/contract.js';
 import { getBinDir } from './base-dir.js';
+import {
+  GH_PROXY_MIRRORS as GH_PROXY_MIRRORS_BASE,
+  getCustomMirrorSource as getGithubCustomMirrorSource,
+  type GithubMirrorPrefix,
+} from './github-mirror.js';
 import { isOkStatus, logger, request } from './utils.js';
 
 /** ffmpeg-static 的发布版本。与官方 release tag 保持一致。 */
@@ -18,22 +23,9 @@ const RELEASE_BASE = `https://github.com/${FFMPEG_REPO_PATH}/releases/download`;
 const API_LATEST_PATH = `api.github.com/repos/${FFMPEG_REPO_PATH}/releases/latest`;
 const API_LATEST_URL = `https://${API_LATEST_PATH}`;
 
-export interface GhProxyMirror {
-  id: string;
-  label: string;
-  /** 代理前缀，后接完整的 GitHub 地址（下载）或 `api.github.com/...`（API 查询） */
-  prefix: string;
-}
-
-/**
- * GitHub 代理镜像前缀（统一维护）。
- * ffmpeg 下载源与版本查询共用这一份列表，新增或调整镜像只需改这里。
- */
-export const GH_PROXY_MIRRORS: GhProxyMirror[] = [
-  { id: 'gh-proxy', label: 'GH Proxy（国内加速，推荐）', prefix: 'https://gh-proxy.org/' },
-  { id: 'gh-proxy-com', label: 'GH Proxy（备用域名）', prefix: 'https://gh-proxy.com/' },
-  { id: 'ghfast', label: 'GhFast（备用加速）', prefix: 'https://ghfast.top/' },
-];
+export type GhProxyMirror = GithubMirrorPrefix;
+/** GitHub 代理镜像前缀：与 yt-dlp 共用同一份定义（见 github-mirror.ts） */
+export const GH_PROXY_MIRRORS = GH_PROXY_MIRRORS_BASE;
 
 /**
  * 下载源。国内网络下 GitHub 直连常不可用，因此把可用的代理镜像排在官方源前面。
@@ -79,48 +71,12 @@ export function buildSourceUrl(source: FfmpegSource, release = FFMPEG_RELEASE): 
   return source.url.replace('{release}', release).replace('{filename}', getFfmpegBinaryFilename());
 }
 
-/**
- * 归一化自定义加速前缀。
- *
- * 支持三种写法：
- * - `https://gh-proxy.org/`：作为代理前缀，后面拼完整 GitHub 地址
- * - `https://gh-proxy.org/https://github.com`：已含 GitHub 根，后面拼仓库路径
- * - `https://github.com/eugeneware/ffmpeg-static/releases/download`：完整发布目录，后面拼版本与文件名
- */
-export function normalizeMirrorPrefix(input: string): string {
-  let value = input.trim();
-  if (!value) return '';
-  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
-  value = value.replace(/\/+$/, '');
-  try {
-    new URL(value);
-    return value;
-  } catch {
-    return '';
-  }
-}
-
-/** 依据自定义前缀生成下载源模板 */
+/** 依据自定义前缀生成 ffmpeg 下载源模板（拼接逻辑与 yt-dlp 共用，见 github-mirror.ts） */
 export function getCustomMirrorSource(input: string): FfmpegSource | null {
-  const prefix = normalizeMirrorPrefix(input);
-  if (!prefix) return null;
-
-  const parsed = new URL(prefix);
-  const pathname = parsed.pathname.replace(/\/+$/, '');
-  const filename = '{filename}';
-  const release = '{release}';
-
-  if (/\/eugeneware\/ffmpeg-static\/releases\/download$/i.test(pathname)) {
-    return { id: 'custom-prefix', label: '自定义加速前缀', url: `${prefix}/${release}/${filename}` };
-  }
-  if (/\/github\.com$/i.test(pathname) || (parsed.hostname === 'github.com' && !pathname)) {
-    return {
-      id: 'custom-prefix',
-      label: '自定义加速前缀',
-      url: `${prefix}/eugeneware/ffmpeg-static/releases/download/${release}/${filename}`,
-    };
-  }
-  return { id: 'custom-prefix', label: '自定义加速前缀', url: `${prefix}/${RELEASE_BASE}/${release}/${filename}` };
+  return getGithubCustomMirrorSource(input, {
+    repoPath: FFMPEG_REPO_PATH,
+    assetPlaceholder: '{filename}',
+  });
 }
 
 /**

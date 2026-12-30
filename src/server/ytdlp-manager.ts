@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { getCustomMirrorSource, resolveDownloadSources } from '../lib/github-mirror.js';
+import { YTDLP_REPO_PATH } from '../lib/ytdlp-manager.js';
 import { t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
 import {
@@ -62,12 +64,18 @@ export class YtDlpManager {
   }
 
   /** 组装下载源：自定义前缀优先，其后为内置镜像与官方源。 */
-  resolveSources(release = this.latest || 'latest'): YtDlpSource[] {
+  /**
+   * 组装下载源：自定义前缀 → 内置镜像 → 官方源。
+   *
+   * 自定义前缀支持三种写法（与 ffmpeg 一致）：代理前缀、含 github.com 的
+   * 镜像根、完整发布目录。`selectedId` 把用户选中的源提到首位优先尝试。
+   */
+  resolveSources(release = this.latest || 'latest', selectedId?: string): YtDlpSource[] {
     const build = getYtDlpBuild();
     const base = getYtDlpSources();
-    const prefix = this.options.getMirrorPrefix().trim();
-    const custom = prefix ? [{ id: 'custom-prefix', label: '自定义加速前缀', url: `${prefix.replace(/\/+$/, '')}/{release}/{asset}` }] : [];
-    return [...custom, ...base].map(source => ({
+    const custom = getCustomMirrorSource(this.options.getMirrorPrefix(), { repoPath: YTDLP_REPO_PATH });
+    const all = resolveDownloadSources([...(custom ? [custom] : []), ...base], selectedId);
+    return all.map(source => ({
       ...source,
       url: build ? source.url.replace('{release}', release).replace('{asset}', build.asset) : source.url,
     }));
@@ -118,7 +126,7 @@ export class YtDlpManager {
         if (!tag) throw new Error(t('api.error.ytdlpReleaseNotFound', lang));
 
         const targetPath = getManagedYtDlpPath(this.options.cacheDir);
-        const sources = this.resolveSources(tag);
+        const sources = this.resolveSources(tag, body.sourceId);
         // 显式指定 URL 时只试它，否则按源顺序自动重试
         const candidates = body.url?.trim() ? [{ id: 'custom', label: '自定义地址', url: body.url.trim() }] : sources;
 
