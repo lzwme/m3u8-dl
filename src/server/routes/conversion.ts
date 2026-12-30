@@ -1,6 +1,6 @@
 import type { Express } from 'express';
-import { t } from '../../lib/i18n.js';
 import { AUDIO_FORMATS, QUALITY_OPTIONS, VIDEO_FORMATS } from '../../lib/converter.js';
+import { t } from '../../lib/i18n.js';
 import { getLangFromRequest } from '../app.js';
 import type { ConversionManager } from '../conversion-manager.js';
 

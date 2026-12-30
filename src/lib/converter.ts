@@ -60,7 +60,9 @@ export function validateFormat(format: string): OutputFormat {
 }
 
 export function validateQuality(quality: string): Quality {
-  const normalized = String(quality || 'medium').trim().toLowerCase();
+  const normalized = String(quality || 'medium')
+    .trim()
+    .toLowerCase();
   if (!(QUALITY_OPTIONS as readonly string[]).includes(normalized)) {
     throw new ConversionError(`不支持的画质：${quality}`);
   }
@@ -120,15 +122,7 @@ export function runConversion(
   ffmpegBin: string,
   onProgress?: (percent: number) => void
 ): Promise<void> & { cancel?: () => void } {
-  const args = [
-    '-y',
-    '-i',
-    task.inputPath,
-    ...qualityArgs(task.format, task.quality),
-    '-movflags',
-    '+faststart',
-    task.outputPath,
-  ];
+  const args = ['-y', '-i', task.inputPath, ...qualityArgs(task.format, task.quality), '-movflags', '+faststart', task.outputPath];
 
   // 取消器在 Promise executor 里赋值，但 executor 同步执行时 promise 尚未初始化，
   // 因此先用一个容器承接，最后再挂到返回的 Promise 上。

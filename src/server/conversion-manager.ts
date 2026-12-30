@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, promises as fsPromises } from 'node:fs';
-import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 import {
   buildOutputPath,
+  ConversionError,
   type ConversionHandle,
   type ConversionTask,
-  ConversionError,
   isAudioFormat,
   type OutputFormat,
   type Quality,
@@ -15,6 +14,7 @@ import {
   validateQuality,
 } from '../lib/converter.js';
 import { logger } from '../lib/utils.js';
+import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
 /** 同时进行的转换任务数上限 */
 const MAX_CONCURRENT = 2;
