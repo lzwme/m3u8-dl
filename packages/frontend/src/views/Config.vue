@@ -623,8 +623,10 @@ import AppIcon from '@/components/AppIcon.vue';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useWebSocket } from '@/composables/useWebSocket';
+import { envConfig } from '@/utils/env';
 import { formatSize } from '@/utils/format';
 import { getHeaderTemplates, readHeaderTemplateValue } from '@/utils/headers';
+import { isNavItemHidden, NAV_ITEMS } from '@/utils/nav-items';
 import { get, post } from '@/utils/request';
 import { toast } from '@/utils/toast';
 
@@ -740,20 +742,18 @@ watch(
 );
 
 const quickHeaders = computed(() => getHeaderTemplates(t));
-const sidebarItems = computed(() => [
-  { key: 'download', label: t('layout.downloadManagement'), fixed: true },
-  { key: 'completed', label: t('layout.completed'), fixed: true },
-  { key: 'config', label: t('layout.config'), fixed: true },
-  { key: 'search', label: t('layout.search'), fixed: false },
-  { key: 'web-browser', label: t('layout.webBrowser'), fixed: false },
-  { key: 'subscriptions', label: t('layout.subscriptions'), fixed: false },
-  { key: 'about', label: t('layout.about'), fixed: false },
-  { key: 'ariang', label: t('layout.ariang'), fixed: false },
-]);
+// 导航清单统一在 utils/nav-items.ts，与侧栏渲染共用，避免新增导航漏配开关。
+// 桌面端专属项（内置浏览器）在 Web 端不显示，因为它根本不会出现在侧栏。
+const sidebarItems = computed(() =>
+  NAV_ITEMS.filter(item => !item.desktopOnly || envConfig.isNativeApp).map(item => ({
+    key: item.key,
+    label: t(`layout.${item.labelKey}`),
+    fixed: item.fixed,
+  })),
+);
 
 function isSidebarItemVisible(key: string) {
-  const hidden = configStore.config.sidebarHiddenItems;
-  return !Array.isArray(hidden) || !hidden.includes(key);
+  return !isNavItemHidden(configStore.config.sidebarHiddenItems, key);
 }
 
 function toggleSidebarItem(key: string, event: Event) {

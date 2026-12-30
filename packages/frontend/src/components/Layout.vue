@@ -129,6 +129,7 @@ import { useConfigStore } from '@/stores/config';
 import { useTheme } from '@/composables/useTheme';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import { envConfig } from '@/utils/env';
+import { ARIANG_NAV_KEY, isNavItemHidden, MAIN_NAV_ITEMS } from '@/utils/nav-items';
 
 const router = useRouter();
 const route = useRoute();
@@ -152,27 +153,23 @@ const emit = defineEmits<{
 
 const showGlobalNewDownload = inject<(data?: { url?: string; title?: string }) => void>('showGlobalNewDownload');
 
-const allNavItems = computed(() => [
-  { key: 'download', icon: 'fa-download', label: t('layout.downloadManagement'), fixed: true },
-  { key: 'completed', icon: 'fa-check-circle', label: t('layout.completed'), fixed: true },
-  ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser'), fixed: false }] : []),
-  { key: 'search', icon: 'fa-search', label: t('layout.search'), fixed: false },
-  { key: 'subscriptions', icon: 'fa-rss', label: t('layout.subscriptions'), fixed: false },
-  { key: 'conversion', icon: 'fa-exchange-alt', label: t('layout.conversion'), fixed: false },
-  { key: 'config', icon: 'fa-cog', label: t('layout.config'), fixed: true },
-  { key: 'about', icon: 'fa-info-circle', label: t('layout.about'), fixed: false },
-]);
-
-const hiddenSidebarItems = computed(() => {
-  const hidden = configStore.config.sidebarHiddenItems;
-  return Array.isArray(hidden) ? hidden : [];
-});
-
-const navItems = computed(() =>
-  allNavItems.value.filter(item => item.fixed || !hiddenSidebarItems.value.includes(item.key)),
+// 导航清单统一在 utils/nav-items.ts，与设置页的显示开关共用
+const allNavItems = computed(() =>
+  MAIN_NAV_ITEMS.filter(item => !item.desktopOnly || isNativeApp.value).map(item => ({
+    key: item.key,
+    icon: item.icon,
+    label: t(`layout.${item.labelKey}`),
+    fixed: item.fixed,
+  })),
 );
 
-const showAriang = computed(() => !hiddenSidebarItems.value.includes('ariang'));
+const hiddenSidebarItems = computed(() => configStore.config.sidebarHiddenItems);
+
+const navItems = computed(() =>
+  allNavItems.value.filter(item => item.fixed || !isNavItemHidden(hiddenSidebarItems.value, item.key)),
+);
+
+const showAriang = computed(() => !isNavItemHidden(hiddenSidebarItems.value, ARIANG_NAV_KEY));
 
 /** FAB 只在下载相关页面出现，避免在设置页遮挡内容 */
 const showFab = computed(() => ['download', 'completed'].includes(activeSection.value));
