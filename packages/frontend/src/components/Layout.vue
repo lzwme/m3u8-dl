@@ -90,6 +90,33 @@
         <slot />
       </div>
     </main>
+
+    <!-- 移动端：底部导航替代「开抽屉才能切页」 -->
+    <nav class="shell-bottom-nav" aria-label="main">
+      <button
+        v-for="item in navItems"
+        :key="`bottom-${item.key}`"
+        class="bottom-nav-item"
+        :class="{ active: activeSection === item.key }"
+        :aria-current="activeSection === item.key ? 'page' : undefined"
+        @click="switchSection(item.key)"
+      >
+        <AppIcon :icon="item.icon" />
+        <span>{{ item.label }}</span>
+      </button>
+    </nav>
+
+    <!-- 移动端：新建下载的快捷入口 -->
+    <button
+      v-if="showFab"
+      class="shell-fab"
+      type="button"
+      :title="$t('layout.newDownload')"
+      :aria-label="$t('layout.newDownload')"
+      @click="showNewDownload"
+    >
+      <AppIcon icon="fa-plus" />
+    </button>
   </div>
 </template>
 
@@ -145,6 +172,9 @@ const navItems = computed(() =>
 );
 
 const showAriang = computed(() => !hiddenSidebarItems.value.includes('ariang'));
+
+/** FAB 只在下载相关页面出现，避免在设置页遮挡内容 */
+const showFab = computed(() => ['download', 'completed'].includes(activeSection.value));
 
 const activeSection = ref('download');
 const currentLabel = computed(
@@ -526,6 +556,95 @@ onUnmounted(() => {
 @media (max-width: 899px) {
   .shell-sidebar .nav-label {
     display: initial;
+  }
+}
+
+/* 底部导航与 FAB 默认隐藏，仅移动端出现 */
+.shell-bottom-nav,
+.shell-fab {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .shell-bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    height: 60px;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+    background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+  }
+
+  .bottom-nav-item {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--ink-3);
+    font-size: 10px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+
+  .bottom-nav-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bottom-nav-item.active {
+    color: var(--brand);
+  }
+
+  .bottom-nav-item:active {
+    opacity: 0.7;
+  }
+
+  .shell-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(60px + 16px + env(safe-area-inset-bottom, 0px));
+    z-index: 31;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-indigo), var(--accent-pink));
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px -8px rgb(8 145 178 / 0.7);
+    transition:
+      transform 0.15s,
+      opacity 0.15s;
+  }
+
+  .shell-fab:active {
+    opacity: 0.85;
+    transform: scale(0.95);
+  }
+
+  /* 给底部导航让出空间，避免最后一行被遮住 */
+  .page-shell {
+    padding-bottom: 76px;
   }
 }
 </style>

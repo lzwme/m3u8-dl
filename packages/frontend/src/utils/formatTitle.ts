@@ -3,4 +3,4 @@
  *
  * 前端通过 tsconfig paths + vite alias 直接引用源文件，避免两份逻辑漂移。
  */
-export { optimizeTitle, parseBatchUrlRows, urlsTextFormat, validBatchRows, type BatchUrlRow } from '@lzwme/m3u8-dl/shared';
+export { type BatchUrlRow, optimizeTitle, parseBatchUrlRows, urlsTextFormat, validBatchRows } from '@lzwme/m3u8-dl/shared';

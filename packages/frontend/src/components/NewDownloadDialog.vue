@@ -5,16 +5,17 @@
       tabindex="-1"
       role="dialog"
       aria-modal="true"
-      class="modal-panel flex flex-col p-3 sm:p-6 max-w-4xl w-full max-h-[94vh] overflow-y-auto outline-none"
+      class="modal-panel flex flex-col p-0 max-w-4xl w-full max-h-[94vh] overflow-hidden outline-none"
     >
-      <div class="dialog-head">
+      <!-- 头部与底部固定，中间滚动：长表单时标题和提交按钮始终可见 -->
+      <div class="dialog-head shrink-0 px-3 sm:px-6 pt-3 sm:pt-6">
         <h2 class="text-base font-semibold">{{ $t('newDownload.title') }}</h2>
         <button class="btn btn-icon" :title="$t('common.close')" :aria-label="$t('common.close')" @click="close">
           <AppIcon icon="fa-times" />
         </button>
       </div>
 
-      <div class="text-left space-y-2 sm:space-y-6">
+      <div class="dialog-body min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 pb-3 sm:pb-6 text-left space-y-2 sm:space-y-6">
         <!-- 主要下载区域 -->
         <div class="space-y-4">
           <!-- 视频链接输入 - 核心功能区域 -->
@@ -194,10 +195,10 @@
                 :placeholder="$t('newDownload.headersPlaceholder')"
               ></textarea>
               <div class="flex items-center justify-between mt-1 gap-2">
-                <p class="text-[10px] sm:text-xs text-gray-500">
-                  <AppIcon icon="fa-info-circle" class="mr-1 text-gray-400" />
-                  <span>{{ $t('newDownload.headersHint') }}</span>
-                </p>
+                <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600">
+                  {{ $t('newDownload.headers') }}
+                  <InfoTip :text="$t('newDownload.headersHint')" />
+                </label>
                 <button
                   @click="saveAsDefaultHeaders"
                   class="text-xs text-blue-500 hover:text-blue-700 transition-colors whitespace-nowrap p-1 inline-flex items-center"
@@ -209,25 +210,26 @@
               </div>
             </div>
             <div>
-              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.bilibiliPages') }}</label>
+              <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">
+                {{ $t('newDownload.bilibiliPages') }}
+                <InfoTip :text="$t('newDownload.bilibiliPagesHint')" />
+              </label>
               <input v-model="bilibiliPages" class="field font-mono" :placeholder="$t('newDownload.bilibiliPagesPlaceholder')" />
-              <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.bilibiliPagesHint') }}</p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.ignoreSegments') }}</label>
+              <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">
+                {{ $t('newDownload.ignoreSegments') }}
+                <InfoTip :text="$t('newDownload.ignoreSegmentsHint')" />
+              </label>
               <input
                 v-model="ignoreSegments"
                 class="field"
                 :placeholder="$t('newDownload.ignoreSegmentsPlaceholder')"
               />
-              <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">
-                <AppIcon icon="fa-scissors" class="text-gray-400 mr-1 text-[10px]" />
-                <span class="sm:inline">{{ $t('newDownload.ignoreSegmentsHint') }}</span>
-              </p>
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.quality') }}</label>
-              <select v-model="quality" class="field">
+              <select v-model="quality" class="field" @change="writeFormMemory('quality', quality)">
                 <option value="best">Best</option>
                 <option value="2160">2160p</option>
                 <option value="1440">1440p</option>
@@ -239,9 +241,11 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.audioTrack') }}</label>
+              <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">
+                {{ $t('newDownload.audioTrack') }}
+                <InfoTip :text="$t('newDownload.audioTrackHint')" />
+              </label>
               <input v-model="audioTrack" class="field" :placeholder="$t('newDownload.audioTrackPlaceholder')" />
-              <p class="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.audioTrackHint') }}</p>
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">{{ $t('newDownload.subtitle') }}</label>
@@ -259,7 +263,6 @@
               </label>
               <input v-model.number="liveDuration" type="number" min="0" class="field" :disabled="!live"
                 :placeholder="$t('newDownload.liveDurationPlaceholder')" />
-              <p class="mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.liveDurationHint') }}</p>
             </div>
           </Collapse>
         </div>
@@ -291,9 +294,11 @@
               </div>
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.nameTemplate') }}</label>
+              <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-1">
+                {{ $t('newDownload.nameTemplate') }}
+                <InfoTip :text="$t('newDownload.nameTemplateHint')" />
+              </label>
               <input v-model="nameTemplate" class="field font-mono text-xs" :placeholder="$t('newDownload.nameTemplatePlaceholder')" />
-              <p class="mt-1 text-[10px] sm:text-xs text-gray-500">{{ $t('newDownload.nameTemplateHint') }}</p>
             </div>
             <div>
               <label class="block text-xs font-medium text-gray-600 mb-1">{{ $t('newDownload.episodeTitle') }}</label>
@@ -373,7 +378,7 @@
         </div>
       </div>
 
-      <div class="dialog-foot">
+      <div class="dialog-foot shrink-0 px-3 sm:px-6">
         <span v-if="parsedCount" class="foot-hint tnum">
           {{ $t('newDownload.detectedCount', { count: parsedCount }) }}
         </span>
@@ -398,9 +403,11 @@ import { getHeaderTemplates, mergeHeaderText, readHeaderTemplateValue } from '@/
 import { useConfigStore } from '@/stores/config';
 import { useTasksStore } from '@/stores/tasks';
 import { useModalClose } from '@/composables/useModal';
+import { readFormMemory, writeFormMemory } from '@/utils/form-memory';
 import type { DownloadTaskOptions } from '@/types/task';
 import BatchUrlPreview from './BatchUrlPreview.vue';
 import Collapse from './Collapse.vue';
+import InfoTip from './InfoTip.vue';
 
 const { t } = useI18n();
 
@@ -422,7 +429,8 @@ const filename = ref('');
 const saveDir = ref(configStore.config.saveDir || '');
 const ignoreSegments = ref('');
 const bilibiliPages = ref('');
-const quality = ref('best');
+// 记住上次选择，避免每次打开都要重选
+const quality = ref(readFormMemory('quality', 'best'));
 const audioTrack = ref('');
 const subtitle = ref('');
 const embedSubtitle = ref(false);
@@ -775,7 +783,7 @@ defineExpose({
   border-radius: 12px;
 }
 
-/* 底部留白由 .dialog-foot 自身撑开：页脚是 sticky 的，负下外边距会让它被吸到内容之上 */
+/* 内边距由头/主体/页脚各自承担，panel 本身不再留白 */
 .modal-panel {
   padding-bottom: 0;
 }
@@ -812,15 +820,13 @@ defineExpose({
 }
 
 .dialog-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
+  /* 作为 flex 子项固定，不再 sticky：中间区域自己滚，页脚始终可见 */
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 16px -12px 0;
-  padding: 12px 12px 14px;
+  padding-top: 12px;
+  padding-bottom: 14px;
   background-color: var(--surface);
   border-top: 1px solid var(--line);
 }

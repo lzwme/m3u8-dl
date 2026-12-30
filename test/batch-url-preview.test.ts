@@ -10,7 +10,10 @@ describe('parseBatchUrlRows', () => {
       rows.map(row => row.line),
       [1, 2]
     );
-    assert.equal(rows.every(row => row.valid), true);
+    assert.equal(
+      rows.every(row => row.valid),
+      true
+    );
   });
 
   it('空行标记为空但不计入有效', () => {
