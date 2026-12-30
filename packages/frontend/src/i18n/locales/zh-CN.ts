@@ -200,7 +200,8 @@ export default {
     ignoreSegmentsHint: '用于移除广告片段等不需要的内容',
     filterAds: '自动过滤广告分片',
     filterAdsLabel: '识别并剔除疑似广告分片',
-    filterAdsHint: '下载前按播放列表特征保守剔除疑似广告分片（异目录、重复分片、ad 关键字、编号/帧率异常等）；删除总时长超过 15% 会自动放弃。默认值来自全局设置，可为当前任务单独开关',
+    filterAdsHint:
+      '下载前按播放列表特征保守剔除疑似广告分片（异目录、重复分片、ad 关键字、编号/帧率异常等）；删除总时长超过 15% 会自动放弃。默认值来自全局设置，可为当前任务单独开关',
     quality: '清晰度',
     audioTrack: '音轨',
     audioTrackPlaceholder: '默认音轨；可填名称、语言、groupId:name 或 none',
@@ -433,7 +434,8 @@ export default {
     delCacheHint: '保存临时文件可以在重复下载时识别缓存',
     filterAds: '自动过滤广告分片',
     filterAdsLabel: '新建下载默认自动过滤疑似广告分片',
-    filterAdsHint: '在播放列表层面保守剔除疑似广告分片（异目录、重复分片、ad 关键字、编号/帧率异常等），删除总时长超过 15% 时自动放弃；新建下载时可单独开关',
+    filterAdsHint:
+      '在播放列表层面保守剔除疑似广告分片（异目录、重复分片、ad 关键字、编号/帧率异常等），删除总时长超过 15% 时自动放弃；新建下载时可单独开关',
     convert: '下载完成后转换格式',
     convertLabel: '合并转换为 MP4/TS 文件',
     convertHint: '下载完成后自动合并转换为 MP4 格式',
