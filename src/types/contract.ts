@@ -325,7 +325,14 @@ export interface CollectionSearchSourceResult {
   apiName: string;
   api: string;
   success: boolean;
+  /** 本次返回的条目数 */
   count: number;
+  /** 来源返回的总命中条数 */
+  total?: number;
+  /** 当前页码（从 1 开始） */
+  page?: number;
+  /** 来源返回的总页数 */
+  pageCount?: number;
   error?: string;
 }
 
@@ -335,13 +342,59 @@ export interface CollectionSearchResponse {
   sources: CollectionSearchSourceResult[];
 }
 
+/** 采集站分类项（苹果 CMS `class` 数组 / XML `<ty>` 节点） */
+export interface CollectionCategory {
+  type_id: number | string;
+  type_name: string;
+  /** 父分类 id，0 或缺省表示顶级分类 */
+  type_pid?: number | string;
+}
+
+/** 单源采集列表 / 单源分页结果。`POST /api/search/list` 与单源搜索 */
+export interface CollectionListResult {
+  items: CollectionSearchItem[];
+  total: number;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  categories: CollectionCategory[];
+}
+
 export interface CollectionSearchItem {
   vod_id: number | string;
   vod_name: string;
+  type_id?: number | string;
   type_name?: string;
-  vod_remarks?: string;
+  /** 副标题 */
+  vod_sub?: string;
+  vod_en?: string;
+  /** 年份 */
+  vod_year?: string;
+  /** 更新时间 */
   vod_time?: string;
+  /** 更新备注，如「第10集」「HD」 */
+  vod_remarks?: string;
+  /** 封面图 URL */
   vod_pic?: string;
+  /** 演员 */
+  vod_actor?: string;
+  /** 导演 */
+  vod_director?: string;
+  /** 地区 */
+  vod_area?: string;
+  /** 语言 */
+  vod_lang?: string;
+  /** 类型标签（逗号分隔） */
+  vod_class?: string;
+  vod_tag?: string;
+  /** 豆瓣评分 */
+  vod_douban_score?: string | number;
+  /** 站内评分 */
+  vod_score?: string | number;
+  /** 是否完结（0 连载 / 1 完结，各站定义可能不同，仅透传） */
+  vod_isend?: number | boolean;
+  /** 简短简介 */
+  vod_blurb?: string;
   vod_content?: string;
   vod_play_url?: string;
   vod_play_from?: string;
@@ -361,9 +414,19 @@ export interface CollectionEpisode {
   source?: string;
 }
 
+/** 按播放线路分组的剧集列表（对应 `vod_play_url` 中 `$$$` 分隔的每一段） */
+export interface CollectionPlayGroup {
+  /** 线路名称（来自 `vod_play_from`，缺省时为「线路 N」） */
+  source: string;
+  episodes: CollectionEpisode[];
+}
+
 export interface CollectionDetail {
   info: CollectionSearchItem;
+  /** 全部剧集平铺列表（向后兼容） */
   episodes: CollectionEpisode[];
+  /** 按线路分组的剧集列表 */
+  playGroups: CollectionPlayGroup[];
 }
 
 /** ffmpeg 下载源 */

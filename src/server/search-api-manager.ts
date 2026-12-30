@@ -35,7 +35,7 @@ export class SearchApiManager {
             api,
             apiType: raw.apiType === 'xml' ? 'xml' : 'json',
             supportsSearch: raw.supportsSearch !== false,
-            supportsCollection: Boolean(raw.supportsCollection),
+            supportsCollection: raw.supportsCollection !== false,
             enabled: raw.enabled !== false,
             updatedAt: raw.updatedAt || Date.now(),
           };
@@ -73,7 +73,7 @@ export class SearchApiManager {
       api,
       apiType: input?.apiType === 'xml' ? 'xml' : 'json',
       supportsSearch: input?.supportsSearch !== false,
-      supportsCollection: Boolean(input?.supportsCollection),
+      supportsCollection: input?.supportsCollection !== false,
       enabled: input?.enabled !== false,
       updatedAt: Date.now(),
     };

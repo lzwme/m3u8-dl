@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import {
+  fetchCollectionList,
   getCollectionDetail,
   normalizeCollectionApiInput,
   probeCollectionApi,
@@ -65,16 +66,66 @@ before(async () => {
     const ids = url.searchParams.get('ids');
 
     if (url.pathname === '/api.php/provide/vod/') {
+      const pg = Number(url.searchParams.get('pg') || '1');
+      const tId = url.searchParams.get('t');
       if (ids) {
         jsonResponse(res, { code: 1, total: 1, list: jsonDetail });
         return;
       }
       if (wd != null) {
-        jsonResponse(res, { code: 1, total: jsonList.length, list: jsonList });
+        if (ac === 'videolist') {
+          jsonResponse(res, {
+            code: 1,
+            total: wd === '多页' ? 45 : jsonList.length,
+            page: pg,
+            pagecount: wd === '多页' ? 3 : 1,
+            limit: 20,
+            list: jsonDetail.map(item => ({
+              ...item,
+              vod_pic: 'https://img.example.com/poster.jpg',
+              vod_actor: '张三,李四',
+              vod_year: '2026',
+            })),
+          });
+          return;
+        }
+        jsonResponse(res, { code: 1, total: jsonList.length, page: pg, pagecount: 1, list: jsonList });
         return;
       }
-      if (ac === 'list') {
-        jsonResponse(res, { code: 1, total: 1, class: [{ type_id: 1, type_name: '剧情' }], list: jsonList });
+      if (ac === 'list' || ac === 'videolist') {
+        const allRich: Array<Record<string, unknown>> = [
+          {
+            ...jsonList[0],
+            type_id: 1,
+            vod_pic: 'https://img.example.com/p1.jpg',
+            vod_actor: '演员A 演员B',
+            vod_director: '导演A',
+            vod_year: '2025',
+            vod_area: '中国大陆',
+            vod_lang: '国语',
+            vod_content: '<p>简介<b>内容</b></p>',
+            vod_blurb: '精简简介',
+            vod_douban_score: '8.5',
+          },
+          { ...jsonList[0], vod_id: 102, type_id: 2, type_name: '动作', vod_name: '动作片A' },
+          { ...jsonList[0], vod_id: 103, type_id: 2, type_name: '动作', vod_name: '动作片B' },
+        ].filter(item => (tId ? String(item.type_id) === tId : true));
+        const pageItems = allRich.slice((pg - 1) * 1, pg * 1);
+        jsonResponse(res, {
+          code: 1,
+          total: allRich.length,
+          page: pg,
+          pagecount: Math.max(1, Math.ceil(allRich.length / 1)),
+          limit: 1,
+          class:
+            ac === 'list'
+              ? [
+                  { type_id: 1, type_pid: 0, type_name: '电视剧' },
+                  { type_id: 2, type_pid: 1, type_name: '动作剧' },
+                ]
+              : undefined,
+          list: pageItems,
+        });
         return;
       }
     }
@@ -250,5 +301,68 @@ describe('SearchApiManager', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('富字段、分类与分页采集（苹果 CMS videolist / list）', () => {
+  it('单源列表采集返回分类、分页信息与富字段（含简介 HTML 清洗与豆瓣分过滤）', async () => {
+    const res = await fetchCollectionList({ id: 's1', name: '测试源', api: `${baseUrl}/api.php/provide/vod/` }, { page: 1 });
+    assert.equal(res.total, 3);
+    assert.equal(res.page, 1);
+    assert.equal(res.pageCount, 3);
+    assert.equal(res.items.length, 1);
+    assert.equal(res.categories.length, 2);
+    assert.equal(res.categories[1].type_pid, 1);
+
+    const item = res.items[0];
+    assert.equal(item.vod_pic, 'https://img.example.com/p1.jpg');
+    assert.equal(item.vod_actor, '演员A 演员B');
+    assert.equal(item.vod_director, '导演A');
+    assert.equal(item.vod_year, '2025');
+    assert.equal(item.vod_area, '中国大陆');
+    assert.equal(item.vod_douban_score, '8.5');
+    assert.equal(item.vod_blurb, '精简简介');
+    assert.equal(item.vod_content, '简介 内容');
+    assert.equal(item.api_id, 's1');
+    assert.equal(item.api_name, '测试源');
+  });
+
+  it('按分类 type_id 过滤并请求第 2 页', async () => {
+    const res = await fetchCollectionList({ id: 's1', name: '测试源', api: `${baseUrl}/api.php/provide/vod/` }, { page: 2, typeId: 2 });
+    assert.equal(res.items.length, 1);
+    assert.equal(res.items[0].type_name, '动作');
+    assert.equal(res.page, 2);
+  });
+
+  it('聚合搜索支持分页元数据返回，且 ac=videolist 优先富字段', async () => {
+    const res = await searchCollectionSites([{ id: 'a', name: '源A', api: `${baseUrl}/api.php/provide/vod/`, apiType: 'json' }], '多页', {
+      page: 2,
+    });
+    assert.equal(res.items.length, 1);
+    assert.equal(res.sources[0].page, 2);
+    assert.equal(res.sources[0].pageCount, 3);
+    assert.equal(res.sources[0].total, 45);
+    assert.equal(res.items[0].vod_pic, 'https://img.example.com/poster.jpg');
+    assert.equal(res.items[0].vod_actor, '张三,李四');
+  });
+
+  it('详情返回多线路分组 playGroups 与平铺 episodes，兼容旧调用方', async () => {
+    const detail = await getCollectionDetail(`${baseUrl}/api.php/provide/vod/`, 101);
+    assert.equal(detail.episodes.length, 2);
+    assert.ok(Array.isArray(detail.playGroups));
+    assert.equal(detail.playGroups.length, 1);
+    assert.equal(detail.playGroups[0].source, 'm3u8');
+    assert.equal(detail.playGroups[0].episodes[0].url, 'http://example.com/1.m3u8');
+    // 详情路由传入 api 时 info.api_url 可用作前端回退
+    assert.equal(detail.info.api_url, `${baseUrl}/api.php/provide/vod/`);
+  });
+
+  it('URL 归一化同时剔除 t 与 at 参数，避免复制带分类链接时拼接污染', () => {
+    const url = normalizeCollectionApiInput('hongniuzy2.com/api.php/provide/vod/?ac=list&t=12&at=xml&pg=3&key=keep');
+    assert.ok(!url.includes('ac='));
+    assert.ok(!url.includes('t=12'));
+    assert.ok(!url.includes('at=xml'));
+    assert.ok(!url.includes('pg=3'));
+    assert.ok(url.includes('key=keep'));
   });
 });

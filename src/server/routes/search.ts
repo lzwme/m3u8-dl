@@ -1,6 +1,12 @@
 import type { Express } from 'express';
 import type { CollectionSearchSiteTarget } from '../../lib/collection-search.js';
-import { getCollectionDetail, normalizeCollectionApiInput, searchCollectionSites } from '../../lib/collection-search.js';
+import {
+  fetchCollectionList,
+  getCollectionDetail,
+  normalizeCollectionApiInput,
+  searchCollectionSites,
+} from '../../lib/collection-search.js';
+import { getM3u8Urls } from '../../lib/getM3u8Urls.js';
 import { t } from '../../lib/i18n.js';
 import { sendNotification } from '../../lib/notifier.js';
 import { logger } from '../../lib/utils.js';
@@ -103,10 +109,85 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
         return;
       }
 
-      const data = await searchCollectionSites(sites, keyword);
+      const page = Math.max(1, Math.floor(Number(req.body?.page) || 1));
+      const typeId = req.body?.typeId != null && String(req.body.typeId).trim() !== '' ? String(req.body.typeId) : undefined;
+      const data = await searchCollectionSites(sites, keyword, { page, typeId });
       res.json({ code: 0, data });
     } catch (error) {
       logger.error('[collection:search]', error);
+      res.status(400).json({ code: 1, message: (error as Error).message });
+    }
+  });
+
+  /** 单源列表浏览（非搜索分页列表 + 分类过滤），供「浏览」模式使用 */
+  app.post('/api/search/list', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    try {
+      const { apiId, api, apiType } = req.body || {};
+      let target: CollectionSearchSiteTarget | undefined;
+      if (apiId) {
+        const site = searchApiManager.get(String(apiId));
+        if (!site) {
+          res.status(400).json({ code: 1, message: t('search.siteNotFound', lang) });
+          return;
+        }
+        target = site;
+      } else if (api) {
+        const url = normalizeCollectionApiInput(String(api));
+        target = { name: new URL(url).hostname.replace(/^www\./i, ''), api: url, apiType: apiType === 'xml' ? 'xml' : 'json' };
+      } else {
+        res.status(400).json({ code: 1, message: t('search.apiUrlInvalid', lang) });
+        return;
+      }
+
+      const data = await fetchCollectionList(target, {
+        page: req.body?.page,
+        typeId: req.body?.typeId,
+        keyword: req.body?.keyword ? String(req.body.keyword) : undefined,
+      });
+      res.json({ code: 0, data });
+    } catch (error) {
+      logger.error('[collection:list]', error);
+      res.status(400).json({ code: 1, message: (error as Error).message });
+    }
+  });
+
+  /** 批量解析网页播放链接为可预览/下载的 m3u8 直链（供预览非直链地址时使用） */
+  app.post('/api/search/resolve', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    try {
+      const rawUrls: unknown[] = Array.isArray(req.body?.urls) ? req.body.urls : [];
+      const urls = [...new Set(rawUrls.map(u => String(u || '').trim()).filter(Boolean))].slice(0, 20);
+      if (!urls.length) {
+        res.status(400).json({ code: 1, message: t('search.idRequired', lang) });
+        return;
+      }
+
+      const headers = req.body?.headers ? String(req.body.headers) : cfg.dlOptions.headers;
+      const results = await Promise.all(
+        urls.map(async url => {
+          if (!/^https?:\/\//i.test(url)) return { url, m3u8Urls: [] as string[] };
+          // 本身已是 m3u8/mp4 等媒体直链时直接返回，无需再抓 HTML
+          if (/\.(m3u8|mp4|mkv|flv|ts)(\?|$)/i.test(url)) return { url, m3u8Urls: [url] };
+          try {
+            const found = await getM3u8Urls({
+              url,
+              headers,
+              deep: 1,
+              maxUrls: 10,
+              concurrency: 2,
+            });
+            const list = [...found.keys()];
+            return { url, m3u8Urls: list.length ? list : [] };
+          } catch {
+            return { url, m3u8Urls: [] as string[] };
+          }
+        })
+      );
+
+      res.json({ code: 0, data: results });
+    } catch (error) {
+      logger.error('[collection:resolve]', error);
       res.status(400).json({ code: 1, message: (error as Error).message });
     }
   });
@@ -129,6 +210,12 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
         return;
       }
       const data = await getCollectionDetail(String(siteApi), id);
+      data.info = {
+        ...data.info,
+        api_id: apiId ? String(apiId) : undefined,
+        api_name: apiId ? searchApiManager.get(String(apiId))?.name : undefined,
+        api_url: siteApi ? normalizeCollectionApiInput(String(siteApi)) : undefined,
+      };
       res.json({ code: 0, data });
     } catch (error) {
       logger.error('[collection:detail]', error);
