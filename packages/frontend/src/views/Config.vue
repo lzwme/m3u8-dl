@@ -117,8 +117,8 @@
                   :placeholder="$t('config.ytDlpPathPlaceholder')" />
                 <p class="field-hint">
                   {{ $t('config.ytDlpPathHint') }}
-                  <span :class="ytDlpStatus.available ? 'text-status-active' : 'text-status-pending'">
-                    {{ ytDlpStatus.available ? $t('config.ytDlpAvailable', { version: ytDlpStatus.version }) : $t('config.ytDlpMissing') }}
+                  <span :class="ytDlpStore.status.available ? 'text-status-active' : 'text-status-pending'">
+                    {{ ytDlpStore.status.available ? $t('config.ytDlpAvailable', { version: ytDlpStore.status.version }) : $t('config.ytDlpMissing') }}
                   </span>
                 </p>
               </div>
@@ -560,6 +560,75 @@
             </div>
           </details>
         </div>
+
+        <!-- yt-dlp 按需安装 -->
+        <div class="card p-6">
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <h2 class="text-base font-semibold shrink-0">{{ $t('config.ytdlp.title') }}</h2>
+              <span class="badge shrink-0" :class="ytDlpStore.status.available ? 'badge-active' : 'badge-warning'">
+                {{ ytDlpStore.status.available ? $t('config.ytdlp.available') : $t('config.ytdlp.missing') }}
+              </span>
+            </div>
+            <button type="button" class="text-sm text-blue-500 hover:underline shrink-0"
+              :disabled="ytDlpStore.checking" @click="loadYtDlpStatus">
+              {{ ytDlpStore.checking ? $t('config.ffmpeg.detecting') : $t('config.ffmpeg.refresh') }}
+            </button>
+          </div>
+
+          <p class="text-sm text-gray-600 mb-4">{{ $t('config.ytdlp.desc') }}</p>
+
+          <div class="space-y-1.5 text-sm mb-4">
+            <div>
+              <span class="text-hint">{{ $t('config.ffmpeg.statusSource') }}：</span>
+              <span>{{ ytDlpSourceLabel }}</span>
+            </div>
+            <div v-if="ytDlpStore.status.path" class="break-all">
+              <span class="text-hint">{{ $t('config.ffmpeg.path') }}：</span>
+              <span class="font-mono">{{ ytDlpStore.status.path }}</span>
+            </div>
+            <div>
+              <span class="text-hint">{{ $t('config.ffmpeg.version') }}：</span>
+              <span class="font-mono">{{ ytDlpStore.status.version || '-' }}</span>
+              <span v-if="ytDlpStore.status.latestVersion && ytDlpStore.hasUpdate" class="ml-2 text-status-pending">
+                {{ $t('config.ytdlp.updateAvailable', { version: ytDlpStore.status.latestVersion }) }}
+              </span>
+            </div>
+          </div>
+
+          <p v-if="!ytDlpStore.status.platformSupported" class="mb-4 text-sm text-status-pending">
+            {{ $t('config.ytdlp.platformUnsupported') }}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button v-if="ytDlpStore.status.platformSupported && !ytDlpStore.downloading" type="button"
+              class="btn btn-primary" @click="startYtDlpDownload(ytDlpStore.hasUpdate)">
+              {{ ytDlpStore.hasUpdate ? $t('config.ytdlp.update') : $t('config.ytdlp.download') }}
+            </button>
+            <button v-if="ytDlpStore.downloading" type="button" class="btn btn-secondary" @click="ytDlpStore.cancel()">
+              {{ $t('config.ffmpeg.cancel') }}
+            </button>
+          </div>
+
+          <div v-if="ytDlpStore.progress && ytDlpStore.progress.status !== 'error'" class="mt-4">
+            <div class="flex justify-between text-xs text-gray-600 mb-1">
+              <span>{{ ytDlpProgressLabel }}</span>
+              <span>{{ ytDlpStore.progress.percent >= 0 ? `${ytDlpStore.progress.percent}%` : '' }}</span>
+            </div>
+            <div class="w-full progress-track">
+              <div class="progress-fill is-active"
+                :style="{ transform: `scaleX(${Math.max(0, Math.min(100, ytDlpStore.progress.percent)) / 100})` }"></div>
+            </div>
+          </div>
+
+          <div v-if="ytDlpStore.progress?.status === 'error'" class="mt-4 text-sm text-status-error">
+            <span class="break-all">{{ ytDlpStore.progress.message }}</span>
+          </div>
+
+          <p class="mt-4 text-xs text-hint break-all">
+            {{ $t('config.ytdlp.managedPath', { path: ytDlpStore.status.managedPath }) }}
+          </p>
+        </div>
       </div>
 
       <!-- 本地设置 -->
@@ -615,13 +684,14 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import type { CacheCleanupResult, StorageUsage, YtDlpStatus } from '@lzwme/m3u8-dl/contract';
+import type { CacheCleanupResult, StorageUsage } from '@lzwme/m3u8-dl/contract';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import AppIcon from '@/components/AppIcon.vue';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
+import { useYtDlpStore } from '@/stores/ytdlp';
 import { useWebSocket } from '@/composables/useWebSocket';
 import { envConfig } from '@/utils/env';
 import { formatSize } from '@/utils/format';
@@ -657,7 +727,7 @@ async function applyHost() {
   host.value = configStore.config.host || '127.0.0.1';
   toast({ text: result.message || t('config.hostApplyFailed'), type: 'error' });
 }
-const ytDlpStatus = ref<YtDlpStatus>({ available: false, version: '', path: 'yt-dlp' });
+const ytDlpStore = useYtDlpStore();
 const storageUsage = ref<StorageUsage | null>(null);
 const storageLoading = ref(false);
 const cacheCleaning = ref(false);
@@ -857,9 +927,36 @@ const progressLabel = computed(() => {
   return t('config.ffmpeg.downloading');
 });
 
+const ytDlpSourceLabel = computed(() => {
+  const keyMap = {
+    configured: 'sourceConfigured',
+    managed: 'sourceManaged',
+    system: 'sourceSystem',
+    none: 'sourceNone',
+  };
+  return t(`config.ffmpeg.${keyMap[ytDlpStore.status.source] || 'sourceNone'}`);
+});
+
+const ytDlpProgressLabel = computed(() => {
+  const status = ytDlpStore.progress?.status;
+  if (status === 'verifying') return t('config.ytdlp.verifying');
+  if (status === 'installing') return t('config.ytdlp.installing');
+  if (status === 'done') return t('config.ytdlp.downloadSuccess');
+  if (status === 'error') return t('config.ytdlp.downloadFailed');
+  return t('config.ytdlp.downloading');
+});
+
+async function startYtDlpDownload(update: boolean) {
+  // 更新时显式带上版本，否则会被「托管目录已存在」拦下
+  const release = update ? ytDlpStore.status.latestVersion || undefined : undefined;
+  const result = await ytDlpStore.startDownload(release ? { release } : {});
+  if (result.code) toast({ text: result.message || t('config.ytdlp.downloadFailed'), type: 'error' });
+}
+
 async function loadYtDlpStatus() {
-  const result = await get<YtDlpStatus>('/api/ytdlp/status');
-  if (result.code === 0 && result.data) ytDlpStatus.value = result.data;
+  await ytDlpStore.loadStatus();
+  // 首次进入时顺手查一次最新版，用于判断是否需要更新
+  if (!ytDlpStore.status.latestVersion) void ytDlpStore.checkLatest();
 }
 
 async function loadStorage() {

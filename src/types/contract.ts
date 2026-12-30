@@ -401,6 +401,45 @@ export interface FfmpegProgress {
   message?: string;
 }
 
+/** yt-dlp 下载源（与 ffmpeg 同构） */
+export interface YtDlpSource {
+  id: string;
+  label: string;
+  /** 下载地址模板，含 `{release}` 与 `{asset}` 占位符 */
+  url: string;
+}
+
+/** yt-dlp 检测状态 */
+export interface YtDlpStatus {
+  available: boolean;
+  /** 解析到的版本，形如 2026.12.12 */
+  version: string;
+  /** 当前生效的可执行文件路径 */
+  path: string;
+  /** 路径来源：配置指定 / 应用托管 / 系统 PATH / 未找到 */
+  source: 'configured' | 'managed' | 'system' | 'none';
+  /** 应用托管目录中的路径（用户手动放这里也能被识别） */
+  managedPath: string;
+  managedExists: boolean;
+  /** 当前平台是否有对应的官方构建可供下载 */
+  platformSupported: boolean;
+  /** 是否可一键更新（托管安装且平台支持时） */
+  managedUpdatable: boolean;
+  /** 远端最新版本；查询失败时为空串 */
+  latestVersion?: string;
+}
+
+/** yt-dlp 下载进度 */
+export interface YtDlpProgress {
+  status: 'downloading' | 'verifying' | 'installing' | 'done' | 'error';
+  percent: number;
+  downloaded: number;
+  size: number;
+  speed: number;
+  source?: string;
+  message?: string;
+}
+
 /** REST API 统一响应结构 */
 export interface ApiResponse<T = unknown> {
   code: number;

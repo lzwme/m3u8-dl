@@ -1,7 +1,16 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: any is used for compatibility
 import type { ApiResponse as BaseApiResponse, ServerInfo as BaseServerInfo } from '@lzwme/m3u8-dl/contract';
 
-export type { FfmpegLatestRelease, FfmpegProgress, FfmpegSource, FfmpegStatus, QueueStatus } from '@lzwme/m3u8-dl/contract';
+export type {
+  FfmpegLatestRelease,
+  FfmpegProgress,
+  FfmpegSource,
+  FfmpegStatus,
+  QueueStatus,
+  YtDlpProgress,
+  YtDlpSource,
+  YtDlpStatus,
+} from '@lzwme/m3u8-dl/contract';
 
 export type ApiResponse<T = any> = BaseApiResponse<T>;
 

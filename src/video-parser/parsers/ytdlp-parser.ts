@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { getLang, t } from '../../lib/i18n.js';
 import { isSupportFfmpeg } from '../../lib/utils.js';
+import { getManagedYtDlpPath } from '../../lib/ytdlp-manager.js';
 import type { ApiResponse, VideoInfo, VideoParserParseOptions } from '../../types/index.js';
 import { BaseParser } from './base-parser.js';
 
@@ -38,11 +40,21 @@ interface VersionCacheEntry {
 
 const versionCache = new Map<string, VersionCacheEntry>();
 
-/** 归一化 yt-dlp 可执行文件路径：空值统一回退到环境变量与系统 PATH 中的 `yt-dlp`。 */
+/**
+ * 归一化 yt-dlp 可执行文件路径。
+ *
+ * 探测顺序与 ffmpeg 一致：显式参数 → 环境变量 → 应用托管目录 → 系统 PATH。
+ * 托管目录（`<baseDir>/bin`）这一层让「用户手动把 yt-dlp 放进去」开箱即用。
+ */
 export function resolveYtDlpExecutable(executable?: string) {
   const custom = typeof executable === 'string' ? executable.trim() : '';
   if (custom) return custom;
-  return process.env.DS_YTDLP_PATH?.trim() || process.env.YTDLP_PATH?.trim() || DEFAULT_EXECUTABLE;
+
+  const fromEnv = process.env.DS_YTDLP_PATH?.trim() || process.env.YTDLP_PATH?.trim();
+  if (fromEnv) return fromEnv;
+
+  const managed = getManagedYtDlpPath();
+  return existsSync(managed) ? managed : DEFAULT_EXECUTABLE;
 }
 
 /** 清除 yt-dlp 版本/可用性缓存；不传路径时清除全部。 */

@@ -4,7 +4,6 @@ import { getCollectionDetail, normalizeCollectionApiInput, searchCollectionSites
 import { t } from '../../lib/i18n.js';
 import { sendNotification } from '../../lib/notifier.js';
 import { logger } from '../../lib/utils.js';
-import { getYtDlpVersion, resolveYtDlpExecutable } from '../../video-parser/parsers/ytdlp-parser.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
 import type { SearchApiManager } from '../search-api-manager.js';
@@ -137,13 +136,5 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
     }
   });
 
-  app.get('/api/ytdlp/status', async (_req, res) => {
-    const path = resolveYtDlpExecutable(cfg.dlOptions.ytDlpPath);
-    try {
-      const version = await getYtDlpVersion(path);
-      res.json({ code: 0, data: { available: true, version, path } });
-    } catch {
-      res.json({ code: 0, data: { available: false, version: '', path } });
-    }
-  });
+  // /api/ytdlp/* 由 registerYtDlpRouters 统一提供：探测、下载源、安装与取消
 }

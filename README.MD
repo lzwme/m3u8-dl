@@ -159,7 +159,8 @@ docker run -d --name m3u8dl \
 - B 站 DASH 音视频双流自动合并，未登录最高 1080P，带 Cookie 可获取更高画质
 - B 站列表批量下载：多 P、收藏夹、稍后再看、UP 主空间投稿列表
 - 直链过期自动回源刷新
-- 未知平台 yt-dlp 兜底
+- 未知平台 yt-dlp 兜底：借助其支持列表覆盖 1000+ 站点（YouTube、Twitter/X、Instagram、Reddit 等）
+- yt-dlp 可在设置页按需下载安装，支持 SHA-256 完整性校验与镜像加速
 - 外部解析器插件机制
 
 ### WebUI

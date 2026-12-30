@@ -9,6 +9,8 @@ import type {
   M3u8UrlsResponse,
   OperationResponse,
   QueueStatus,
+  YtDlpSource,
+  YtDlpStatus,
 } from '@/types/api';
 import type { DownloadConfig } from '@/types/config';
 import type { DownloadTask, DownloadTaskOptions } from '@/types/task';
@@ -231,5 +233,39 @@ export async function cancelFfmpegDownload(): Promise<OperationResponse> {
 /** 查询 ffmpeg-static 最新版本 tag（含在线查询是否成功） */
 export async function fetchLatestFfmpegRelease(): Promise<FfmpegLatestRelease | null> {
   const result = await get<FfmpegLatestRelease>('/api/ffmpeg/latest');
+  return result.code === 0 && result.data?.release ? result.data : null;
+}
+
+/** 获取 yt-dlp 检测状态 */
+export async function fetchYtDlpStatus(): Promise<YtDlpStatus> {
+  const result = await get<YtDlpStatus>('/api/ytdlp/status');
+  return result.data || ({} as YtDlpStatus);
+}
+
+/** 获取 yt-dlp 下载源列表 */
+export async function fetchYtDlpSources(release?: string): Promise<YtDlpSource[]> {
+  const query = release ? `?release=${encodeURIComponent(release)}` : '';
+  const result = await get<YtDlpSource[]>(`/api/ytdlp/sources${query}`);
+  return result.data || [];
+}
+
+/** 校验用户手动填写的 yt-dlp 路径 */
+export async function checkYtDlpPath(path: string): Promise<{ data?: YtDlpStatus; message?: string; code: number }> {
+  return post<YtDlpStatus>('/api/ytdlp/check', { path });
+}
+
+/** 开始按需下载 yt-dlp（进度通过 WebSocket ytdlpProgress 广播） */
+export async function downloadYtDlp(options: { sourceId?: string; url?: string; release?: string }): Promise<OperationResponse> {
+  return post<never>('/api/ytdlp/download', options) as Promise<OperationResponse>;
+}
+
+/** 取消 yt-dlp 下载 */
+export async function cancelYtDlpDownload(): Promise<OperationResponse> {
+  return post<never>('/api/ytdlp/cancel', {}) as Promise<OperationResponse>;
+}
+
+/** 查询 yt-dlp 最新版本 tag（含在线查询是否成功） */
+export async function fetchLatestYtDlpRelease(): Promise<FfmpegLatestRelease | null> {
+  const result = await get<FfmpegLatestRelease>('/api/ytdlp/latest');
   return result.code === 0 && result.data?.release ? result.data : null;
 }

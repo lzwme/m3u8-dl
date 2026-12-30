@@ -23,10 +23,12 @@ import { CacheStorageManager } from './cache-storage.js';
 import { SERVER_DERIVED_CONFIG_KEYS, SERVER_DL_OPTION_KEYS, SERVER_WEB_OPTION_KEYS, type ServerRuntimeConfig } from './context.js';
 import { ConversionManager } from './conversion-manager.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
+import { YtDlpManager } from './ytdlp-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
 import { registerBaseRouters } from './routes/base.js';
 import { registerConversionRouters } from './routes/conversion.js';
 import { registerFfmpegRouters } from './routes/ffmpeg.js';
+import { registerYtDlpRouters } from './routes/ytdlp.js';
 import { registerLocalRouters } from './routes/local.js';
 import { registerSearchRouters } from './routes/search.js';
 import { registerStorageRouters } from './routes/storage.js';
@@ -162,6 +164,8 @@ export class DLServer {
   private subscriptionManager: SubscriptionManager;
   /** ffmpeg 的按需安装与可用性探测 */
   private ffmpegManager: FfmpegManager;
+  /** yt-dlp 的按需安装与探测，结构与 FfmpegManager 对齐 */
+  private ytDlpManager: YtDlpManager;
   /** 采集 API 配置管理 */
   private searchApiManager: SearchApiManager;
   /** 正在下载的任务数量 */
@@ -192,6 +196,18 @@ export class DLServer {
       },
       onStatus: status => this.wsSend('ffmpegStatus', status),
       onProgress: progress => this.wsSend('ffmpegProgress', progress),
+    });
+    this.ytDlpManager = new YtDlpManager({
+      cacheDir: opts.cacheDir,
+      getConfiguredPath: () => this.cfg.dlOptions.ytDlpPath || '',
+      getMirrorPrefix: () => this.cfg.webOptions.ffmpegMirrorPrefix || '',
+      onInstalled: async path => {
+        await this.saveConfig({ ytDlpPath: path } as M3u8DLOptions);
+        // 安装后解析器必须立刻用新路径，否则仍会走旧缓存
+        clearYtDlpVersionCache();
+      },
+      onStatus: status => this.wsSend('ytdlpStatus', status),
+      onProgress: progress => this.wsSend('ytdlpProgress', progress),
     });
     this.conversionManager = new ConversionManager({
       filePath: resolve(opts.cacheDir, 'conversions.json'),
@@ -691,6 +707,9 @@ export class DLServer {
     });
     registerFfmpegRouters(app, {
       ffmpegManager: this.ffmpegManager,
+    });
+    registerYtDlpRouters(app, {
+      ytDlpManager: this.ytDlpManager,
     });
     registerTaskRouters(app, {
       cfg: this.cfg,

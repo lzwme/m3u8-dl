@@ -159,7 +159,8 @@ See [Docker](#-docker) for full configuration.
 - Bilibili DASH video/audio merged automatically; 1080p without login, higher with a cookie
 - Bilibili bulk downloads: multi-part, favorites, watch-later, user-space uploads
 - Expired direct links refresh automatically
-- yt-dlp fallback for unknown sites
+- yt-dlp fallback for unknown sites: covers 1000+ sites via its support list (YouTube, Twitter/X, Instagram, Reddit, …)
+- yt-dlp can be installed on demand from Settings, with SHA-256 verification and mirror acceleration
 - External parser plugins
 
 ### Web UI

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { afterEach, describe, it } from 'node:test';
+import { getManagedYtDlpPath } from '../src/lib/ytdlp-manager.js';
 import { mapYtDlpInfo, resolveYtDlpExecutable, resolveYtDlpFormat } from '../src/video-parser/parsers/ytdlp-parser.js';
 
 describe('ytdlp-parser helpers', () => {
@@ -28,7 +30,10 @@ describe('ytdlp-parser helpers', () => {
     assert.equal(resolveYtDlpExecutable(undefined), '/yt-dlp');
 
     delete process.env.YTDLP_PATH;
-    assert.equal(resolveYtDlpExecutable('  '), 'yt-dlp');
+    // 无环境变量时：托管目录存在则用托管版本，否则回退到 PATH 中的 `yt-dlp`
+    const managed = getManagedYtDlpPath();
+    const expected = existsSync(managed) ? managed : 'yt-dlp';
+    assert.equal(resolveYtDlpExecutable('  '), expected);
   });
 
   it('builds format selectors based on quality and ffmpeg availability', () => {

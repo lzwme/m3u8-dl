@@ -3,6 +3,7 @@ import { useConversionStore } from '@/stores/conversion';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useServerStore } from '@/stores/server';
 import { useTasksStore } from '@/stores/tasks';
+import { useYtDlpStore } from '@/stores/ytdlp';
 import type { ConversionTask } from '@/types/conversion';
 import type { DownloadTask } from '@/types/task';
 import { toast } from '@/utils/toast';
@@ -134,6 +135,12 @@ function _connect(token: string) {
           break;
         case 'ffmpegStatus':
           if (data) useFfmpegStore().applyStatus(data);
+          break;
+        case 'ytdlpProgress':
+          if (data) useYtDlpStore().applyProgress(data);
+          break;
+        case 'ytdlpStatus':
+          if (data) useYtDlpStore().applyStatus(data);
           break;
       }
     } catch (error) {
