@@ -5,6 +5,7 @@ import type { OutgoingHttpHeaders } from 'node:http';
 import { resolve } from 'node:path';
 import { color, NLogger, Request, retry, toLowcaseKeyObject } from '@lzwme/fe-utils';
 import type { M3u8ByteRange } from '../types/m3u8.js';
+import { getLogDir, getLogRetentionDays } from './base-dir.js';
 
 export const request = new Request({
   headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8' },
@@ -141,7 +142,18 @@ export function addWarning(target: { warnings?: string[] }, message?: string) {
   target.warnings = [...(target.warnings || []), message];
 }
 
-export const logger = NLogger.getLogger('[M3U8-DL]', { color });
+/**
+ * 全局 logger。
+ *
+ * 默认同时写文件到 `~/.m3u8-dl/log`（由 DS_BASE_DIR / DS_LOG_DIR 控制），
+ * 保留 7 天；容器重启后仍可回看历史。设为 DS_LOG_DIR='' 或
+ * DS_LOG_RETENTION_DAYS=0 可分别关闭落盘与自动清理。
+ */
+export const logger = NLogger.getLogger('[M3U8-DL]', {
+  color,
+  logDir: getLogDir(),
+  validityDays: getLogRetentionDays(),
+});
 
 const ffmpegTestCache: Record<string, boolean> = {};
 

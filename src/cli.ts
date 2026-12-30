@@ -89,8 +89,9 @@ program
   .description(t('cli.command.server.description', initialLang))
   .option('-P, --port <port>', t('cli.option.port', initialLang))
   .option('-t, --token <token>', t('cli.option.token', initialLang))
+  .option('-H, --host <host>', t('cli.option.host', initialLang))
   .option('--lang <lang>', t('cli.option.lang', initialLang))
-  .action((options: { port?: number; token?: string; debug?: boolean; cacheDir?: string }) => {
+  .action((options: { port?: number; token?: string; host?: string; debug?: boolean; cacheDir?: string }) => {
     const opts = getOptions();
     if (opts.debug) options.debug = true;
     if (opts.cacheDir) options.cacheDir = opts.cacheDir;

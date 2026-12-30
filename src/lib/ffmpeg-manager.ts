@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { mkdirp } from '@lzwme/fe-utils';
 import type { FfmpegLatestRelease, FfmpegProgress, FfmpegSource, FfmpegStatus } from '../types/contract.js';
+import { getBinDir } from './base-dir.js';
 import { isOkStatus, logger, request } from './utils.js';
 
 /** ffmpeg-static 的发布版本。与官方 release tag 保持一致。 */
@@ -122,8 +123,16 @@ export function getCustomMirrorSource(input: string): FfmpegSource | null {
   return { id: 'custom-prefix', label: '自定义加速前缀', url: `${prefix}/${RELEASE_BASE}/${release}/${filename}` };
 }
 
-/** 托管 ffmpeg 的默认安装目录（与 cacheDir 同级，便于用户查找） */
+/**
+ * 托管 ffmpeg 的默认安装目录。
+ *
+ * 优先 `DS_FFMPEG_DIR`，其次 `DS_BASE_DIR/bin`，最后退回「cacheDir 同级 bin」
+ * 以兼容旧部署（此前约定 cacheDir 在 baseDir/cache 下，两者等价）。
+ */
 export function getManagedFfmpegDir(cacheDir: string): string {
+  const configured = process.env.DS_FFMPEG_DIR?.trim();
+  if (configured) return resolve(configured);
+  if (process.env.DS_BASE_DIR?.trim()) return getBinDir();
   return resolve(dirname(resolve(cacheDir)), 'bin');
 }
 

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { getUrlParams } from '@lzwme/fe-utils';
 import { green } from 'console-log-colors';
 import type { Express, Request } from 'express';
-import type { WebSocketServer } from 'ws';
+import type { WebSocket, WebSocketServer } from 'ws';
 import { getLang, LANG_CODES, t } from '../lib/i18n.js';
 import { checkFileExists, logger } from '../lib/utils.js';
 import type { ServerInfo } from '../types/contract.js';
@@ -57,6 +57,13 @@ export function getLangFromRequest(req: Request): string {
 
 export interface CreateServerAppOptions {
   port: number;
+  /**
+   * 监听地址。
+   *
+   * 默认 `127.0.0.1`：未设置 token 时服务不鉴权，绑定所有网卡等于把下载器和
+   * 文件系统暴露给同网段。需要局域网访问时显式设置 DS_HOST=0.0.0.0。
+   */
+  host?: string;
   /** 已哈希的登录 token，空串表示不鉴权 */
   token?: string;
   serverInfo: ServerInfo;
@@ -66,22 +73,57 @@ export interface CreateServerAppOptions {
   getTasks: () => Record<string, unknown>;
 }
 
+export interface ServerHandle {
+  app: Express;
+  /** 当前 WebSocketServer；rebind 后指向新实例 */
+  getWss(): WebSocketServer;
+  /**
+   * 重新绑定监听地址/端口（WebUI 切换「局域网访问」后调用）。
+   *
+   * Express app 与全部路由保持不变，只替换底层 HTTP server 与 WS 挂载点，
+   * 因此重启期间不会丢失路由或中间件状态。
+   */
+  rebind(host: string, port: number): Promise<number>;
+}
+
+/** 启动 HTTP 监听并挂载 WS。rebind 复用同一份逻辑。 */
+function listen(app: Express, host: string, port: number, onBound: (port: number) => void): Promise<{ server: import('node:http').Server; port: number }> {
+  return new Promise((resolvePromise, reject) => {
+    const server = app.listen(port, host, () => {
+      const address = server.address();
+      const actualPort = typeof address === 'object' && address ? address.port : port;
+      onBound(actualPort);
+      resolvePromise({ server, port: actualPort });
+    });
+    server.once('error', error => {
+      server.close();
+      reject(error);
+    });
+  });
+}
+
 /**
  * 装配 Express 与 WebSocket 服务。
  *
  * 中间件顺序敏感：SPA 重写 → json → 静态资源 → CORS/鉴权 → 路由（由调用方随后注册）。
  */
-export async function createServerApp(options: CreateServerAppOptions): Promise<{ app: Express; wss: WebSocketServer }> {
+export async function createServerApp(options: CreateServerAppOptions): Promise<ServerHandle> {
   const { default: express } = await import('express');
   const { WebSocketServer } = await import('ws');
   const app = express();
-  const server = app.listen(options.port, () => {
-    const address = server.address();
-    const port = typeof address === 'object' && address ? address.port : options.port;
-    options.serverInfo.accessUrls = getLocalAccessUrls(port);
-    logger.info(`Server running on port ${green(port)}`);
-  });
-  const wss = new WebSocketServer({ server });
+  let host = options.host || '127.0.0.1';
+
+  const onBound = (port: number) => {
+    options.serverInfo.accessUrls = host === '127.0.0.1' || host === 'localhost' ? [] : getLocalAccessUrls(port);
+    logger.info(`Server running on http://${host}:${green(port)}`);
+    if (!options.token && host !== '127.0.0.1' && host !== 'localhost') {
+      logger.warn('[安全提示] 服务已监听所有网卡且未设置 token，任何能访问该端口的人都可以下载与读写文件。建议设置 DS_SECRET。');
+    }
+  };
+
+  const { server } = await listen(app, host, options.port, onBound);
+  // 用可变引用持有 WSS：rebind 时替换为新实例，调用方通过 getWss() 取当前值
+  let wss = new WebSocketServer({ server });
   const hasLocalCdnDir = await checkFileExists(resolve(rootDir, 'client/local/cdn'));
 
   app.use(async (req, res, next) => {
@@ -153,7 +195,7 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
     next();
   });
 
-  wss.on('connection', (ws, req) => {
+  const onConnection = (ws: WebSocket, req: import('node:http').IncomingMessage) => {
     const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
     logger.info('Client connected:', clientIp, req.url);
 
@@ -169,10 +211,36 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
     options.checkDLFiles();
     ws.send(JSON.stringify({ type: 'serverInfo', data: options.serverInfo }));
     ws.send(JSON.stringify({ type: 'tasks', data: options.getTasks() }));
-  });
+  };
+
+  wss.on('connection', onConnection);
   wss.on('close', () => logger.info('WebSocket server closed'));
   wss.on('error', err => logger.error('WebSocket server error:', err));
-  wss.on('listening', () => logger.info(`WebSocket server listening on port ${green(options.port)}`));
 
-  return { app, wss: wss as never };
+  let currentServer = server;
+
+  const rebind = async (nextHost: string, nextPort: number): Promise<number> => {
+    const previousHost = host;
+    const oldServer = currentServer;
+    wss.close();
+    await new Promise<void>(resolvePromise => oldServer.close(() => resolvePromise()));
+
+    host = nextHost;
+    const bound = await listen(app, host, nextPort, onBound);
+    currentServer = bound.server;
+
+    // 新建 WSS 挂到新 server，并重新接上同样的处理逻辑
+    const nextWss = new WebSocketServer({ server: bound.server });
+    nextWss.on('connection', onConnection);
+    nextWss.on('close', () => logger.info('WebSocket server closed'));
+    nextWss.on('error', err => logger.error('WebSocket server error:', err));
+    wss = nextWss;
+
+    if (previousHost !== host) {
+      logger.info(`监听地址已从 ${previousHost} 切换为 ${host}`);
+    }
+    return bound.port;
+  };
+
+  return { app, getWss: () => wss, rebind };
 }

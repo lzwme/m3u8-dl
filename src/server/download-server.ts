@@ -1,5 +1,4 @@
 import { promises as fsPromises } from 'node:fs';
-import { homedir } from 'node:os';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { assign, formatByteSize } from '@lzwme/fe-utils';
 import { cyan, gray, red } from 'console-log-colors';
@@ -17,11 +16,12 @@ import type { ServerConfig, ServerInfo } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
 import { clearYtDlpVersionCache } from '../video-parser/parsers/ytdlp-parser.js';
-import { createServerApp } from './app.js';
+import { createServerApp, type ServerHandle } from './app.js';
 import { hashToken } from './auth.js';
 import { CacheStorageManager } from './cache-storage.js';
 import type { ServerRuntimeConfig } from './context.js';
 import { ConversionManager } from './conversion-manager.js';
+import { getCacheDir, getConfigPath, getDirSummary } from '../lib/base-dir.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
 import { registerBaseRouters } from './routes/base.js';
@@ -38,6 +38,11 @@ import { TaskStore } from './task-store.js';
 
 interface DLServerOptions {
   port?: number;
+  /**
+   * 监听地址。默认 `127.0.0.1`，仅本机可访问。
+   * 局域网访问需显式设置 `DS_HOST=0.0.0.0`（可在 WebUI 设置页切换）。
+   */
+  host?: string;
   cacheDir?: string;
   configPath?: string;
   debug?: boolean;
@@ -79,10 +84,13 @@ function installProcessGuard() {
 export class DLServer {
   app: Express = null;
   wss: WebSocketServer | null = null;
+  /** 底层 HTTP/WS 句柄，rebind 后通过它取新的 wss */
+  private serverHandle: ServerHandle | null = null;
   /** DS 参数 */
   options: DLServerOptions = {
     port: Number(process.env.DS_PORT) || 6600,
-    cacheDir: process.env.DS_CACHE_DIR || resolve(homedir(), '.m3u8-dl/cache'),
+    host: process.env.DS_HOST?.trim() || '127.0.0.1',
+    cacheDir: getCacheDir(),
     token: process.env.DS_SECRET || process.env.DS_TOKEN || '',
     debug: process.env.DS_DEBUG === '1',
     limitFileAccess: ['1', 'true'].includes(process.env.DS_LIMTE_FILE_ACCESS),
@@ -158,7 +166,7 @@ export class DLServer {
   constructor(opts: DLServerOptions = {}) {
     opts = Object.assign(this.options, opts);
     opts.cacheDir = resolve(opts.cacheDir);
-    if (!opts.configPath) opts.configPath = resolve(opts.cacheDir, 'config.json');
+    if (!opts.configPath) opts.configPath = getConfigPath();
     this.taskStore = new TaskStore(opts.cacheDir);
     this.cacheStorage = new CacheStorageManager({
       cacheDir: opts.cacheDir,
@@ -219,15 +227,17 @@ export class DLServer {
       startDownload: (url, options) => this.startDownload(url, options),
     });
     this.subscriptionManager.load();
-    const { app, wss } = await createServerApp({
+    const handle = await createServerApp({
       port: this.options.port,
+      host: this.options.host,
       token: this.options.token,
       serverInfo: this.serverInfo,
       checkDLFiles: () => this.taskStore.checkFiles(),
       getTasks: () => Object.fromEntries(this.taskStore.clone()),
     });
-    this.app = app;
-    this.wss = wss as never;
+    this.app = handle.app;
+    this.serverHandle = handle;
+    this.wss = handle.getWss() as never;
     this.initRouters();
     // 重启后 pending 任务无人触发：主动调度一次，后续由完成回调接力（issue #47）
     this.startNextPending();
@@ -249,7 +259,12 @@ export class DLServer {
     const cacheCleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
     cacheCleanupTimer.unref();
 
-    logger.debug('Server initialized', 'cacheSize:', this.taskStore.items.size, this.options, this.cfg.dlOptions);
+    const dirs = getDirSummary();
+    logger.info('Server initialized', 'cacheSize:', this.taskStore.items.size);
+    logger.info('[目录] baseDir:', dirs.baseDir, 'cacheDir:', dirs.cacheDir);
+    logger.info('[目录] logDir:', dirs.logDir, 'binDir:', dirs.binDir);
+
+    logger.debug('Server initialized', this.options, this.cfg.dlOptions);
 
     // 初始化 global-agent 代理
     initProxy(this.cfg.dlOptions);
@@ -341,6 +356,12 @@ export class DLServer {
       if (key === 'ytDlpPath') {
         const ytDlpPath = typeof value === 'string' ? value.trim() : '';
         this.cfg.dlOptions.ytDlpPath = ytDlpPath || undefined;
+        continue;
+      }
+      // 只允许写入已知字段：否则任意请求体都能往配置里塞键，
+      // 落盘后变成一份不受控的 config.json
+      if (!(key in this.cfg.webOptions) && !(key in this.cfg.dlOptions)) {
+        logger.warn('[saveConfig] 忽略未知配置项:', key);
         continue;
       }
       // @ts-expect-error 忽略类型错误
@@ -587,7 +608,20 @@ export class DLServer {
     this.wsSend('progress', url);
   }
 
+  /** 切换监听地址（WebUI 设置「局域网访问」后调用）。返回实际端口。 */
+  async rebindHost(host: string, port?: number): Promise<number> {
+    if (!this.serverHandle) throw new Error('服务尚未启动');
+    this.options.host = host;
+    if (port) this.options.port = port;
+    const actualPort = await this.serverHandle.rebind(host, this.options.port);
+    this.wss = this.serverHandle.getWss() as never;
+    this.serverInfo.accessUrls = host === '127.0.0.1' || host === 'localhost' ? [] : this.serverInfo.accessUrls;
+    return actualPort;
+  }
+
   private wsSend(type = 'progress', data?: unknown) {
+    // rebind 后 this.wss 指向新实例，统一从这里取
+    const wss = this.serverHandle?.getWss() || this.wss;
     if (type === 'tasks' && !data) {
       data = Object.fromEntries(this.taskStore.clone());
     } else if (type === 'progress' && typeof data === 'string') {
@@ -599,7 +633,7 @@ export class DLServer {
     }
 
     // 广播进度信息给所有客户端
-    this.wss.clients.forEach(client => {
+    wss.clients.forEach(client => {
       if (client.readyState === 1) client.send(JSON.stringify({ type, data }));
     });
   }
@@ -614,6 +648,13 @@ export class DLServer {
     registerBaseRouters(app, {
       cfg: this.cfg,
       saveConfig: config => this.saveConfig(config),
+      getHost: () => this.options.host || '127.0.0.1',
+      rebindHost: host => this.rebindHost(host),
+      getToken: () => this.options.token,
+    });
+    // 目录汇总：便于排查「文件到底写哪了」
+    app.get('/api/env', (_req, res) => {
+      res.json({ code: 0, data: { ...getDirSummary(), host: this.options.host || '127.0.0.1', port: this.options.port } });
     });
     registerStorageRouters(app, {
       cfg: this.cfg,
@@ -645,6 +686,7 @@ export class DLServer {
     });
     registerConversionRouters(app, {
       conversionManager: this.conversionManager,
+      getAllowedRoots: () => [this.cfg.dlOptions.saveDir, this.options.cacheDir],
     });
   }
 }
