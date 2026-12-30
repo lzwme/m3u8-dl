@@ -29,7 +29,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { parseBatchUrlRows } from '@/utils/formatTitle';
+import { parseBatchUrlRows } from '@lzwme/m3u8-dl/shared';
 
 const props = defineProps<{
   /** 原始输入文本 */

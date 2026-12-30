@@ -1,4 +1,15 @@
 /**
+ * 标题与链接解析的纯函数。
+ *
+ * 目前只有前端在构建期使用：`packages/frontend` 通过 tsconfig paths 与
+ * vite alias（`@lzwme/m3u8-dl/shared`）直接引用本源文件，Vite 会把它内联进
+ * 前端产物，因此发布包里不需要 `src/shared/`。
+ *
+ * 后端不使用本模块。若将来要让 SDK 消费方复用，需把 `src/shared/` 加进
+ * package.json 的 `files`（与 `src/types/contract.ts` 的做法一致）。
+ */
+
+/**
  * 优化 title，移除非影视名称之外的内容
  * @param title 原始标题
  * @returns 优化后的标题

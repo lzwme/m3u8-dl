@@ -398,7 +398,7 @@ import { ref, watch, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { getM3u8Urls, startDownload } from '@/utils/request';
 import { toast } from '@/utils/toast';
-import { optimizeTitle, urlsTextFormat } from '@/utils/formatTitle';
+import { optimizeTitle, urlsTextFormat } from '@lzwme/m3u8-dl/shared';
 import { getHeaderTemplates, mergeHeaderText, readHeaderTemplateValue } from '@/utils/headers';
 import { useConfigStore } from '@/stores/config';
 import { useTasksStore } from '@/stores/tasks';
