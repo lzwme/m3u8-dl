@@ -682,11 +682,15 @@ export default {
     creditsElectron: 'Desktop app',
     disclaimer: 'Disclaimer',
     disclaimerLead: 'This project is provided for learning and technical research only.',
-    disclaimer1: 'All code and features are offered as a reference implementation of streaming protocols. You are responsible for complying with the laws of your jurisdiction.',
-    disclaimer2: 'Downloaded content remains the property of its original owners. Delete it within 24 hours of download, or obtain permission from the rights holder.',
-    disclaimer3: 'The developers are not liable for any use of this project, including downloading copyrighted material or any impact on third-party platforms.',
-    disclaimer4: 'Do not use this project for large-scale scraping, disrupting platform services, or infringing anyone\'s lawful rights.',
-    disclaimer5: 'Using this project means you have read and accepted this disclaimer. If you do not agree, stop using it and delete it immediately.',
+    disclaimer1:
+      'All code and features are offered as a reference implementation of streaming protocols. You are responsible for complying with the laws of your jurisdiction.',
+    disclaimer2:
+      'Downloaded content remains the property of its original owners. Delete it within 24 hours of download, or obtain permission from the rights holder.',
+    disclaimer3:
+      'The developers are not liable for any use of this project, including downloading copyrighted material or any impact on third-party platforms.',
+    disclaimer4: "Do not use this project for large-scale scraping, disrupting platform services, or infringing anyone's lawful rights.",
+    disclaimer5:
+      'Using this project means you have read and accepted this disclaimer. If you do not agree, stop using it and delete it immediately.',
     installation: 'Installation',
     mobileAccessTitle: 'Mobile Access & App Installation',
     mobileAccessDescription: 'Connect your phone to the same network and scan the QR code to open WebUI.',
