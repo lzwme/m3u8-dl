@@ -15,7 +15,22 @@ export interface ConversionRouterOptions {
 }
 
 /** 转换中心只关心这些扩展名，目录浏览时过滤掉其它文件 */
-const MEDIA_EXTENSIONS = new Set(['.mp4', '.mkv', '.webm', '.mov', '.avi', '.ts', '.m4v', '.flv', '.mp3', '.aac', '.flac', '.wav', '.m4a', '.ogg']);
+const MEDIA_EXTENSIONS = new Set([
+  '.mp4',
+  '.mkv',
+  '.webm',
+  '.mov',
+  '.avi',
+  '.ts',
+  '.m4v',
+  '.flv',
+  '.mp3',
+  '.aac',
+  '.flac',
+  '.wav',
+  '.m4a',
+  '.ogg',
+]);
 
 /**
  * 浏览允许目录内的子目录与媒体文件。
