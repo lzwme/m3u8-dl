@@ -844,7 +844,7 @@ defineExpose({
 
 @media (min-width: 640px) {
   .dialog-foot {
-    margin: 20px -24px 0;
+    margin-top: 20px;
     padding: 14px 24px 18px;
   }
 }
