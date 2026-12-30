@@ -50,6 +50,8 @@ interface DLServerOptions {
 
 const rootDir = resolve(__dirname, '../..');
 const CACHE_CLEANUP_INTERVAL = 6 * 60 * 60 * 1000;
+/** 进度推送节流间隔：每任务最多 5 次/秒 */
+const PROGRESS_PUSH_INTERVAL = 200;
 
 let processGuardInstalled = false;
 
@@ -88,6 +90,10 @@ export class DLServer {
     ariang: false,
     accessUrls: [],
   };
+  /** 各任务上次推送进度的时间戳 */
+  private progressPushAt = new Map<string, number>();
+  /** 各任务待定的进度推送定时器 */
+  private progressPushTimers = new Map<string, NodeJS.Timeout>();
   private cfg: ServerRuntimeConfig = {
     /** 支持 web 设置修改的参数 */
     webOptions: {
@@ -429,7 +435,15 @@ export class DLServer {
         Object.assign(item, { ...stats, dlOptions, status, workPoll, url });
         this.taskStore.items.set(url, item);
         this.taskStore.save();
-        this.wsSend('progress', url);
+
+        // 每个分片完成都会回调一次，逐条推送会随分片数线性放大 WS 压力。
+        // 这里做节流：常规进度最多 5 次/秒，终态与暂停立即推送。
+        const isTerminal = status === 'pause' || status === 'done' || status === 'error' || _finished >= _total;
+        if (isTerminal) {
+          this.flushProgress(url);
+        } else {
+          this.scheduleProgressPush(url);
+        }
 
         return status !== 'pause';
       },
@@ -465,7 +479,7 @@ export class DLServer {
       logger.info('Download complete:', item.status, red(r.errmsg), gray(url), cyan(r.filepath));
 
       this.taskStore.items.set(url, item);
-      this.wsSend('progress', url);
+      this.flushProgress(url);
       this.taskStore.save(true);
       this.startNextPending();
 
@@ -524,6 +538,38 @@ export class DLServer {
       this.startDownload(nextItem[0], nextItem[1].options);
       this.wsSend('progress', nextItem[0]);
     }
+  }
+
+  /**
+   * 进度推送节流：同一任务在 PROGRESS_PUSH_INTERVAL 内最多推一次。
+   * 合并同任务的多次更新，避免分片数很大时 WS 消息数线性增长。
+   */
+  private scheduleProgressPush(url: string) {
+    const now = Date.now();
+    const last = this.progressPushAt.get(url) || 0;
+    if (now - last >= PROGRESS_PUSH_INTERVAL) {
+      this.flushProgress(url);
+      return;
+    }
+    // 已有待推送的定时器则复用，只更新「需要推送」的事实
+    if (this.progressPushTimers.has(url)) return;
+    const timer = setTimeout(() => {
+      this.progressPushTimers.delete(url);
+      this.flushProgress(url);
+    }, PROGRESS_PUSH_INTERVAL - (now - last));
+    timer.unref();
+    this.progressPushTimers.set(url, timer);
+  }
+
+  /** 立即推送并记录时间，同时清掉该任务上待定的定时器 */
+  private flushProgress(url: string) {
+    this.progressPushAt.set(url, Date.now());
+    const timer = this.progressPushTimers.get(url);
+    if (timer) {
+      clearTimeout(timer);
+      this.progressPushTimers.delete(url);
+    }
+    this.wsSend('progress', url);
   }
 
   private wsSend(type = 'progress', data?: unknown) {

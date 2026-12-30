@@ -200,23 +200,51 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
 }
 
 /**
- * 计算实时下载速度：取从 idx 开始的最近 maxTime 时间内的下载总大小
+ * 滑动窗口速度统计。
+ *
+ * 原实现每完成一个分片就反向扫描整个分片数组（`calcSpeed`），分片数为 N 时
+ * 最坏 O(N²)：1 万分片约 2×10⁸ 次操作，会明显拖慢事件循环。
+ *
+ * 这里改为固定长度的时间桶：只保留最近 windowMs 内的完成记录，
+ * 每次更新是 O(1)（均摊），内存有上界。
  */
-function calcSpeed(idx: number, data: TsItemInfo[], maxTime = 60 * 1000) {
-  const now = Date.now();
-  let startTime = now;
-  let downloadedSize = 0;
+class SpeedWindow {
+  /** `[完成时间, 字节数]`，按时间递增 */
+  private readonly samples: Array<[number, number]> = [];
+  private totalBytes = 0;
+  private readonly windowMs: number;
 
-  for (let i = idx; i >= 0; i--) {
-    const info = data[i];
-
-    if (info?.tsSize && info.startTime && now - info.startTime < maxTime) {
-      if (startTime > info.startTime) startTime = info.startTime;
-      downloadedSize += info.tsSize;
-    }
+  constructor(windowMs = 60_000) {
+    this.windowMs = windowMs;
   }
 
-  return now > startTime ? 1000 * (downloadedSize / (now - startTime)) : 0;
+  add(bytes: number, at = Date.now()): void {
+    if (!bytes) return;
+    this.samples.push([at, bytes]);
+    this.totalBytes += bytes;
+    this.evict(at);
+  }
+
+  /** 丢弃窗口外的记录；同时清理窗口内被跳过的分片造成的空洞 */
+  private evict(now: number): void {
+    const cutoff = now - this.windowMs;
+    let drop = 0;
+    while (drop < this.samples.length && this.samples[drop][0] < cutoff) {
+      this.totalBytes -= this.samples[drop][1];
+      drop++;
+    }
+    if (drop) this.samples.splice(0, drop);
+  }
+
+  /** 窗口内的平均速度（字节/秒） */
+  speed(now = Date.now()): number {
+    this.evict(now);
+    if (!this.samples.length || this.totalBytes <= 0) return 0;
+    const first = this.samples[0][0];
+    const span = now - first;
+    // 窗口刚起步时用 1s 兜底，避免除零导致瞬时速度虚高
+    return (this.totalBytes / Math.max(span, 1000)) * 1000;
+  }
 }
 
 /**
@@ -374,6 +402,9 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     // 没有它时，暂停后 barrier 永远等不到 open，m3u8Download 的 Promise 悬挂，
     // 服务端 afterDownload 不会执行，workPoll 也不会关闭。
     let aborted = false;
+    // 增量累加器：替代每次全量 reduce，避免 O(N²)
+    const speedWindow = new SpeedWindow();
+    let downloadedSize = 0;
     const abort = () => {
       if (aborted) return;
       aborted = true;
@@ -418,18 +449,18 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
             info.success = 1;
             stats.tsSuccess++;
             stats.durationDownloaded += info.duration;
-            // 必须用完整分片列表计算速度：重试时会以 runTask([info]) 单条调用，此时 data 的长度为 1，
-            // 而 info.index 是全局序号，按它下标访问 data 会得到 undefined 并抛 TypeError
-            stats.speed = calcSpeed(info.index, m3u8Info.data);
+            // 增量累加，不再每次扫描全部分片
+            downloadedSize += res.info.tsSize || 0;
+            speedWindow.add(res.info.tsSize || 0);
+            stats.speed = speedWindow.speed();
           } else {
             stats.tsFailed++;
           }
 
           const finished = stats.tsFailed + stats.tsSuccess;
           const timeCost = Date.now() - startTime;
-          const downloadedDuration = m3u8Info.data.reduce((a, b) => a + (b.tsSize ? b.duration : 0), 0);
 
-          stats.downloadedSize = m3u8Info.data.reduce((a, b) => a + (b.tsSize || 0), 0);
+          stats.downloadedSize = downloadedSize;
           stats.avgSpeed = (stats.downloadedSize / timeCost) * 1000;
           stats.avgSpeedDesc = `${formatByteSize(stats.avgSpeed)}/s`;
           // 如果当前速度小于平均速度，则更新为平均速度
@@ -437,8 +468,8 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
           stats.speedDesc = `${formatByteSize(stats.speed)}/s`;
           stats.progress = Math.floor((finished / m3u8Info.tsCount) * 100);
 
-          if (downloadedDuration) {
-            stats.remainingTime = (timeCost / downloadedDuration) * (m3u8Info.duration - stats.durationDownloaded);
+          if (stats.durationDownloaded) {
+            stats.remainingTime = (timeCost / stats.durationDownloaded) * (m3u8Info.duration - stats.durationDownloaded);
             if (stats.speed > stats.avgSpeed) stats.remainingTime = stats.remainingTime * (stats.avgSpeed / stats.speed);
             stats.remainingTime = Math.ceil(stats.remainingTime);
             stats.size = Math.round(stats.downloadedSize * (stats.duration / stats.durationDownloaded));
