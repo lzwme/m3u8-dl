@@ -399,14 +399,24 @@ After starting, visit `http://localhost:6600` in your browser to use WebUI.
 # Set port
 export DS_PORT=6600
 
-# Set access password
+# Set access password. Leave empty to disable auth — then never expose the port.
 export DS_SECRET=your-secret-token
+
+# Listen address. Default 127.0.0.1 (local only); use 0.0.0.0 for LAN access.
+export DS_HOST=0.0.0.0
+
+# Base directory, default ~/.m3u8-dl. Derives cache/, bin/ and log/ beneath it.
+export DS_BASE_DIR=/data/m3u8-dl
 
 # Set save directory
 export DS_SAVE_DIR=./downloads
 
-# Set cache directory
+# Set cache directory (segments, config.json, cache.json). Default $DS_BASE_DIR/cache
 export DS_CACHE_DIR=./cache
+
+# Set log directory. Default $DS_BASE_DIR/log
+export DS_LOG_DIR=./log
+export DS_LOG_RETENTION_DAYS=7
 
 # Set ffmpeg path
 export DS_FFMPEG_PATH=/usr/local/bin/ffmpeg
@@ -563,13 +573,19 @@ services:
     volumes:
       - ./downloads:/app/downloads
       - ./cache:/app/cache
+      - ./log:/app/log
     ports:
       - '6600:6600'
     environment:
       DS_PORT: '6600'
+      # Containers are meant for LAN access, so listen on all interfaces
+      DS_HOST: '0.0.0.0'
+      # Base directory; derives cache/, bin/ and log/ beneath it
+      DS_BASE_DIR: '/app'
       DS_SAVE_DIR: '/app/downloads'
       DS_CACHE_DIR: '/app/cache'
-      DS_SECRET: '' # Set access password
+      DS_LOG_DIR: '/app/log'
+      DS_SECRET: '' # Set access password. Empty means anyone can access it.
       DS_DEBUG: ''
       DS_FFMPEG_PATH: ''  # Leave empty to use ffmpeg from system PATH
       DS_LIMTE_FILE_ACCESS: '1' # No-op: access is limited to download/cache dirs

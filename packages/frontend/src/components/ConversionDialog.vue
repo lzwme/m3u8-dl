@@ -11,13 +11,56 @@
       <div class="dialog-body">
         <div>
           <label class="field-label" for="conv-input">{{ $t('conversion.inputPath') }}</label>
-          <input
-            id="conv-input"
-            v-model="inputPath"
-            class="field font-mono text-xs"
-            :placeholder="$t('conversion.inputPathPlaceholder')"
-          />
+          <div class="input-row">
+            <input
+              id="conv-input"
+              v-model="inputPath"
+              class="field font-mono text-xs"
+              :placeholder="$t('conversion.inputPathPlaceholder')"
+            />
+            <button type="button" class="btn btn-secondary" :disabled="browsing" @click="browse">
+              <AppIcon icon="fa-folder-open" />
+              {{ $t('conversion.browse') }}
+            </button>
+          </div>
           <p class="field-hint">{{ $t('conversion.inputPathHint') }}</p>
+        </div>
+
+        <!-- 目录浏览：只列出允许目录下的媒体文件 -->
+        <div v-if="browsing" class="browser">
+          <div class="browser-head">
+            <button type="button" class="btn btn-ghost btn-sm" :disabled="!canGoUp" @click="goUp">
+              <AppIcon icon="fa-level-up-alt" />
+            </button>
+            <span class="browser-path" :title="currentDir || '/'">{{ currentDir || '/' }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="browsing = false">
+              <AppIcon icon="fa-times" />
+            </button>
+          </div>
+          <div class="browser-list">
+            <p v-if="browserLoading" class="browser-empty">{{ $t('conversion.loading') }}</p>
+            <p v-else-if="!dirs.length && !files.length" class="browser-empty">{{ $t('conversion.emptyDir') }}</p>
+            <button
+              v-for="dir in dirs"
+              :key="`d-${dir}`"
+              type="button"
+              class="browser-item is-dir"
+              @click="enterDir(dir)"
+            >
+              <AppIcon icon="fa-folder" />
+              <span>{{ dir }}</span>
+            </button>
+            <button
+              v-for="file in files"
+              :key="`f-${file}`"
+              type="button"
+              class="browser-item"
+              @click="pickFile(file)"
+            >
+              <AppIcon icon="fa-file-video" />
+              <span>{{ file }}</span>
+            </button>
+          </div>
         </div>
 
         <div>
@@ -63,6 +106,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { get } from '@/utils/request';
+import { toast } from '@/utils/toast';
 import AppIcon from './AppIcon.vue';
 
 const props = defineProps<{
@@ -81,6 +126,56 @@ const inputPath = ref('');
 const outputType = ref<'video' | 'audio'>('video');
 const quality = ref('medium');
 const format = ref('mp4');
+
+// 目录浏览状态
+const browsing = ref(false);
+const browserLoading = ref(false);
+const currentDir = ref('');
+const dirs = ref<string[]>([]);
+const files = ref<string[]>([]);
+const rootPath = ref('');
+const canGoUp = computed(() => Boolean(currentDir.value));
+
+async function loadDir(dir: string) {
+  browserLoading.value = true;
+  try {
+    const result = await get<{ root: string; relativeDir: string; dirs: string[]; files: string[] }>(
+      `/api/conversions/sources?dir=${encodeURIComponent(dir)}`,
+    );
+    if (result.code === 0 && result.data) {
+      currentDir.value = result.data.relativeDir;
+      dirs.value = result.data.dirs;
+      files.value = result.data.files;
+      rootPath.value = result.data.root;
+    } else {
+      toast({ text: result.message || t('conversion.browseFailed'), type: 'error' });
+    }
+  } finally {
+    browserLoading.value = false;
+  }
+}
+
+async function browse() {
+  browsing.value = true;
+  await loadDir('');
+}
+
+async function enterDir(name: string) {
+  const next = currentDir.value ? `${currentDir.value}/${name}` : name;
+  await loadDir(next);
+}
+
+async function goUp() {
+  const parts = currentDir.value.split('/').filter(Boolean);
+  parts.pop();
+  await loadDir(parts.join('/'));
+}
+
+function pickFile(name: string) {
+  const dir = currentDir.value ? `${currentDir.value}/${name}` : name;
+  inputPath.value = `${rootPath.value}/${dir}`;
+  browsing.value = false;
+}
 
 const formats = computed(() => (outputType.value === 'video' ? props.options.videoFormats : props.options.audioFormats));
 
@@ -159,5 +254,85 @@ void t;
   margin-top: 4px;
   font-size: 11px;
   color: var(--ink-3);
+}
+
+.input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.input-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.browser {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.browser-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.browser-path {
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-list {
+  max-height: 200px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.browser-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.browser-item:hover {
+  background: var(--surface-1);
+}
+
+.browser-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browser-item.is-dir {
+  color: var(--brand);
+  font-weight: 500;
+}
+
+.browser-empty {
+  margin: 0;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--ink-3);
+  text-align: center;
 }
 </style>

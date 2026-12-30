@@ -399,14 +399,24 @@ m3u8dl server -p 8080 -t "your-secret-token"
 # 设置端口
 export DS_PORT=6600
 
-# 设置访问密码
+# 设置访问密码。留空则不鉴权，此时务必不要开放局域网访问
 export DS_SECRET=your-secret-token
 
-# 设置保存目录
+# 监听地址。默认 127.0.0.1 仅本机；局域网访问设为 0.0.0.0
+export DS_HOST=0.0.0.0
+
+# 统一基础目录，默认 ~/.m3u8-dl。其下派生 cache/、bin/、log/
+export DS_BASE_DIR=/data/m3u8-dl
+
+# 设置保存目录（下载成品）
 export DS_SAVE_DIR=./downloads
 
-# 设置缓存目录
+# 设置缓存目录（分片、config.json、cache.json），默认 $DS_BASE_DIR/cache
 export DS_CACHE_DIR=./cache
+
+# 设置日志目录，默认 $DS_BASE_DIR/log；日志保留天数见 DS_LOG_RETENTION_DAYS
+export DS_LOG_DIR=./log
+export DS_LOG_RETENTION_DAYS=7
 
 # 设置 ffmpeg 路径
 export DS_FFMPEG_PATH=/usr/local/bin/ffmpeg
@@ -562,13 +572,19 @@ services:
     volumes:
       - ./downloads:/app/downloads
       - ./cache:/app/cache
+      - ./log:/app/log
     ports:
       - '6600:6600'
     environment:
       DS_PORT: '6600'
+      # 容器内面向局域网访问，显式监听所有网卡
+      DS_HOST: '0.0.0.0'
+      # 统一基础目录，其下派生 cache/、bin/、log/
+      DS_BASE_DIR: '/app'
       DS_SAVE_DIR: '/app/downloads'
       DS_CACHE_DIR: '/app/cache'
-      DS_SECRET: '' # 设置访问密码
+      DS_LOG_DIR: '/app/log'
+      DS_SECRET: '' # 设置访问密码。留空则任何人都能访问，生产环境务必设置
       DS_DEBUG: ''
       DS_FFMPEG_PATH: ''  # 留空则使用系统 PATH 中的 ffmpeg
       DS_LIMTE_FILE_ACCESS: '1' # 已失效：文件访问默认限制在下载/缓存目录内

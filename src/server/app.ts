@@ -87,7 +87,12 @@ export interface ServerHandle {
 }
 
 /** 启动 HTTP 监听并挂载 WS。rebind 复用同一份逻辑。 */
-function listen(app: Express, host: string, port: number, onBound: (port: number) => void): Promise<{ server: import('node:http').Server; port: number }> {
+function listen(
+  app: Express,
+  host: string,
+  port: number,
+  onBound: (port: number) => void
+): Promise<{ server: import('node:http').Server; port: number }> {
   return new Promise((resolvePromise, reject) => {
     const server = app.listen(port, host, () => {
       const address = server.address();

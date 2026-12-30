@@ -4,13 +4,19 @@ services:
     volumes:
       - ./downloads:/app/downloads
       - ./cache:/app/cache
+      - ./log:/app/log
     ports:
       - '6600:6600'
     environment:
       DS_PORT: '6600'
+      # 容器内面向局域网访问，显式监听所有网卡
+      DS_HOST: '0.0.0.0'
+      # 统一基础目录，其下派生 cache/、bin/、log/
+      DS_BASE_DIR: '/app'
       DS_SAVE_DIR: '/app/downloads'
       DS_CACHE_DIR: '/app/cache'
-      DS_SECRET: '' # 设置访问密码
+      DS_LOG_DIR: '/app/log'
+      DS_SECRET: '' # 设置访问密码。留空则任何人都能访问，生产环境务必设置
       DS_DEBUG: ''
       DS_LIMTE_FILE_ACCESS: '1'
       DS_FFMPEG_PATH: ''

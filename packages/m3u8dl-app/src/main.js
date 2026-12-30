@@ -143,10 +143,12 @@ const T = {
       // ffmpeg 为可选组件：不随包发布，由用户在 WebUI 配置页按需下载，或依赖系统 PATH 中的 ffmpeg。
       // 安装路径为 ~/.m3u8-dl/bin/ffmpeg[.exe]，服务端的 ffmpeg 状态探测会自动识别，无需在此设置 DS_FFMPEG_PATH。
 
+      // 目录统一由 DS_BASE_DIR 派生（默认 ~/.m3u8-dl），与服务端保持一致
+      const baseDir = process.env.DS_BASE_DIR || path.resolve(userHome, '.m3u8-dl');
       const dlServer = new DLServer({
         port,
-        cacheDir: process.env.DS_CACHE_DIR || path.resolve(userHome, '.m3u8-dl/cache'),
-        configPath: path.resolve(userHome, '.m3u8-dl/config.json'),
+        cacheDir: process.env.DS_CACHE_DIR || path.resolve(baseDir, 'cache'),
+        configPath: process.env.DS_CONFIG_PATH || path.resolve(baseDir, 'cache/config.json'),
       });
 
       if (isDev) mainWindow.webContents.openDevTools();

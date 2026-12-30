@@ -1,11 +1,57 @@
+import { promises as fsPromises } from 'node:fs';
+import { extname, resolve } from 'node:path';
 import type { Express } from 'express';
 import { AUDIO_FORMATS, QUALITY_OPTIONS, VIDEO_FORMATS } from '../../lib/converter.js';
 import { t } from '../../lib/i18n.js';
+import { isWithinRoot } from '../../lib/safe-path.js';
+import { logger } from '../../lib/utils.js';
 import { getLangFromRequest } from '../app.js';
 import type { ConversionManager } from '../conversion-manager.js';
 
 export interface ConversionRouterOptions {
   conversionManager: ConversionManager;
+  /** 允许浏览的根目录（下载目录与缓存目录） */
+  getAllowedRoots: () => string[];
+}
+
+/** 转换中心只关心这些扩展名，目录浏览时过滤掉其它文件 */
+const MEDIA_EXTENSIONS = new Set(['.mp4', '.mkv', '.webm', '.mov', '.avi', '.ts', '.m4v', '.flv', '.mp3', '.aac', '.flac', '.wav', '.m4a', '.ogg']);
+
+/**
+ * 浏览允许目录内的子目录与媒体文件。
+ *
+ * 只读、只列不传内容，且严格限制在 saveDir / cacheDir 内。
+ */
+async function listConversionSources(roots: string[], relativeDir: string) {
+  for (const root of roots) {
+    if (!root) continue;
+    const target = relativeDir ? resolve(root, relativeDir) : resolve(root);
+    if (!isWithinRoot(root, target)) continue;
+    try {
+      const entries = await fsPromises.readdir(target, { withFileTypes: true });
+      const dirs: string[] = [];
+      const files: string[] = [];
+      for (const entry of entries) {
+        if (entry.name.startsWith('.')) continue;
+        if (entry.isDirectory()) {
+          dirs.push(entry.name);
+          continue;
+        }
+        if (entry.isFile() && MEDIA_EXTENSIONS.has(extname(entry.name).toLowerCase())) {
+          files.push(entry.name);
+        }
+      }
+      return {
+        root,
+        relativeDir: relativeDir || '',
+        dirs: dirs.sort((a, b) => a.localeCompare(b)),
+        files: files.sort((a, b) => a.localeCompare(b)),
+      };
+    } catch (error) {
+      logger.warn('[conversion] 浏览目录失败:', target, (error as Error)?.message || error);
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -18,6 +64,28 @@ export function registerConversionRouters(app: Express, options: ConversionRoute
 
   app.get('/api/conversions', (_req, res) => {
     res.json({ code: 0, data: conversionManager.list() });
+  });
+
+  /**
+   * 浏览可转换的输入文件。
+   *
+   * `dir` 是相对路径（空串表示根）。只返回目录名与媒体文件名，
+   * 不返回绝对路径以外的任何内容，也不读取文件内容。
+   */
+  app.get('/api/conversions/sources', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    const dir = String((req.query as { dir?: string }).dir || '').trim();
+    // 拒绝穿越：允许的根目录内才继续
+    if (dir.split(/[\\/]/).some(segment => segment === '..')) {
+      res.status(400).json({ code: 1, message: t('api.error.invalidUrl', lang) });
+      return;
+    }
+    const result = await listConversionSources(options.getAllowedRoots(), dir);
+    if (!result) {
+      res.status(404).json({ code: 1, message: t('api.error.notFound', lang) });
+      return;
+    }
+    res.json({ code: 0, data: result });
   });
 
   app.get('/api/conversions/options', (_req, res) => {

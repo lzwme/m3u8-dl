@@ -22,7 +22,14 @@ export interface BaseRouterOptions {
  * 这些值一旦随 `/api/config` 明文返回，任何能访问端口的人（或一次 XSS）
  * 都能拿走 Telegram bot token、webhook 地址与 aria2 密钥。
  */
-const SENSITIVE_KEYS = new Set(['notifyTelegramToken', 'notifyWebhookUrl', 'notifyBarkUrl', 'notifyFeishuUrl', 'notifyWecomUrl', 'aria2Secret']);
+const SENSITIVE_KEYS = new Set([
+  'notifyTelegramToken',
+  'notifyWebhookUrl',
+  'notifyBarkUrl',
+  'notifyFeishuUrl',
+  'notifyWecomUrl',
+  'aria2Secret',
+]);
 
 /**
  * 生成用于返回给前端的配置快照：敏感字段只回显是否有值。
