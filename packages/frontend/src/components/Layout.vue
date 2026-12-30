@@ -158,7 +158,7 @@ const allNavItems = computed(() => [
   ...(isNativeApp.value ? [{ key: 'web-browser', icon: 'fa-globe', label: t('layout.webBrowser'), fixed: false }] : []),
   { key: 'search', icon: 'fa-search', label: t('layout.search'), fixed: false },
   { key: 'subscriptions', icon: 'fa-rss', label: t('layout.subscriptions'), fixed: false },
-  { key: 'conversion', icon: 'fa-exchange', label: t('layout.conversion'), fixed: false },
+  { key: 'conversion', icon: 'fa-exchange-alt', label: t('layout.conversion'), fixed: false },
   { key: 'config', icon: 'fa-cog', label: t('layout.config'), fixed: true },
   { key: 'about', icon: 'fa-info-circle', label: t('layout.about'), fixed: false },
 ]);
