@@ -213,7 +213,23 @@ export interface ServerConfig {
   headers?: string;
   /** 代理模式。可选值：custom, system, disabled */
   proxyMode?: 'custom' | 'system' | 'disabled';
+  /**
+   * 服务监听地址。`127.0.0.1` 仅本机；`0.0.0.0` 允许局域网访问。
+   * 变更会重启 HTTP 监听（路由与中间件不变，下载任务不受影响）。
+   */
+  host?: string;
+  /**
+   * 敏感字段是否已在服务端配置。
+   *
+   * 明文凭据（通知 token、webhook、aria2 密钥）不再随 `/api/config` 下发，
+   * 前端据此显示「已配置」；保存时留空表示不修改。
+   */
+  sensitiveHasValue?: Record<string, boolean>;
+  /** 是否已设置访问密码。只回显布尔值，不下发明文 */
+  tokenConfigured?: boolean;
+  /** 代理地址（custom 模式生效） */
   proxyUrl?: string;
+  /** 不走代理的地址列表 */
   noProxy?: string;
   /** 侧栏中隐藏的导航项 key；下载管理、已完成、配置设置为固定项，不可隐藏 */
   sidebarHiddenItems?: string[];

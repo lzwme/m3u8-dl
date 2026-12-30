@@ -8,6 +8,36 @@ import type { ServerRuntimeConfig } from '../context.js';
 export interface BaseRouterOptions {
   cfg: ServerRuntimeConfig;
   saveConfig: (config: M3u8DLOptions & { cacheRetentionDays?: number }) => Promise<void>;
+  /** 当前监听地址 */
+  getHost: () => string;
+  /** 切换监听地址并重启 HTTP 服务；返回实际端口 */
+  rebindHost: (host: string) => Promise<number>;
+  /** 当前是否配置了访问密码（只用于回显布尔值） */
+  getToken?: () => string | undefined;
+}
+
+/**
+ * 需要脱敏的配置字段。
+ *
+ * 这些值一旦随 `/api/config` 明文返回，任何能访问端口的人（或一次 XSS）
+ * 都能拿走 Telegram bot token、webhook 地址与 aria2 密钥。
+ */
+const SENSITIVE_KEYS = new Set(['notifyTelegramToken', 'notifyWebhookUrl', 'notifyBarkUrl', 'notifyFeishuUrl', 'notifyWecomUrl', 'aria2Secret']);
+
+/**
+ * 生成用于返回给前端的配置快照：敏感字段只回显是否有值。
+ *
+ * 前端据此显示「已配置」而不是明文；保存时若该字段为空串则保留原值。
+ */
+function redactConfig(cfg: ServerRuntimeConfig) {
+  const data: Record<string, unknown> = { ...cfg.dlOptions, ...cfg.webOptions, headers: headersToText(cfg.dlOptions.headers) };
+  const hasValue: Record<string, boolean> = {};
+  for (const key of SENSITIVE_KEYS) {
+    const value = data[key];
+    hasValue[key] = typeof value === 'string' ? Boolean(value.trim()) : Boolean(value);
+    data[key] = '';
+  }
+  return { data, hasValue };
 }
 
 /** 健康检查与服务端配置 */
@@ -21,9 +51,15 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
   app.post('/api/config', async (req, res) => {
     const lang = getLangFromRequest(req);
     try {
-      const config = req.body as M3u8DLOptions & { cacheRetentionDays?: number };
+      const body = req.body as M3u8DLOptions & { cacheRetentionDays?: number };
+      // 敏感字段传空串表示「不修改」，保留服务端已有值
+      for (const key of SENSITIVE_KEYS) {
+        if (key in body && !(body as Record<string, unknown>)[key]) {
+          delete (body as Record<string, unknown>)[key];
+        }
+      }
       // 必须等待保存完成，否则保存失败（如 ffmpeg 路径不存在）时前端仍会收到成功提示
-      await saveConfig(config);
+      await saveConfig(body);
       res.json({ message: t('api.success.configUpdated', lang), code: 0 });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : t('api.error.configSaveFailed', lang);
@@ -33,6 +69,39 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
   });
 
   app.get('/api/config', (_req, res) => {
-    res.json({ code: 0, data: { ...cfg.dlOptions, ...cfg.webOptions, headers: headersToText(cfg.dlOptions.headers) } });
+    const { data, hasValue } = redactConfig(cfg);
+    res.json({
+      code: 0,
+      data: {
+        ...data,
+        host: options.getHost(),
+        sensitiveHasValue: hasValue,
+        // 只回显是否设置了访问密码，不回显明文
+        tokenConfigured: Boolean(options.getToken?.()),
+      },
+    });
+  });
+
+  /**
+   * 切换监听地址。
+   *
+   * 默认只监听 127.0.0.1；开启「局域网访问」时改为 0.0.0.0。
+   * 变更会重启 HTTP 监听（路由与中间件不变），正在下载的任务不受影响。
+   */
+  app.post('/api/host', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    const host = String((req.body as { host?: string })?.host || '').trim();
+    const allowed = ['127.0.0.1', '0.0.0.0', '::1', '::'];
+    if (!allowed.includes(host)) {
+      res.status(400).json({ message: t('api.error.invalidHost', lang), code: 1 });
+      return;
+    }
+    try {
+      const port = await options.rebindHost(host);
+      res.json({ code: 0, data: { host, port }, message: t('api.success.hostUpdated', lang) });
+    } catch (error) {
+      logger.error('[rebindHost]', (error as Error)?.message || error);
+      res.status(500).json({ message: t('api.error.hostRebindFailed', lang), code: 1 });
+    }
   });
 }

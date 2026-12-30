@@ -42,6 +42,18 @@
           <form @submit.prevent="handleUpdateConfig" class="space-y-6">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
+                <label class="field-label">{{ $t('config.host') }}</label>
+                <select v-model="host" class="field" @change="applyHost">
+                  <option value="127.0.0.1">{{ $t('config.hostLocal') }}</option>
+                  <option value="0.0.0.0">{{ $t('config.hostLan') }}</option>
+                </select>
+                <p class="field-hint">
+                  {{ $t('config.hostHint') }}
+                  <span v-if="host === '0.0.0.0' && !hasToken" class="text-amber-600">{{ $t('config.hostNoTokenWarning') }}</span>
+                </p>
+              </div>
+
+              <div>
                 <label class="field-label">{{ $t('config.threadNum') }}</label>
                 <input v-model.number="configStore.config.threadNum" type="number" min="0" max="16"
                   class="field" :placeholder="$t('config.threadNumPlaceholder')" />
@@ -88,9 +100,14 @@
                   <p class="field-hint">{{ $t('config.aria2RpcUrlHint') }}</p>
                 </div>
                 <div>
-                  <label class="field-label">{{ $t('config.aria2Secret') }}</label>
+                  <label class="field-label">
+                    {{ $t('config.aria2Secret') }}
+                    <span v-if="isSensitiveConfigured('aria2Secret')" class="configured-badge">
+                      {{ $t('config.configured') }}
+                    </span>
+                  </label>
                   <input v-model="configStore.config.aria2Secret" type="password" class="field font-mono text-xs"
-                    :placeholder="$t('config.aria2SecretPlaceholder')" />
+                    :placeholder="isSensitiveConfigured('aria2Secret') ? $t('config.leaveBlankToKeep') : $t('config.aria2SecretPlaceholder')" />
                 </div>
               </template>
 
@@ -344,34 +361,49 @@
                 </select>
               </div>
               <div v-if="configStore.config.notifyType === 'webhook'" class="md:col-span-2">
-                <label class="field-label">{{ $t('config.notification.webhookUrl') }}</label>
+                <label class="field-label">
+                  {{ $t('config.notification.webhookUrl') }}
+                  <span v-if="isSensitiveConfigured('notifyWebhookUrl')" class="configured-badge">{{ $t('config.configured') }}</span>
+                </label>
                 <input v-model="configStore.config.notifyWebhookUrl" type="url" class="field font-mono text-xs"
-                  :placeholder="$t('config.notification.webhookPlaceholder')" />
+                  :placeholder="isSensitiveConfigured('notifyWebhookUrl') ? $t('config.leaveBlankToKeep') : $t('config.notification.webhookPlaceholder')" />
                 <p class="field-hint">{{ $t('config.notification.webhookHint') }}</p>
               </div>
               <div v-if="configStore.config.notifyType === 'bark'" class="md:col-span-2">
-                <label class="field-label">{{ $t('config.notification.barkUrl') }}</label>
+                <label class="field-label">
+                  {{ $t('config.notification.barkUrl') }}
+                  <span v-if="isSensitiveConfigured('notifyBarkUrl')" class="configured-badge">{{ $t('config.configured') }}</span>
+                </label>
                 <input v-model="configStore.config.notifyBarkUrl" type="url" class="field font-mono text-xs"
-                  :placeholder="$t('config.notification.barkPlaceholder')" />
+                  :placeholder="isSensitiveConfigured('notifyBarkUrl') ? $t('config.leaveBlankToKeep') : $t('config.notification.barkPlaceholder')" />
                 <p class="field-hint">{{ $t('config.notification.barkHint') }}</p>
               </div>
               <div v-if="configStore.config.notifyType === 'feishu'" class="md:col-span-2">
-                <label class="field-label">{{ $t('config.notification.feishuUrl') }}</label>
+                <label class="field-label">
+                  {{ $t('config.notification.feishuUrl') }}
+                  <span v-if="isSensitiveConfigured('notifyFeishuUrl')" class="configured-badge">{{ $t('config.configured') }}</span>
+                </label>
                 <input v-model="configStore.config.notifyFeishuUrl" type="url" class="field font-mono text-xs"
-                  :placeholder="$t('config.notification.feishuPlaceholder')" />
+                  :placeholder="isSensitiveConfigured('notifyFeishuUrl') ? $t('config.leaveBlankToKeep') : $t('config.notification.feishuPlaceholder')" />
                 <p class="field-hint">{{ $t('config.notification.feishuHint') }}</p>
               </div>
               <div v-if="configStore.config.notifyType === 'wecom'" class="md:col-span-2">
-                <label class="field-label">{{ $t('config.notification.wecomUrl') }}</label>
+                <label class="field-label">
+                  {{ $t('config.notification.wecomUrl') }}
+                  <span v-if="isSensitiveConfigured('notifyWecomUrl')" class="configured-badge">{{ $t('config.configured') }}</span>
+                </label>
                 <input v-model="configStore.config.notifyWecomUrl" type="url" class="field font-mono text-xs"
-                  :placeholder="$t('config.notification.wecomPlaceholder')" />
+                  :placeholder="isSensitiveConfigured('notifyWecomUrl') ? $t('config.leaveBlankToKeep') : $t('config.notification.wecomPlaceholder')" />
                 <p class="field-hint">{{ $t('config.notification.wecomHint') }}</p>
               </div>
               <template v-if="configStore.config.notifyType === 'telegram'">
                 <div>
-                  <label class="field-label">{{ $t('config.notification.telegramToken') }}</label>
+                  <label class="field-label">
+                    {{ $t('config.notification.telegramToken') }}
+                    <span v-if="isSensitiveConfigured('notifyTelegramToken')" class="configured-badge">{{ $t('config.configured') }}</span>
+                  </label>
                   <input v-model="configStore.config.notifyTelegramToken" type="password" class="field font-mono text-xs"
-                    :placeholder="$t('config.notification.telegramTokenPlaceholder')" />
+                    :placeholder="isSensitiveConfigured('notifyTelegramToken') ? $t('config.leaveBlankToKeep') : $t('config.notification.telegramTokenPlaceholder')" />
                 </div>
                 <div>
                   <label class="field-label">{{ $t('config.notification.telegramChatId') }}</label>
@@ -601,7 +633,26 @@ const { t } = useI18n();
 const configStore = useConfigStore();
 const ffmpegStore = useFfmpegStore();
 const token = ref(configStore.token || '');
+/** 监听地址：改动后立即生效（服务端重启 HTTP 监听） */
+const host = ref(configStore.config.host || '127.0.0.1');
 const testingNotification = ref(false);
+
+/** 当前是否设置了访问密码；未设置却开放局域网时给出提示 */
+const hasToken = computed(() => Boolean(configStore.config.tokenConfigured));
+
+/** 敏感字段是否已在服务端配置（明文不下发，只回显布尔值） */
+function isSensitiveConfigured(key: string): boolean {
+  return Boolean(configStore.config.sensitiveHasValue?.[key]);
+}
+
+async function applyHost() {
+  const result = await post<{ host: string; port: number }>('/api/host', { host: host.value });
+  if (result.code === 0) {
+    toast({ text: t('config.hostApplied', { host: result.data?.host }), type: 'success' });
+    return;
+  }
+  toast({ text: result.message || t('config.hostApplyFailed'), type: 'error' });
+}
 const ytDlpStatus = ref<YtDlpStatus>({ available: false, version: '', path: 'yt-dlp' });
 const storageUsage = ref<StorageUsage | null>(null);
 const storageLoading = ref(false);
@@ -1035,6 +1086,18 @@ async function handleUpdateLocalConfig() {
 </script>
 
 <style scoped>
+/* 「已配置」标记：明文凭据不下发，只提示存在 */
+.configured-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, var(--status-success-text) 14%, transparent);
+  color: var(--status-success-text);
+  font-size: 10px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
 .config-tabs {
   display: flex;
   gap: 4px;

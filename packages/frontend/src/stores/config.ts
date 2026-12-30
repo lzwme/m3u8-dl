@@ -38,6 +38,12 @@ export const useConfigStore = defineStore('config', () => {
     noProxy: '', // NO_PROXY 默认值
     // 侧栏中隐藏的导航项 key
     sidebarHiddenItems: [],
+    // 服务监听地址：127.0.0.1 仅本机，0.0.0.0 局域网
+    host: '127.0.0.1',
+    // 是否已设置访问密码（只回显布尔值）
+    tokenConfigured: false,
+    // 敏感字段是否已在服务端配置（明文不下发，只回显布尔值）
+    sensitiveHasValue: {},
   });
 
   const token = ref<string>('');
