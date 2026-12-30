@@ -19,7 +19,7 @@
 
 ### Monorepo
 
-根包是核心 SDK + CLI（`main: cjs/index.js`，bin `m3u8dl`）。`packages/*`：`frontend`（Vue 3 SPA）、`m3u8-capture`（油猴脚本，IIFE 单文件）、`portal`（落地页 SPA）、`m3u8dl-app`（Electron）、`ai-agent`（仅 skills 文档，无构建产物）。
+根包是核心 SDK + CLI（`main: cjs/index.js`，bin `m3u8dl`）。`packages/*`：`frontend`（Vue 3 SPA）、`m3u8-capture`（油猴脚本，IIFE 单文件）、`portal`（落地页 SPA）、`m3u8dl-app`（Electron）。根 `skills/` 为随 npm 包发布的 Agent Skill 文档（无构建产物）。
 
 关键约定：**根 `client/` 同时是前端产物目录和后端 Express 静态目录**，所以 `build:frontend` 之后后端才服务到新 UI。
 

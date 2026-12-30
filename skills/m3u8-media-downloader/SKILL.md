@@ -198,4 +198,4 @@ await m3u8BatchDownload(['name1$url1', 'name2$url2'], { saveDir: './downloads' }
 
 ## LINKS
 
-- source: https://github.com/lzwme/m3u8-dl/tree/main/packages/ai-agent/skills/m3u8-media-downloader
+- source: https://github.com/lzwme/m3u8-dl/tree/main/skills/m3u8-media-downloader
