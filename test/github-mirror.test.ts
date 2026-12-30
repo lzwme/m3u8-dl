@@ -24,18 +24,12 @@ describe('github-mirror', () => {
 
     it('纯代理前缀：拼完整 GitHub 地址且斜杠不丢失', () => {
       const r = getCustomMirrorSource('https://gh-proxy.org/', YTDLP);
-      assert.equal(
-        r?.url,
-        'https://gh-proxy.org/https://github.com/yt-dlp/yt-dlp/releases/download/{release}/{asset}'
-      );
+      assert.equal(r?.url, 'https://gh-proxy.org/https://github.com/yt-dlp/yt-dlp/releases/download/{release}/{asset}');
     });
 
     it('含 github.com 的镜像根：只拼仓库路径', () => {
       const r = getCustomMirrorSource('https://gh-proxy.org/https://github.com', YTDLP);
-      assert.equal(
-        r?.url,
-        'https://gh-proxy.org/https://github.com/yt-dlp/yt-dlp/releases/download/{release}/{asset}'
-      );
+      assert.equal(r?.url, 'https://gh-proxy.org/https://github.com/yt-dlp/yt-dlp/releases/download/{release}/{asset}');
     });
 
     it('完整发布目录：只拼版本与资产', () => {
@@ -53,10 +47,7 @@ describe('github-mirror', () => {
         repoPath: 'eugeneware/ffmpeg-static',
         assetPlaceholder: '{filename}',
       });
-      assert.equal(
-        r?.url,
-        'https://gh-proxy.org/https://github.com/eugeneware/ffmpeg-static/releases/download/{release}/{filename}'
-      );
+      assert.equal(r?.url, 'https://gh-proxy.org/https://github.com/eugeneware/ffmpeg-static/releases/download/{release}/{filename}');
     });
   });
 

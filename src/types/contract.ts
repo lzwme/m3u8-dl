@@ -177,7 +177,22 @@ export interface ServerConfig {
   convert: boolean;
   /** 允许合并已有分片的失败比例（0-1），0 表示必须全部分片成功才合并 */
   maxFailedRatio?: number;
-  /** 自定义 ffmpeg 国内加速前缀，用于拼接 ffmpeg-static 官方下载地址 */
+  /**
+   * 通用 GitHub 下载加速前缀。
+   *
+   * 作用于所有从 GitHub 下载的资源（ffmpeg、yt-dlp 等）。
+   *
+   * 两种取值：
+   * - 内置镜像 id（如 `gh-proxy`），见 `GET /api/github-mirrors`
+   * - 用户自定义的完整前缀；三者写法均可：代理域名前缀 / 含 github.com 的镜像根 / 完整发布目录
+   *
+   * 空串表示直连 GitHub。
+   */
+  githubMirrorPrefix?: string;
+  /**
+   * @deprecated 已合并为 `githubMirrorPrefix`，读取时优先用新字段。
+   * 保留仅为兼容旧版本写入的 config.json。
+   */
   ffmpegMirrorPrefix?: string;
   showPreview: boolean;
   showLocalPlay: boolean;
@@ -347,12 +362,6 @@ export interface CollectionDetail {
   episodes: CollectionEpisode[];
 }
 
-export interface YtDlpStatus {
-  available: boolean;
-  version: string;
-  path: string;
-}
-
 /** ffmpeg 下载源 */
 export interface FfmpegSource {
   id: string;
@@ -427,6 +436,19 @@ export interface YtDlpStatus {
   managedUpdatable: boolean;
   /** 远端最新版本；查询失败时为空串 */
   latestVersion?: string;
+  /**
+   * 探测是否已完成。
+   *
+   * `available: false` 同时表示「确定未安装」和「还没探测完」，
+   * 仅看 available 会把「检测中/检测失败」误报为「未安装」。
+   * 前端应据 `probeState` 区分展示：
+   * - `pending`：尚未开始或正在进行，不可断言未安装
+   * - `failed`：探测过程本身出错（超时/异常），结果不可信
+   * - `done`：探测完成，此时 `available` 才是结论
+   */
+  probeState?: 'pending' | 'done' | 'failed';
+  /** 探测失败时的原因，供 UI 展示 */
+  probeError?: string;
 }
 
 /** yt-dlp 下载进度 */

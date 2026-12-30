@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, promises as fsPromises, renameSync } from 'node:fs';
+import { createWriteStream, existsSync, promises as fsPromises, renameSync, statSync } from 'node:fs';
 import { arch as osArch, platform as osPlatform } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -105,7 +105,12 @@ export function getManagedYtDlpPath(cacheDir?: string): string {
  */
 const YTDLP_PROBE_TIMEOUT = 20_000;
 
-/** 执行 `<bin> --version`；不可用时返回空串。 */
+/** 执行 `<bin> --version`（同步）。
+ *
+ * 仅用于一次性校验（如用户手动填入的路径），不要放在请求链路上：
+ * yt-dlp 是 PyInstaller 打包，启动约 7–8 秒，且 `execFileSync` 会阻塞事件循环。
+ * 需要探测状态请用 `getYtDlpVersionAsync` + `probeYtDlpStatus`。
+ */
 export function getYtDlpVersion(bin: string): string {
   if (!bin) return '';
   try {
@@ -118,6 +123,57 @@ export function getYtDlpVersion(bin: string): string {
   } catch {
     return '';
   }
+}
+
+/**
+ * 单次版本探测的结果。
+ *
+ * `version` 为空时，`reason` 区分「文件不在/不可执行」与「探测本身失败」：
+ * 前者是确定未安装，后者（超时、权限、缓冲区溢出等）不能当成结论。
+ */
+export interface VersionProbeResult {
+  version: string;
+  /** ok：拿到版本；missing：文件不存在；failed：探测过程出错 */
+  state: 'ok' | 'missing' | 'failed';
+  error?: string;
+}
+
+/** 异步执行 `<bin> --version`，不阻塞事件循环。 */
+export function probeYtDlpVersionAsync(bin: string): Promise<VersionProbeResult> {
+  if (!bin) return Promise.resolve({ version: '', state: 'missing' });
+  return new Promise(resolvePromise => {
+    execFile(
+      bin,
+      ['--version'],
+      { encoding: 'utf8', timeout: YTDLP_PROBE_TIMEOUT, windowsHide: true, maxBuffer: 1024 * 1024 },
+      (error, stdout) => {
+        if (error) {
+          const code = (error as NodeJS.ErrnoException).code;
+          // ENOENT：文件不存在，等同于未安装
+          if (code === 'ENOENT') {
+            resolvePromise({ version: '', state: 'missing' });
+            return;
+          }
+          // 错误信息会直接展示给用户：超时单独说明，其余统一为「启动失败 + 退出信息」
+          const exitInfo = (error as { code?: string | number }).code;
+          const message = error.killed
+            ? `探测超时（${YTDLP_PROBE_TIMEOUT / 1000}s）`
+            : exitInfo !== undefined
+              ? `执行失败（退出码 ${exitInfo}）`
+              : '执行失败';
+          resolvePromise({ version: '', state: 'failed', error: message });
+          return;
+        }
+        const version = String(stdout).trim().split(/\r?\n/)[0] || '';
+        resolvePromise(version ? { version, state: 'ok' } : { version: '', state: 'failed', error: '未输出版本号' });
+      },
+    );
+  });
+}
+
+/** 兼容旧调用：只取版本字符串，丢失失败原因（新代码请用 probeYtDlpVersionAsync）。 */
+export function getYtDlpVersionAsync(bin: string): Promise<string> {
+  return probeYtDlpVersionAsync(bin).then(result => result.version);
 }
 
 function resolveCommandPath(bin: string): string {
@@ -135,20 +191,94 @@ function resolveCommandPath(bin: string): string {
   }
 }
 
+/** 版本探测结果缓存：key 为可执行文件路径 + 文件 mtime。
+ *
+ * yt-dlp 启动约 7–8 秒，不能每次请求都 fork 一次。
+ * 用 mtime 而非固定 TTL：用户更新二进制后能立即感知，期间又不重复探测。
+ */
+interface ProbeCacheEntry {
+  mtimeMs: number;
+  version: string;
+}
+
+const versionCache = new Map<string, ProbeCacheEntry>();
+
+/** 取文件 mtime；不存在或不可读时返回 -1（与「文件缺失」区分开）。 */
+function getFileSizeKey(path: string): number {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return -1;
+  }
+}
+
+/** 清除版本缓存；不传路径时清除全部（安装、更新、修改配置后调用）。 */
+export function clearYtDlpProbeCache(path?: string): void {
+  if (path) versionCache.delete(path);
+  else versionCache.clear();
+}
+
+/**
+ * 异步探测并缓存版本。
+ *
+ * 同一进程内并发请求会共享同一个 Promise，避免重复 fork。
+ * 失败结果**不缓存**：探测失败可能是暂时的（超时、瞬时资源不足），
+ * 缓存会让 UI 长期显示错误的「未安装」。
+ */
+const inflight = new Map<string, Promise<VersionProbeResult>>();
+
+export function probeYtDlpVersion(bin: string): Promise<VersionProbeResult> {
+  if (!bin) return Promise.resolve({ version: '', state: 'missing' });
+
+  const mtime = getFileSizeKey(bin);
+  const cached = versionCache.get(bin);
+  if (cached && mtime >= 0 && cached.mtimeMs === mtime) {
+    return Promise.resolve({ version: cached.version, state: 'ok' });
+  }
+
+  const running = inflight.get(bin);
+  if (running) return running;
+
+  const task = probeYtDlpVersionAsync(bin)
+    .then(result => {
+      // 只有成功结果才落缓存；mtime 以探测结束时的为准，避免探测期间文件被替换
+      if (result.state === 'ok') versionCache.set(bin, { mtimeMs: getFileSizeKey(bin), version: result.version });
+      return result;
+    })
+    .finally(() => {
+      inflight.delete(bin);
+    });
+
+  inflight.set(bin, task);
+  return task;
+}
+
+interface ProbeCandidate {
+  path: string;
+  source: YtDlpStatus['source'];
+}
+
+/** 按优先级构造候选路径：configured → managed → system。 */
+function buildCandidates(configuredPath: string, managedPath: string): ProbeCandidate[] {
+  const candidates: ProbeCandidate[] = [];
+  if (configuredPath?.trim()) candidates.push({ path: configuredPath.trim(), source: 'configured' });
+  if (managedPath !== configuredPath?.trim()) candidates.push({ path: managedPath, source: 'managed' });
+  candidates.push({ path: 'yt-dlp', source: 'system' });
+  return candidates;
+}
+
 /**
  * 检测 yt-dlp：configured → managed → system。
  *
  * managed 这一层是为了让「用户手动把 yt-dlp 放进 `<baseDir>/bin`」开箱即用，
  * 无需改配置或设环境变量。
+ *
+ * 同步版本会 fork 子进程（yt-dlp 启动需数秒），请优先使用 `probeYtDlpStatus`。
  */
 export function getYtDlpStatus(configuredPath: string, cacheDir?: string): YtDlpStatus {
   const managedPath = getManagedYtDlpPath(cacheDir);
   const build = getYtDlpBuild();
-  const candidates: Array<{ path: string; source: YtDlpStatus['source'] }> = [];
-
-  if (configuredPath?.trim()) candidates.push({ path: configuredPath.trim(), source: 'configured' });
-  if (managedPath !== configuredPath?.trim()) candidates.push({ path: managedPath, source: 'managed' });
-  candidates.push({ path: 'yt-dlp', source: 'system' });
+  const candidates = buildCandidates(configuredPath, managedPath);
 
   for (const item of candidates) {
     if (item.source !== 'system' && !existsSync(item.path)) continue;
@@ -177,6 +307,61 @@ export function getYtDlpStatus(configuredPath: string, cacheDir?: string): YtDlp
     managedExists: existsSync(managedPath),
     managedUpdatable: Boolean(build),
     platformSupported: Boolean(build),
+    // 同步版不做细粒度失败区分，但至少标明「探测已结束」
+    probeState: 'done',
+  };
+}
+
+/**
+ * 异步版本，不阻塞事件循环，并复用版本缓存。
+ *
+ * 请求链路上应始终使用这个版本。
+ *
+ * 只有当「所有候选路径都确定不存在」时，`probeState` 才是 `done`；
+ * 只要有一个候选路径探测失败（超时/异常）且没有其他路径成功，
+ * 结果就是 `failed`——此时不能断言用户未安装。
+ */
+export async function probeYtDlpStatus(configuredPath: string, cacheDir?: string): Promise<YtDlpStatus> {
+  const managedPath = getManagedYtDlpPath(cacheDir);
+  const build = getYtDlpBuild();
+  const candidates = buildCandidates(configuredPath, managedPath);
+
+  const base = {
+    managedPath,
+    managedExists: existsSync(managedPath),
+    managedUpdatable: Boolean(build),
+    platformSupported: Boolean(build),
+  };
+
+  const failures: string[] = [];
+
+  for (const item of candidates) {
+    if (item.source !== 'system' && !existsSync(item.path)) continue;
+    const resolvedPath = item.source === 'system' ? resolveCommandPath(item.path) : item.path;
+    const result = await probeYtDlpVersion(resolvedPath);
+
+    if (result.state === 'ok') {
+      return {
+        ...base,
+        available: true,
+        version: result.version,
+        path: resolvedPath,
+        source: item.source,
+        probeState: 'done',
+      };
+    }
+    // 探测失败与「确定不存在」要分开：前者说明结果不可信
+    if (result.state === 'failed') failures.push(`${resolvedPath}: ${result.error || '探测失败'}`);
+  }
+
+  return {
+    ...base,
+    available: false,
+    version: '',
+    path: '',
+    source: 'none',
+    probeState: failures.length ? 'failed' : 'done',
+    probeError: failures.length ? failures.join('; ') : undefined,
   };
 }
 

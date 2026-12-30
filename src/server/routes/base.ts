@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import { GH_PROXY_MIRRORS } from '../../lib/github-mirror.js';
 import { t } from '../../lib/i18n.js';
 import { headersToText, logger } from '../../lib/utils.js';
 import type { M3u8DLOptions } from '../../types/m3u8.js';
@@ -75,6 +76,11 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
       logger.error('[saveConfig]', errorMessage);
       res.status(400).json({ message: errorMessage, code: 1 });
     }
+  });
+
+  /** 内置的 GitHub 加速镜像清单，供设置页以下拉形式呈现 */
+  app.get('/api/github-mirrors', (_req, res) => {
+    res.json({ code: 0, data: GH_PROXY_MIRRORS });
   });
 
   app.get('/api/config', (_req, res) => {

@@ -5,6 +5,7 @@ import { cyan, gray, red } from 'console-log-colors';
 import type { Express } from 'express';
 import type { WebSocketServer } from 'ws';
 import { getCacheDir, getDirSummary, resolveServerConfigPath } from '../lib/base-dir.js';
+import { GH_PROXY_MIRRORS } from '../lib/github-mirror.js';
 import { fileDownload } from '../lib/file-download.js';
 import { formatOptions } from '../lib/format-options.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
@@ -125,7 +126,8 @@ export class DLServer {
       /** 是否显示边下边播按钮 */
       showLocalPlay: true,
       /** 自定义国内加速前缀，用于拼接 ffmpeg-static 官方下载地址 */
-      ffmpegMirrorPrefix: process.env.DS_FFMPEG_MIRROR_PREFIX || '',
+      // 通用 GitHub 加速前缀；旧字段由 saveConfig 读取时迁移
+      githubMirrorPrefix: process.env.DS_GITHUB_MIRROR_PREFIX || process.env.DS_FFMPEG_MIRROR_PREFIX || '',
       /** 任务完成/失败通知 */
       notifyType: (process.env.DS_NOTIFY_TYPE || '') as ServerConfig['notifyType'],
       notifyEvents: (process.env.DS_NOTIFY_EVENTS || 'all') as ServerConfig['notifyEvents'],
@@ -190,7 +192,7 @@ export class DLServer {
     this.ffmpegManager = new FfmpegManager({
       cacheDir: opts.cacheDir,
       getConfiguredPath: () => this.cfg.dlOptions.ffmpegPath || '',
-      getMirrorPrefix: () => this.cfg.webOptions.ffmpegMirrorPrefix || '',
+      getMirrorPrefix: () => this.resolveMirrorPrefix(),
       onInstalled: async path => {
         await this.saveConfig({ ffmpegPath: path } as M3u8DLOptions);
       },
@@ -200,7 +202,7 @@ export class DLServer {
     this.ytDlpManager = new YtDlpManager({
       cacheDir: opts.cacheDir,
       getConfiguredPath: () => this.cfg.dlOptions.ytDlpPath || '',
-      getMirrorPrefix: () => this.cfg.webOptions.ffmpegMirrorPrefix || '',
+      getMirrorPrefix: () => this.resolveMirrorPrefix(),
       onInstalled: async path => {
         await this.saveConfig({ ytDlpPath: path } as M3u8DLOptions);
         // 安装后解析器必须立刻用新路径，否则仍会走旧缓存
@@ -339,6 +341,20 @@ export class DLServer {
       logger.error('Load config failed:', error);
     }
   }
+  /**
+   * 取当前生效的 GitHub 下载加速前缀。
+   *
+   * 优先 `githubMirrorPrefix`（新字段），回退旧字段 `ffmpegMirrorPrefix`，
+   * 保证升级后旧配置仍然生效。
+   */
+  private resolveMirrorPrefix(): string {
+    const raw = (this.cfg.webOptions.githubMirrorPrefix || this.cfg.webOptions.ffmpegMirrorPrefix || '').trim();
+    if (!raw) return '';
+    // 前端可存内置镜像 id，也可存自定义前缀；服务端统一解析成实际前缀
+    const preset = GH_PROXY_MIRRORS.find(mirror => mirror.id === raw);
+    return preset ? preset.prefix : raw;
+  }
+
   async saveConfig(config: M3u8DLOptions & { cacheRetentionDays?: number }, configPath?: string) {
     if (!configPath) configPath = this.options.configPath;
 
@@ -379,6 +395,13 @@ export class DLServer {
       if (key === 'ytDlpPath') {
         const ytDlpPath = typeof value === 'string' ? value.trim() : '';
         this.cfg.dlOptions.ytDlpPath = ytDlpPath || undefined;
+        continue;
+      }
+      // 通用加速前缀：写入新字段并清除旧的 ffmpeg 专用字段，避免两处值不一致
+      if (key === 'githubMirrorPrefix') {
+        const prefix = typeof value === 'string' ? value.trim() : '';
+        this.cfg.webOptions.githubMirrorPrefix = prefix;
+        this.cfg.webOptions.ffmpegMirrorPrefix = '';
         continue;
       }
       // 用固定白名单而非 `key in this.cfg.xxx`：后者会把默认对象里尚未赋值的合法可选字段（如 convert/delCache）误拒

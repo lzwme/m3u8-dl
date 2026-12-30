@@ -10,8 +10,8 @@ import type { FfmpegLatestRelease, FfmpegProgress, FfmpegSource, FfmpegStatus } 
 import { getBinDir } from './base-dir.js';
 import {
   GH_PROXY_MIRRORS as GH_PROXY_MIRRORS_BASE,
-  getCustomMirrorSource as getGithubCustomMirrorSource,
   type GithubMirrorPrefix,
+  getCustomMirrorSource as getGithubCustomMirrorSource,
 } from './github-mirror.js';
 import { isOkStatus, logger, request } from './utils.js';
 

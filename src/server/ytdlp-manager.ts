@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { getCustomMirrorSource, resolveDownloadSources } from '../lib/github-mirror.js';
-import { YTDLP_REPO_PATH } from '../lib/ytdlp-manager.js';
 import { t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
 import {
+  clearYtDlpProbeCache,
   downloadYtDlp,
   getLatestYtDlpTag,
   getManagedYtDlpDir,
@@ -11,8 +11,9 @@ import {
   getYtDlpBuild,
   getYtDlpSha256,
   getYtDlpSources,
-  getYtDlpStatus,
   getYtDlpVersion,
+  probeYtDlpStatus,
+  YTDLP_REPO_PATH,
 } from '../lib/ytdlp-manager.js';
 import type { YtDlpProgress, YtDlpSource, YtDlpStatus } from '../types/contract.js';
 
@@ -49,14 +50,61 @@ export class YtDlpManager {
 
   constructor(private options: YtDlpManagerOptions) {}
 
-  get status(): YtDlpStatus {
-    const status = getYtDlpStatus(this.options.getConfiguredPath(), this.options.cacheDir);
-    const build = getYtDlpBuild();
+  /** 同步状态：仅在内部已有快照时使用，避免 fork 子进程阻塞事件循环。 */
+  private cachedStatus: YtDlpStatus | null = null;
+
+  /** 仅在尚无快照时探测一次。供需要在请求链路上读状态的方法前置调用。 */
+  async ensureStatus(): Promise<YtDlpStatus> {
+    if (this.cachedStatus && this.cachedStatus.probeState !== 'pending') return this.cachedStatus;
+    return this.fetchStatus();
+  }
+
+  /** 异步探测状态（请求链路用这个）。结果会缓存，供同步读取。 */
+  async fetchStatus(): Promise<YtDlpStatus> {
+    try {
+      const status = await probeYtDlpStatus(this.options.getConfiguredPath(), this.options.cacheDir);
+      this.cachedStatus = this.withLatest(status);
+    } catch (error) {
+      // 探测整体异常（非单路径失败）时，返回 failed 而不是 available:false，
+      // 否则 UI 会把「检测出错」误报成「未安装」
+      this.cachedStatus = this.withLatest({
+        ...this.placeholderStatus(),
+        probeState: 'failed',
+        probeError: (error as Error)?.message || String(error),
+      });
+    }
+    return this.cachedStatus;
+  }
+
+  private withLatest(status: YtDlpStatus): YtDlpStatus {
     return {
       ...status,
-      managedUpdatable: Boolean(build),
       latestVersion: this.latest || (this.versionChecked ? status.version : ''),
     };
+  }
+
+  /** 未探测时的占位状态：标明 pending，避免被当成「未安装」。 */
+  private placeholderStatus(): YtDlpStatus {
+    const build = getYtDlpBuild();
+    return {
+      available: false,
+      version: '',
+      path: '',
+      source: 'none',
+      managedPath: getManagedYtDlpPath(this.options.cacheDir),
+      managedExists: false,
+      managedUpdatable: Boolean(build),
+      platformSupported: Boolean(build),
+      latestVersion: this.latest,
+      probeState: 'pending',
+    };
+  }
+
+  /** 已有快照时直接返回；否则返回 pending 占位状态（字段完整，不阻塞）。 */
+  get status(): YtDlpStatus {
+    if (this.cachedStatus) return this.cachedStatus;
+    this.cachedStatus = this.placeholderStatus();
+    return this.cachedStatus;
   }
 
   get isDownloading(): boolean {
@@ -82,8 +130,8 @@ export class YtDlpManager {
   }
 
   /** 重新探测，并异步刷新最新版本号。 */
-  refreshStatus(lang?: string): YtDlpStatus {
-    const status = this.status;
+  async refreshStatus(lang?: string): Promise<YtDlpStatus> {
+    const status = await this.fetchStatus();
     this.options.onStatus?.(status);
     if (!this.versionChecked) void this.loadLatest(lang);
     return status;
@@ -110,9 +158,10 @@ export class YtDlpManager {
     const build = getYtDlpBuild();
     if (!build) throw new Error(t('api.error.ytdlpPlatformUnsupported', lang));
 
-    const status = getYtDlpStatus(this.options.getConfiguredPath(), this.options.cacheDir);
-    // 托管目录里已有可用版本时不重复下载；需要更新时由调用方显式传 release
-    if (status.available && status.source === 'managed' && !body.release && !body.url) {
+    // 用已有快照判断，避免在请求链路上同步 fork 子进程（yt-dlp 启动需数秒）。
+    // 快照缺失时视为未知，允许下载；重复安装由调用方控制 release/url。
+    const status = this.cachedStatus;
+    if (status?.available && status.source === 'managed' && !body.release && !body.url) {
       throw new Error(t('api.error.ytdlpManagedExists', lang));
     }
 
@@ -157,10 +206,12 @@ export class YtDlpManager {
               onProgress: emit,
             });
 
-            const version = getYtDlpStatus('', this.options.cacheDir).available ? getYtDlpStatus('', this.options.cacheDir).version : tag;
+            // 安装后必须清缓存，否则读到的还是旧二进制的版本
+            clearYtDlpProbeCache();
             await this.options.onInstalled?.(targetPath);
             this.latest = tag;
-            this.options.onStatus?.({ ...this.status, version });
+            const installed = await this.fetchStatus();
+            this.options.onStatus?.({ ...installed, available: true, version: installed.version || tag });
             return;
           } catch (error) {
             lastError = error;

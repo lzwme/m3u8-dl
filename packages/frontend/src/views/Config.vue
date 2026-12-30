@@ -29,6 +29,52 @@
       </button>
     </nav>
 
+    <!-- 全局：GitHub 下载加速。所有从 GitHub 拉取的组件（ffmpeg、yt-dlp）共用 -->
+    <div class="card mb-6 p-6">
+      <div class="flex items-center gap-3 mb-2">
+        <AppIcon icon="fa-globe" class="text-blue-500" />
+        <h2 class="text-base font-semibold">{{ $t('config.githubMirror.title') }}</h2>
+      </div>
+      <p class="text-sm text-gray-600 mb-4">{{ $t('config.githubMirror.desc') }}</p>
+      <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
+        <div class="space-y-3">
+          <div>
+            <label class="field-label" for="github-mirror-select">{{ $t('config.githubMirror.select') }}</label>
+            <select id="github-mirror-select" v-model="mirrorChoice" class="field" @change="refreshAllSources">
+              <option value="">{{ $t('config.githubMirror.direct') }}</option>
+              <option v-for="mirror in githubMirrors" :key="mirror.id" :value="mirror.id">
+                {{ mirror.label }}
+              </option>
+              <option value="__custom__">{{ $t('config.githubMirror.custom') }}</option>
+            </select>
+          </div>
+          <!-- 仅在选择「自定义」时展示输入框；留空等同于不设置 -->
+          <div v-if="mirrorChoice === CUSTOM_MIRROR">
+            <label class="field-label" for="github-mirror-prefix">{{ $t('config.githubMirror.prefix') }}</label>
+            <input
+              id="github-mirror-prefix"
+              v-model="customMirrorInput"
+              type="text"
+              class="field font-mono text-xs"
+              :placeholder="$t('config.githubMirror.prefixPlaceholder')"
+            />
+            <p class="mt-1 text-xs text-hint">{{ $t('config.githubMirror.prefixHint') }}</p>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-secondary" :disabled="savingMirror" @click="saveMirrorPrefix">
+            {{ savingMirror ? $t('common.saving') : $t('common.save') }}
+          </button>
+          <button type="button" class="btn btn-ghost" :disabled="savingMirror" @click="resetMirrorPrefix">
+            {{ $t('config.githubMirror.reset') }}
+          </button>
+        </div>
+      </div>
+      <p v-if="mirrorPreview" class="mt-3 text-xs text-green-600 break-all">
+        {{ $t('config.githubMirror.preview', { url: mirrorPreview }) }}
+      </p>
+    </div>
+
     <div class="space-y-6">
       <div
         v-show="activeTab === 'general'"
@@ -425,10 +471,10 @@
 
       <!-- ffmpeg 按需安装 -->
       <div
-        v-show="activeTab === 'ffmpeg'"
-        id="config-panel-ffmpeg"
+        v-show="activeTab === 'components'"
+        id="config-panel-components"
         role="tabpanel"
-        aria-labelledby="config-tab-ffmpeg"
+        aria-labelledby="config-tab-components"
         class="space-y-6"
       >
         <div class="card p-6">
@@ -501,7 +547,7 @@
 
           <details class="mt-4 border-t border-gray-100 pt-4">
             <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ffmpeg.advanced') }}</summary>
-            <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="field-label">{{ $t('config.ffmpeg.source') }}</label>
                 <select v-model="sourceId" class="field">
@@ -509,17 +555,6 @@
                     {{ source.label }}
                   </option>
                 </select>
-              </div>
-
-              <div>
-                <label class="field-label">{{ $t('config.ffmpeg.customPrefix') }}</label>
-                <input v-model="configStore.config.ffmpegMirrorPrefix" type="text" @change="refreshFfmpegSources"
-                  class="field font-mono text-xs"
-                  :placeholder="$t('config.ffmpeg.customPrefixPlaceholder')" />
-                <p v-if="customPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
-                  {{ $t('config.ffmpeg.customPrefixPreview', { url: customPrefixPreview }) }}
-                </p>
-                <p v-else class="mt-1 text-xs text-hint">{{ $t('config.ffmpeg.customPrefixHint') }}</p>
               </div>
 
               <div>
@@ -566,17 +601,27 @@
           <div class="flex items-center justify-between gap-4 mb-4">
             <div class="flex items-center gap-3 min-w-0">
               <h2 class="text-base font-semibold shrink-0">{{ $t('config.ytdlp.title') }}</h2>
-              <span class="badge shrink-0" :class="ytDlpStore.status.available ? 'badge-active' : 'badge-warning'">
-                {{ ytDlpStore.status.available ? $t('config.ytdlp.available') : $t('config.ytdlp.missing') }}
+              <!-- 三态：可用 / 检测中 / 检测失败 / 确认未安装。不能把「检测失败」显示成「未安装」 -->
+              <span class="badge shrink-0" :class="ytDlpBadgeClass">
+                {{ ytDlpBadgeLabel }}
               </span>
             </div>
             <button type="button" class="text-sm text-blue-500 hover:underline shrink-0"
-              :disabled="ytDlpStore.checking" @click="loadYtDlpStatus">
+              :disabled="ytDlpStore.checking" @click="refreshYtDlp">
               {{ ytDlpStore.checking ? $t('config.ffmpeg.detecting') : $t('config.ffmpeg.refresh') }}
             </button>
           </div>
 
           <p class="text-sm text-gray-600 mb-4">{{ $t('config.ytdlp.desc') }}</p>
+
+          <!-- 检测失败：说明结果不可信，并提供重试 -->
+          <div v-if="ytDlpStore.probeFailed" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+            <p class="mb-1 font-medium">{{ $t('config.ytdlp.probeFailedTitle') }}</p>
+            <p class="break-all">{{ ytDlpStore.status.probeError || $t('config.ytdlp.probeFailedHint') }}</p>
+            <button type="button" class="mt-2 text-blue-600 hover:underline" @click="refreshYtDlp">
+              {{ $t('config.ytdlp.retryProbe') }}
+            </button>
+          </div>
 
           <div class="space-y-1.5 text-sm mb-4">
             <div>
@@ -600,10 +645,16 @@
             {{ $t('config.ytdlp.platformUnsupported') }}
           </p>
 
+          <!-- 与 FFmpeg 一致：仅在「未安装」或「有更新」时显示主操作；已最新则只给提示与重装入口 -->
           <div class="flex flex-wrap items-center gap-3">
-            <button v-if="ytDlpStore.status.platformSupported && !ytDlpStore.downloading" type="button"
-              class="btn btn-primary" @click="startYtDlpDownload(ytDlpStore.hasUpdate)">
-              {{ ytDlpStore.hasUpdate ? $t('config.ytdlp.update') : $t('config.ytdlp.download') }}
+            <button v-if="ytDlpPrimaryAction" type="button" class="btn btn-primary"
+              :disabled="ytDlpStore.downloading" @click="requestYtDlpInstall">
+              {{ ytDlpPrimaryActionLabel }}
+            </button>
+            <span v-else class="text-sm text-status-active">{{ $t('config.ytdlp.upToDate') }}</span>
+            <button v-if="ytDlpStore.status.available && ytDlpStore.status.platformSupported" type="button"
+              class="btn btn-secondary" :disabled="ytDlpStore.downloading" @click="confirmReinstallYtDlp">
+              {{ $t('config.ytdlp.reinstallManaged') }}
             </button>
             <button v-if="ytDlpStore.downloading" type="button" class="btn btn-secondary" @click="ytDlpStore.cancel()">
               {{ $t('config.ffmpeg.cancel') }}
@@ -632,7 +683,7 @@
           <!-- 高级下载设置：与 ffmpeg 相同的下载源、自定义前缀与自定义地址 -->
           <details class="mt-4 border-t border-gray-100 pt-4">
             <summary class="cursor-pointer text-sm text-gray-600 select-none">{{ $t('config.ytdlp.advanced') }}</summary>
-            <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label class="field-label">{{ $t('config.ytdlp.source') }}</label>
                 <select v-model="ytdlpSourceId" class="field">
@@ -640,16 +691,6 @@
                     {{ source.label }}
                   </option>
                 </select>
-              </div>
-
-              <div>
-                <label class="field-label">{{ $t('config.ytdlp.customPrefix') }}</label>
-                <input v-model="configStore.config.ffmpegMirrorPrefix" type="text" @change="refreshYtDlpSources"
-                  class="field font-mono text-xs" :placeholder="$t('config.ytdlp.customPrefixPlaceholder')" />
-                <p v-if="ytdlpCustomPrefixPreview" class="mt-1 text-xs text-green-600 break-all">
-                  {{ $t('config.ytdlp.customPrefixPreview', { url: ytdlpCustomPrefixPreview }) }}
-                </p>
-                <p v-else class="mt-1 text-xs text-hint">{{ $t('config.ytdlp.customPrefixHint') }}</p>
               </div>
 
               <div>
@@ -724,6 +765,13 @@
       @confirm="confirmManagedInstall"
     />
     <ConfirmDialog
+      :visible="showYtDlpInstallConfirm"
+      :title="ytDlpInstallConfirmTitle"
+      :message="ytDlpInstallConfirmMessage"
+      @close="showYtDlpInstallConfirm = false"
+      @confirm="confirmYtDlpInstall"
+    />
+    <ConfirmDialog
       :visible="showCacheCleanupConfirm"
       danger
       :title="$t('config.storage.cleanupConfirmTitle')"
@@ -739,6 +787,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import type { CacheCleanupResult, StorageUsage } from '@lzwme/m3u8-dl/contract';
+import type { GithubMirrorPrefix } from '@/types/api';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -789,19 +838,39 @@ const showCacheCleanupConfirm = ref(false);
 
 const { connect } = useWebSocket('');
 
-type ConfigTabKey = 'general' | 'storage' | 'notification' | 'ffmpeg' | 'local';
+type ConfigTabKey = 'general' | 'storage' | 'notification' | 'components' | 'local';
 const CONFIG_TAB_STORAGE_KEY = 'm3u8dl-config-tab';
-const CONFIG_TAB_KEYS: ConfigTabKey[] = ['general', 'storage', 'notification', 'ffmpeg', 'local'];
+const CONFIG_TAB_KEYS: ConfigTabKey[] = ['general', 'storage', 'notification', 'components', 'local'];
+
+/** 旧版把两个组件放在 'ffmpeg' 标签里，这里兼容该持久化值与 ?tab=ffmpeg 查询参数 */
+const LEGACY_TAB_KEYS: Record<string, ConfigTabKey> = { ffmpeg: 'components' };
+
 const route = useRoute();
 const router = useRouter();
 
 function resolveConfigTab(value: unknown): ConfigTabKey | null {
-  const key = String(value || '') as ConfigTabKey;
-  return CONFIG_TAB_KEYS.includes(key) ? key : null;
+  const key = String(value || '');
+  return CONFIG_TAB_KEYS.includes(key as ConfigTabKey) ? (key as ConfigTabKey) : LEGACY_TAB_KEYS[key] || null;
 }
 
 const activeTab = ref<ConfigTabKey>(
   resolveConfigTab(route.query.tab) || resolveConfigTab(localStorage.getItem(CONFIG_TAB_STORAGE_KEY)) || 'general'
+);
+
+/** 组件是否都就绪。yt-dlp 探测中不算缺失，避免刚进页面就标黄 */
+const componentMissing = computed(() => {
+  const names: string[] = [];
+  if (!ffmpegStore.status.available) names.push('FFmpeg');
+  const ytdlpState = ytDlpStore.status;
+  if (!(ytdlpState.available || ytdlpState.probeState === 'pending')) names.push('yt-dlp');
+  return names;
+});
+
+const componentTabStatus = computed(() => (componentMissing.value.length ? 'warning' : 'ok'));
+const componentTabStatusTitle = computed(() =>
+  componentMissing.value.length
+    ? t('config.tabs.componentsMissing', { names: componentMissing.value.join('、') })
+    : t('config.tabs.componentsReady'),
 );
 
 const tabs = computed(() => [
@@ -809,11 +878,12 @@ const tabs = computed(() => [
   { key: 'storage' as const, label: t('config.tabs.storage'), icon: 'fa-database' },
   { key: 'notification' as const, label: t('config.tabs.notification'), icon: 'fa-bell' },
   {
-    key: 'ffmpeg' as const,
-    label: t('config.tabs.ffmpeg'),
+    key: 'components' as const,
+    label: t('config.tabs.components'),
     icon: 'fa-film',
-    status: ffmpegStore.status.available ? 'ok' : 'warning',
-    statusTitle: ffmpegStore.status.available ? t('config.ffmpeg.statusAvailable') : t('config.ffmpeg.statusMissing'),
+    // 两个组件都可用的本质是「可选组件齐全」；缺哪个在 statusTitle 里说清
+    status: componentTabStatus.value,
+    statusTitle: componentTabStatusTitle.value,
   },
   { key: 'local' as const, label: t('config.tabs.local'), icon: 'fa-lock' },
 ]);
@@ -906,6 +976,7 @@ const sourceId = ref('gh-proxy');
 const customUrl = ref('');
 const sourceInitialized = ref(false);
 const showFfmpegInstallConfirm = ref(false);
+const showYtDlpInstallConfirm = ref(false);
 const latestVersion = computed(() => ffmpegStore.latestRelease.replace(/^b/, ''));
 /** 版本比较：a 比 b 新返回 1，相同返回 0，更旧返回 -1；无法比较返回 null */
 function compareVersions(a: string, b: string): -1 | 0 | 1 | null {
@@ -919,7 +990,6 @@ function compareVersions(a: string, b: string): -1 | 0 | 1 | null {
   return 0;
 }
 const versionCompare = computed(() => compareVersions(latestVersion.value, ffmpegStore.status.version));
-const customPrefixPreview = computed(() => ffmpegStore.sources.find(source => source.id === 'custom-prefix')?.url || '');
 const statusBadgeLabel = computed(() =>
   ffmpegStore.status.available
     ? `${t('config.ffmpeg.statusAvailable')} · ${ffmpegStore.status.version}`
@@ -981,6 +1051,158 @@ const progressLabel = computed(() => {
   return t('config.ffmpeg.downloading');
 });
 
+// —— 全局 GitHub 加速：下拉选择内置镜像，或切换为自定义 ——
+/** 下拉框里「自定义」的哨兵值，不会与任何内置 id 冲突 */
+const CUSTOM_MIRROR = '__custom__';
+const savingMirror = ref(false);
+const githubMirrors = ref<GithubMirrorPrefix[]>([]);
+
+/** 当前生效的加速前缀：内置 id 解析为实际前缀，自定义原样使用 */
+function resolveMirrorPrefix(value: string): string {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return '';
+  const preset = githubMirrors.value.find(mirror => mirror.id === trimmed);
+  return preset ? preset.prefix : trimmed;
+}
+
+/** 下拉的当前选择：命中内置 id 则选中它，否则视为自定义 */
+const mirrorChoice = computed<string>({
+  get() {
+    const raw = (configStore.config.githubMirrorPrefix || '').trim();
+    if (!raw) return '';
+    if (githubMirrors.value.some(mirror => mirror.id === raw)) return raw;
+    return CUSTOM_MIRROR;
+  },
+  set(value: string) {
+    if (value !== CUSTOM_MIRROR) {
+      configStore.config.githubMirrorPrefix = value;
+      return;
+    }
+    // 切到自定义时，把当前已生效的值带进输入框，便于在此基础上修改
+    customMirrorInput.value = resolveMirrorPrefix(configStore.config.githubMirrorPrefix || '');
+    configStore.config.githubMirrorPrefix = customMirrorInput.value;
+  },
+});
+
+const customMirrorInput = ref('');
+
+/** 保存时把自定义输入写回配置；留空表示不设置 */
+function commitCustomMirror() {
+  if (mirrorChoice.value !== CUSTOM_MIRROR) return;
+  configStore.config.githubMirrorPrefix = customMirrorInput.value.trim();
+}
+
+const mirrorPreview = computed(() => {
+  const raw = (configStore.config.githubMirrorPrefix || '').trim();
+  const prefix = raw === CUSTOM_MIRROR ? customMirrorInput.value.trim() : resolveMirrorPrefix(raw);
+  if (!prefix) return '';
+  const normalized = prefix.replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(normalized)) return '';
+  return `${normalized}/https://github.com/yt-dlp/yt-dlp/releases/download/latest/yt-dlp_macos`;
+});
+
+/** 拉取内置镜像清单，并把配置里的 id 解析回实际前缀 */
+async function loadGithubMirrors() {
+  const result = await get<GithubMirrorPrefix[]>('/api/github-mirrors');
+  if (result.code === 0 && Array.isArray(result.data)) githubMirrors.value = result.data;
+}
+
+/** 保存后同步刷新两个组件的下载源（源列表里含拼接后的前缀） */
+async function refreshAllSources() {
+  await Promise.allSettled([refreshFfmpegSources(), refreshYtDlpSources()]);
+}
+
+async function saveMirrorPrefix() {
+  savingMirror.value = true;
+  try {
+    // 自定义模式下把输入框内容落到配置；留空即清除加速
+    commitCustomMirror();
+    const result = await configStore.updateConfig();
+    if (result.code) {
+      toast({ text: result.message || t('config.configSaveFailed'), type: 'error' });
+      return;
+    }
+    await refreshAllSources();
+    toast({ text: t('config.githubMirror.saved'), type: 'success' });
+  } finally {
+    savingMirror.value = false;
+  }
+}
+
+async function resetMirrorPrefix() {
+  configStore.config.githubMirrorPrefix = '';
+  await saveMirrorPrefix();
+}
+
+const ytDlpBadgeLabel = computed(() => {
+  if (ytDlpStore.status.available) return t('config.ytdlp.available');
+  // 未探测完成 / 探测失败时不能说「未安装」
+  if (ytDlpStore.status.probeState === 'pending') return t('config.ytdlp.detecting');
+  if (ytDlpStore.probeFailed) return t('config.ytdlp.probeFailed');
+  return t('config.ytdlp.missing');
+});
+
+const ytDlpBadgeClass = computed(() => {
+  if (ytDlpStore.status.available) return 'badge-active';
+  if (ytDlpStore.probeFailed) return 'badge-danger';
+  if (ytDlpStore.status.probeState === 'pending') return 'badge-neutral';
+  return 'badge-warning';
+});
+
+// —— yt-dlp 主操作：与 FFmpeg 对齐，只在「未安装 / 有更新」时出现 ——
+const ytDlpPrimaryAction = computed(() => {
+  if (ytDlpStore.downloading) return false;
+  if (ytDlpStore.isMissing) return true;
+  return ytDlpStore.hasUpdate && ytDlpStore.status.platformSupported;
+});
+
+const ytDlpPrimaryActionLabel = computed(() => {
+  if (ytDlpStore.downloading) return t('config.ffmpeg.downloading');
+  if (ytDlpStore.isMissing) return t('config.ytdlp.download');
+  return t('config.ytdlp.updateAvailable', { version: ytDlpStore.status.latestVersion });
+});
+
+/** 当前使用托管版本、或探测结果未定时，覆盖安装前先确认 */
+const ytDlpInstallConfirmTitle = computed(() =>
+  ytDlpStore.status.source === 'managed' ? t('config.ytdlp.reinstallManaged') : t('config.ytdlp.installManaged'),
+);
+
+const ytDlpInstallConfirmMessage = computed(() => {
+  if (!ytDlpStore.status.available) return t('config.ytdlp.installConfirm');
+  if (ytDlpStore.status.source !== 'managed') return t('config.ytdlp.switchToManagedConfirm');
+  if (ytDlpStore.hasUpdate) {
+    return t('config.ytdlp.updateConfirm', { version: ytDlpStore.status.latestVersion });
+  }
+  return t('config.ytdlp.reinstallSameVersionConfirm', { version: ytDlpStore.status.version });
+});
+
+function requestYtDlpInstall() {
+  if (ytDlpStore.isMissing) {
+    void startYtDlpDownload(false);
+    return;
+  }
+  showYtDlpInstallConfirm.value = true;
+}
+
+function confirmReinstallYtDlp() {
+  showYtDlpInstallConfirm.value = true;
+}
+
+function confirmYtDlpInstall() {
+  showYtDlpInstallConfirm.value = false;
+  void startYtDlpDownload(ytDlpStore.hasUpdate);
+}
+
+/** 手动刷新：标记 checking，并在完成/失败后收尾 */
+async function refreshYtDlp() {
+  ytDlpStore.checking = true;
+  try {
+    await loadYtDlpStatus();
+  } finally {
+    ytDlpStore.checking = false;
+  }
+}
+
 const ytDlpSourceLabel = computed(() => {
   const keyMap = {
     configured: 'sourceConfigured',
@@ -1007,9 +1229,6 @@ const ytdlpManualPath = ref(configStore.config.ytDlpPath || '');
 const ytDlpDetectedSystemPath = computed(() => (ytDlpStore.status.source === 'system' ? ytDlpStore.status.path : ''));
 const ytdlpManualPathPlaceholder = computed(() =>
   ytDlpDetectedSystemPath.value || t('config.ytdlp.manualPathPlaceholder'),
-);
-const ytdlpCustomPrefixPreview = computed(
-  () => ytDlpStore.sources.find(source => source.id === 'custom-prefix')?.url || '',
 );
 
 async function refreshYtDlpSources() {
@@ -1198,7 +1417,8 @@ function applyQuickHeader(event: Event) {
 
 onMounted(async () => {
   revealTab(activeTab.value);
-  await configStore.loadConfig();
+  // 先拉镜像清单，之后才能把配置里的 id 解析成实际前缀
+  await Promise.all([configStore.loadConfig(), loadGithubMirrors()]);
   host.value = configStore.config.host || '127.0.0.1';
   token.value = configStore.token || localStorage.getItem('token') || '';
 

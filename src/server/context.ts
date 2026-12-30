@@ -8,6 +8,7 @@ export type ServerWebOptions = Pick<
   | 'cacheRetentionDays'
   | 'showPreview'
   | 'showLocalPlay'
+  | 'githubMirrorPrefix'
   | 'ffmpegMirrorPrefix'
   | 'notifyType'
   | 'notifyEvents'
@@ -32,6 +33,7 @@ export const SERVER_WEB_OPTION_KEYS = [
   'cacheRetentionDays',
   'showPreview',
   'showLocalPlay',
+  'githubMirrorPrefix',
   'ffmpegMirrorPrefix',
   'notifyType',
   'notifyEvents',

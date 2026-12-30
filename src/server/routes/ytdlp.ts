@@ -15,8 +15,9 @@ export interface YtDlpRouterOptions {
 export function registerYtDlpRouters(app: Express, options: YtDlpRouterOptions) {
   const { ytDlpManager } = options;
 
-  app.get('/api/ytdlp/status', (_req, res) => {
-    res.json({ code: 0, data: ytDlpManager.status });
+  // 首次请求会探测一次版本（yt-dlp 启动需数秒），之后走缓存
+  app.get('/api/ytdlp/status', async (_req, res) => {
+    res.json({ code: 0, data: await ytDlpManager.fetchStatus() });
   });
 
   /** 重新探测（例如用户手动把 yt-dlp 放进托管目录后刷新） */
@@ -52,6 +53,9 @@ export function registerYtDlpRouters(app: Express, options: YtDlpRouterOptions) 
     }
     const body = (req.body || {}) as { sourceId?: string; url?: string; release?: string };
     try {
+      // 确保已有探测快照：startDownload 靠它判断「是否已安装」，避免重复下载。
+      // 首次调用要 fork 一次 yt-dlp（数秒），之后走缓存。
+      await ytDlpManager.ensureStatus();
       // 下载在后台进行，立即返回；进度与结果经 WebSocket 广播
       ytDlpManager.startDownload(body, lang);
       res.json({ code: 0 });

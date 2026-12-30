@@ -29,6 +29,8 @@ export const useConfigStore = defineStore('config', () => {
     downloadBackend: 'builtin',
     aria2RpcUrl: 'http://127.0.0.1:6800/jsonrpc',
     aria2Secret: '',
+    // 通用 GitHub 下载加速前缀（旧字段 ffmpegMirrorPrefix 由服务端兼容读取）
+    githubMirrorPrefix: '',
     ffmpegMirrorPrefix: '',
     // 全局默认请求头，新建任务时自动带上
     headers: '',
@@ -60,6 +62,10 @@ export const useConfigStore = defineStore('config', () => {
         // 确保代理模式有默认值
         if (!config.value.proxyMode) {
           config.value.proxyMode = 'disabled';
+        }
+        // 旧版只写 ffmpegMirrorPrefix；新字段为空时用它兜底，保证加速设置不丢
+        if (!config.value.githubMirrorPrefix && config.value.ffmpegMirrorPrefix) {
+          config.value.githubMirrorPrefix = config.value.ffmpegMirrorPrefix;
         }
         return true;
       }

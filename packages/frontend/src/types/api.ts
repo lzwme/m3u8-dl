@@ -12,6 +12,14 @@ export type {
   YtDlpStatus,
 } from '@lzwme/m3u8-dl/contract';
 
+/** 内置 GitHub 加速镜像项（与后端 `GithubMirrorPrefix` 同构） */
+export interface GithubMirrorPrefix {
+  id: string;
+  label: string;
+  /** 代理前缀，后接完整 GitHub 地址 */
+  prefix: string;
+}
+
 export type ApiResponse<T = any> = BaseApiResponse<T>;
 
 /** 服务端信息 + WebUI 本地的版本检查结果 */

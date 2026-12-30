@@ -7,10 +7,11 @@ import {
   downloadYtDlp,
   fetchLatestYtDlpRelease,
   fetchYtDlpSources,
-  fetchYtDlpStatus,
+  request,
 } from '@/utils/request';
 import { useConfigStore } from './config';
 
+/** 初始占位：probeState 为 pending，明确表示「还没检测到」，而不是「没安装」。 */
 const emptyStatus: YtDlpStatus = {
   available: false,
   version: '',
@@ -21,6 +22,7 @@ const emptyStatus: YtDlpStatus = {
   platformSupported: false,
   managedUpdatable: false,
   latestVersion: '',
+  probeState: 'pending',
 };
 
 export const useYtDlpStore = defineStore('ytdlp', () => {
@@ -39,11 +41,32 @@ export const useYtDlpStore = defineStore('ytdlp', () => {
     return !status.value.available || status.value.version !== status.value.latestVersion;
   });
 
+  /**
+   * 拉取探测状态。
+   *
+   * 请求失败时**不覆盖**成「未安装」：把状态标为 failed 并保留已探测到的结果，
+   * 否则网络抖动会被误报成组件缺失。
+   */
   async function loadStatus() {
-    const data = await fetchYtDlpStatus();
-    if (data && typeof data.available === 'boolean') status.value = data;
+    const result = await request<YtDlpStatus>('/api/ytdlp/status');
+    if (result.code === 0 && result.data && typeof result.data.available === 'boolean') {
+      status.value = result.data;
+      return status.value;
+    }
+    status.value = {
+      ...status.value,
+      probeState: 'failed',
+      probeError: result.message || '状态检测请求失败',
+    };
     return status.value;
   }
+
+  /** 探测是否已有确定结论（完成或失败），用于区分「检测中」与「未安装」 */
+  const probeSettled = computed(() => status.value.probeState === 'done' || status.value.probeState === 'failed');
+  /** 只有探测完成且明确未找到，才是「确定未安装」 */
+  const isMissing = computed(() => status.value.probeState === 'done' && !status.value.available);
+  /** 探测失败，结果不可信 */
+  const probeFailed = computed(() => status.value.probeState === 'failed');
 
   async function loadSources(release?: string) {
     const data = await fetchYtDlpSources(release);
@@ -112,6 +135,9 @@ export const useYtDlpStore = defineStore('ytdlp', () => {
     checkingLatest,
     downloading,
     hasUpdate,
+    probeSettled,
+    isMissing,
+    probeFailed,
     loadStatus,
     loadSources,
     checkPath,

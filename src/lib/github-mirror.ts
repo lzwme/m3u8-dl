@@ -60,10 +60,7 @@ export interface CustomMirrorOptions {
  * 与 ffmpeg 旧实现的关键差异：自定义前缀会在**首行**拼，
  * 因此镜像代理与官方源被排在后面时仍能命中前缀（见 resolveDownloadSources）。
  */
-export function getCustomMirrorSource(
-  input: string,
-  options: CustomMirrorOptions
-): YtDlpSource | null {
+export function getCustomMirrorSource(input: string, options: CustomMirrorOptions): YtDlpSource | null {
   const prefix = normalizeMirrorPrefix(input);
   if (!prefix) return null;
 
@@ -94,10 +91,7 @@ export function getCustomMirrorSource(
  * `selectedId` 用于把用户在 UI 中选的源提到最前（选中的源优先尝试，失败后再回退）。
  * 若某个源不可用（resolveSources 抛错），顺序保持不变。
  */
-export function resolveDownloadSources<T extends { id: string; label: string; url: string }>(
-  sources: T[],
-  selectedId?: string
-): T[] {
+export function resolveDownloadSources<T extends { id: string; label: string; url: string }>(sources: T[], selectedId?: string): T[] {
   if (!selectedId) return sources;
   const index = sources.findIndex(source => source.id === selectedId);
   if (index <= 0) return sources;
