@@ -63,6 +63,14 @@ export default {
         title: '智能提取',
         desc: '支持从视频播放页面自动提取 m3u8 地址，支持多层级页面搜索',
       },
+      subscription: {
+        title: '订阅追更',
+        desc: '按播放页定时扫描，新视频自动加入下载队列，追剧无需手动盯',
+      },
+      conversion: {
+        title: '格式转换',
+        desc: '下载完成后直接转格式或提取音频，无需再开别的软件',
+      },
       multipleWays: {
         title: '多种使用方式',
         desc: '支持 CLI 命令行、Node.js API、Web 服务、Docker 部署、Electron 桌面应用',

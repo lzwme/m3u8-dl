@@ -65,6 +65,14 @@ export default {
         title: 'Smart Extraction',
         desc: 'Supports automatic extraction of m3u8 addresses from video playback pages, supports multi-level page search',
       },
+      subscription: {
+        title: 'Subscriptions',
+        desc: 'Scans playlist pages on a schedule and queues new videos automatically',
+      },
+      conversion: {
+        title: 'Format Conversion',
+        desc: 'Convert formats or extract audio right after downloading, without another app',
+      },
       multipleWays: {
         title: 'Multiple Usage Methods',
         desc: 'Supports CLI command line, Node.js API, Web service, Docker deployment, Electron desktop application',

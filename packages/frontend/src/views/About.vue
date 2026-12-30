@@ -37,7 +37,7 @@
             <p class="text-gray-600">
               <strong>{{ $t('about.currentVersion') }}：</strong>
               <a
-                href="https://github.com/lzwme/m3u8-dl/release"
+                href="https://github.com/lzwme/m3u8-dl/releases"
                 target="_blank"
                 rel="noopener"
                 class="text-blue-500 hover:text-blue-600"
@@ -96,6 +96,11 @@
                 <li>{{ $t('about.coreFeature6') }}</li>
                 <li>{{ $t('about.coreFeature7') }}</li>
                 <li>{{ $t('about.coreFeature8') }}</li>
+                <li>{{ $t('about.coreFeature9') }}</li>
+                <li>{{ $t('about.coreFeature10') }}</li>
+                <li>{{ $t('about.coreFeature11') }}</li>
+                <li>{{ $t('about.coreFeature12') }}</li>
+                <li>{{ $t('about.coreFeature13') }}</li>
               </ul>
             </div>
 
@@ -109,6 +114,12 @@
                 <li>{{ $t('about.webUIFeature4') }}</li>
                 <li>{{ $t('about.webUIFeature5') }}</li>
                 <li>{{ $t('about.webUIFeature6') }}</li>
+                <li>{{ $t('about.webUIFeature7') }}</li>
+                <li>{{ $t('about.webUIFeature8') }}</li>
+                <li>{{ $t('about.webUIFeature9') }}</li>
+                <li>{{ $t('about.webUIFeature10') }}</li>
+                <li>{{ $t('about.webUIFeature11') }}</li>
+                <li>{{ $t('about.webUIFeature12') }}</li>
               </ul>
             </div>
 
@@ -119,6 +130,10 @@
                 <li>{{ $t('about.parserFeature1') }}</li>
                 <li>{{ $t('about.parserFeature2') }}</li>
                 <li>{{ $t('about.parserFeature3') }}</li>
+                <li>{{ $t('about.parserFeature4') }}</li>
+                <li>{{ $t('about.parserFeature5') }}</li>
+                <li>{{ $t('about.parserFeature6') }}</li>
+                <li>{{ $t('about.parserFeature7') }}</li>
               </ul>
             </div>
 
@@ -211,20 +226,22 @@
               <p class="text-gray-600 mb-2">{{ $t('about.dockerCommand') }}</p>
               <pre
                 class="bg-gray-800 text-gray-100 p-3 rounded-lg overflow-x-auto text-sm"
-              >docker run -d --name m3u8-dl -p 6600:6600 -v ./downloads:/app/downloads -v ./cache:/app/cache lzwme/m3u8-dl</pre>
+              >docker run -d --name m3u8dl -p 6600:6600 -v ./data:/app/data -e DS_SECRET=your-password renxia/m3u8-dl:latest</pre>
             </div>
             <div>
               <p class="text-gray-600 mb-2">{{ $t('about.dockerCompose') }}</p>
-              <pre class="bg-gray-800 text-gray-100 p-3 rounded-lg overflow-x-auto text-sm">version: '3'
-services:
-  m3u8-dl:
-    image: lzwme/m3u8-dl
-    container_name: m3u8-dl
+              <pre class="bg-gray-800 text-gray-100 p-3 rounded-lg overflow-x-auto text-sm">services:
+  m3u8dl:
+    image: renxia/m3u8-dl:latest
+    volumes:
+      - ./data:/app/data
     ports:
       - "6600:6600"
-    volumes:
-      - ./downloads:/app/downloads
-      - ./cache:/app/cache
+    environment:
+      DS_HOST: "0.0.0.0"
+      DS_BASE_DIR: /app/data
+      DS_SAVE_DIR: /app/data/downloads
+      DS_SECRET: ""
     restart: unless-stopped</pre>
             </div>
             <p class="text-gray-600 text-sm">
@@ -339,6 +356,78 @@ admin</pre>
             <p class="text-gray-600 text-sm">
               {{ $t('about.captureScriptTip') }}
             </p>
+          </div>
+        </div>
+
+        <!-- 鸣谢 -->
+        <div>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.credits') }}</h3>
+          <div class="bg-gray-50 p-4 rounded-lg space-y-4">
+            <div>
+              <p class="text-gray-700 font-semibold mb-2 text-sm">{{ $t('about.creditsTools') }}</p>
+              <ul class="list-disc list-inside text-gray-600 space-y-1.5 text-sm">
+                <li>
+                  <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">yt-dlp</a>
+                  —— {{ $t('about.creditsYtDlp') }}
+                </li>
+                <li>
+                  <a href="https://aria2.github.io/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">aria2</a>
+                  —— {{ $t('about.creditsAria2') }}
+                </li>
+                <li>
+                  <a href="https://ffmpeg.org/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">ffmpeg</a>
+                  —— {{ $t('about.creditsFfmpeg') }}
+                </li>
+              </ul>
+            </div>
+            <div>
+              <p class="text-gray-700 font-semibold mb-2 text-sm">{{ $t('about.creditsLibs') }}</p>
+              <ul class="list-disc list-inside text-gray-600 space-y-1.5 text-sm">
+                <li>
+                  <a href="https://github.com/videojs/m3u8-parser" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">m3u8-parser</a>
+                  —— {{ $t('about.creditsM3u8Parser') }}
+                </li>
+                <li>
+                  <a href="https://github.com/video-dev/hls.js" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">hls.js</a>
+                  /
+                  <a href="https://github.com/zhw2590582/ArtPlayer" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">ArtPlayer</a>
+                  —— {{ $t('about.creditsPlayer') }}
+                </li>
+                <li>
+                  <a href="https://vuejs.org/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">Vue</a>
+                  /
+                  <a href="https://vitejs.dev/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">Vite</a>
+                  /
+                  <a href="https://pinia.vuejs.org/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">Pinia</a>
+                  —— {{ $t('about.creditsFrontend') }}
+                </li>
+                <li>
+                  <a href="https://expressjs.com/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">Express</a>
+                  /
+                  <a href="https://github.com/websockets/ws" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">ws</a>
+                  —— {{ $t('about.creditsServer') }}
+                </li>
+                <li>
+                  <a href="https://www.electronjs.org/" target="_blank" rel="noopener" class="text-blue-500 hover:text-blue-600">Electron</a>
+                  —— {{ $t('about.creditsElectron') }}
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 免责声明 -->
+        <div>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.disclaimer') }}</h3>
+          <div class="bg-gray-50 p-4 rounded-lg">
+            <p class="text-gray-700 font-semibold mb-2 text-sm">{{ $t('about.disclaimerLead') }}</p>
+            <ol class="list-decimal list-inside text-gray-600 space-y-1.5 text-sm">
+              <li>{{ $t('about.disclaimer1') }}</li>
+              <li>{{ $t('about.disclaimer2') }}</li>
+              <li>{{ $t('about.disclaimer3') }}</li>
+              <li>{{ $t('about.disclaimer4') }}</li>
+              <li>{{ $t('about.disclaimer5') }}</li>
+            </ol>
           </div>
         </div>
       </div>

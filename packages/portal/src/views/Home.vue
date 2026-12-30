@@ -215,9 +215,43 @@
               <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-cyan-100/50 to-transparent rounded-bl-full"></div>
               <div class="relative z-10">
                 <div class="text-cyan-600 text-5xl mb-6 group-hover:scale-110 transition-transform duration-300">
-                  <i class="fas fa-desktop"></i>
+                  <i class="fas fa-rss"></i>
                 </div>
                 <h3 class="text-xl font-bold mb-3 text-gray-900 group-hover:text-cyan-600 transition-colors">
+                  {{ t('home.features.subscription.title') }}
+                </h3>
+                <p class="text-gray-600 leading-relaxed">
+                  {{ t('home.features.subscription.desc') }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="feature-card group animate-on-scroll fade-up" data-delay="900">
+            <div class="relative overflow-hidden bg-gradient-to-br from-emerald-50 to-white p-8 rounded-xl border border-emerald-100 hover:border-emerald-300 transition-all duration-300 hover-lift hover-3d">
+              <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-emerald-100/50 to-transparent rounded-bl-full"></div>
+              <div class="relative z-10">
+                <div class="text-emerald-600 text-5xl mb-6 group-hover:scale-110 transition-transform duration-300">
+                  <i class="fas fa-exchange-alt"></i>
+                </div>
+                <h3 class="text-xl font-bold mb-3 text-gray-900 group-hover:text-emerald-600 transition-colors">
+                  {{ t('home.features.conversion.title') }}
+                </h3>
+                <p class="text-gray-600 leading-relaxed">
+                  {{ t('home.features.conversion.desc') }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="feature-card group animate-on-scroll fade-up" data-delay="1000">
+            <div class="relative overflow-hidden bg-gradient-to-br from-indigo-50 to-white p-8 rounded-xl border border-indigo-100 hover:border-indigo-300 transition-all duration-300 hover-lift hover-3d">
+              <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-indigo-100/50 to-transparent rounded-bl-full"></div>
+              <div class="relative z-10">
+                <div class="text-indigo-600 text-5xl mb-6 group-hover:scale-110 transition-transform duration-300">
+                  <i class="fas fa-desktop"></i>
+                </div>
+                <h3 class="text-xl font-bold mb-3 text-gray-900 group-hover:text-indigo-600 transition-colors">
                   {{ t('home.features.multipleWays.title') }}
                 </h3>
                 <p class="text-gray-600 leading-relaxed">

@@ -267,7 +267,11 @@
           <div class="space-y-4 mb-6">
             <div class="border-l-4 border-green-500 pl-4">
               <h3 class="font-semibold text-gray-900 mb-2">{{ t('download.docker.dockerRun.title') }}</h3>
-              <pre class="bg-gray-900 text-green-400 p-3 rounded overflow-x-auto text-sm whitespace-pre"><code>docker run -d -p 6600:6600 --name m3u8-dl lzwme/m3u8-dl</code></pre>
+              <pre class="bg-gray-900 text-green-400 p-3 rounded overflow-x-auto text-sm whitespace-pre"><code>docker run -d --name m3u8dl \
+  -p 6600:6600 \
+  -v ./data:/app/data \
+  -e DS_SECRET=your-password \
+  renxia/m3u8-dl:latest</code></pre>
             </div>
             <div class="border-l-4 border-green-500 pl-4">
               <h3 class="font-semibold text-gray-900 mb-2">{{ t('download.docker.dockerCompose.title') }}</h3>
