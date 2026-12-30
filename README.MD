@@ -570,20 +570,20 @@ services:
     image: renxia/m3u8-dl:latest
     container_name: m3u8-dl
     volumes:
-      - ./downloads:/app/downloads
-      - ./cache:/app/cache
-      - ./log:/app/log
+      # 所有持久化数据集中在一个目录：cache/、bin/、log/、downloads/
+      - ./data:/app/data
     ports:
       - '6600:6600'
     environment:
       DS_PORT: '6600'
       # 容器内面向局域网访问，显式监听所有网卡
       DS_HOST: '0.0.0.0'
-      # 统一基础目录，其下派生 cache/、bin/、log/
-      DS_BASE_DIR: '/app'
-      DS_SAVE_DIR: '/app/downloads'
-      DS_CACHE_DIR: '/app/cache'
-      DS_LOG_DIR: '/app/log'
+      # 统一基础目录。cache/、bin/、log/、config.json 自动派生到其下，
+      # 因此无需再单独设置 DS_CACHE_DIR / DS_LOG_DIR / DS_FFMPEG_DIR
+      DS_BASE_DIR: '/app/data'
+      # saveDir 不跟随 DS_BASE_DIR（保持与旧版本一致，避免更新后路径变化），
+      # 因此需要显式指定到挂载卷内
+      DS_SAVE_DIR: '/app/data/downloads'
       DS_SECRET: '' # 设置访问密码。留空则任何人都能访问，生产环境务必设置
       DS_DEBUG: ''
       DS_FFMPEG_PATH: ''  # 留空则使用系统 PATH 中的 ffmpeg

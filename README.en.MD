@@ -571,20 +571,20 @@ services:
     image: renxia/m3u8-dl:latest
     container_name: m3u8-dl
     volumes:
-      - ./downloads:/app/downloads
-      - ./cache:/app/cache
-      - ./log:/app/log
+      # All persisted data in one place: cache/, bin/, log/, downloads/
+      - ./data:/app/data
     ports:
       - '6600:6600'
     environment:
       DS_PORT: '6600'
       # Containers are meant for LAN access, so listen on all interfaces
       DS_HOST: '0.0.0.0'
-      # Base directory; derives cache/, bin/ and log/ beneath it
-      DS_BASE_DIR: '/app'
-      DS_SAVE_DIR: '/app/downloads'
-      DS_CACHE_DIR: '/app/cache'
-      DS_LOG_DIR: '/app/log'
+      # Base directory. cache/, bin/, log/ and config.json derive beneath it,
+      # so DS_CACHE_DIR / DS_LOG_DIR / DS_FFMPEG_DIR are not needed.
+      DS_BASE_DIR: '/app/data'
+      # saveDir does not follow DS_BASE_DIR (kept for backward compatibility),
+      # so point it into the mounted volume explicitly.
+      DS_SAVE_DIR: '/app/data/downloads'
       DS_SECRET: '' # Set access password. Empty means anyone can access it.
       DS_DEBUG: ''
       DS_FFMPEG_PATH: ''  # Leave empty to use ffmpeg from system PATH

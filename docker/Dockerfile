@@ -43,23 +43,22 @@ ARG DS_PORT=6600
 ARG DS_DEBUG=
 ARG DS_SECRET=
 ARG DS_HOST=0.0.0.0
-ARG DS_BASE_DIR=/app
+ARG DS_BASE_DIR=/app/data
 ARG DS_SAVE_DIR=/app/downloads
-ARG DS_CACHE_DIR=/app/cache
-ARG DS_LOG_DIR=/app/log
 ARG DS_LIMTE_FILE_ACCESS=1
 ARG DS_FFMPEG_PATH=
 
 # 容器内主要面向局域网访问，因此默认监听 0.0.0.0。
 # 生产环境请务必设置 DS_SECRET，否则任何能访问该端口的人都可以下载与读写文件。
+#
+# 只设 DS_BASE_DIR，cache/、bin/、log/ 都从它派生；不再单独设置
+# DS_CACHE_DIR / DS_LOG_DIR，避免与派生规则冲突。
 ENV DS_PORT=${DS_PORT} \
   DS_DEBUG=${DS_DEBUG} \
   DS_SECRET=${DS_SECRET} \
   DS_HOST=${DS_HOST} \
   DS_BASE_DIR=${DS_BASE_DIR} \
   DS_SAVE_DIR=${DS_SAVE_DIR} \
-  DS_CACHE_DIR=${DS_CACHE_DIR} \
-  DS_LOG_DIR=${DS_LOG_DIR} \
   DS_FFMPEG_PATH=${DS_FFMPEG_PATH} \
   LANG=C.UTF-8 \
   SHELL=/bin/bash \
@@ -67,7 +66,7 @@ ENV DS_PORT=${DS_PORT} \
   NODE_ENV=production \
   TZ=Asia/Shanghai
 
-VOLUME ["/app/cache", "/app/downloads", "/app/log"]
+VOLUME ["/app/data", "/app/downloads"]
 
 EXPOSE ${DS_PORT}
 
