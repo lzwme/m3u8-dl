@@ -5,6 +5,7 @@ import type { Express } from 'express';
 import { applyEpisodeNumbering } from '../../lib/episode-numbering.js';
 import { t } from '../../lib/i18n.js';
 import { m3u8DLStop } from '../../lib/m3u8-download.js';
+import { isWithinRoot } from '../../lib/safe-path.js';
 import { checkFileExists, logger, resolveHeaders } from '../../lib/utils.js';
 import type { M3u8DLOptions } from '../../types/m3u8.js';
 import { VideoParser } from '../../video-parser/index.js';
@@ -353,10 +354,19 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
       const oldExt = extname(oldPath);
       const newExt = extname(newFilename);
       const newFilenameBase = newExt ? basename(newFilename, newExt) : newFilename;
+
+      if (!newFilenameBase.trim() || newFilenameBase === '.' || newFilenameBase === '..') {
+        res.json({ code: 1004, message: t('api.error.invalidFilename', lang) });
+        return;
+      }
+
       // 优先保留原文件的实际扩展名；原文件无扩展名时沿用用户输入里的扩展名
       const newPath = resolve(oldDir, `${newFilenameBase}${oldExt || newExt}`);
 
-      if (!newFilenameBase.trim()) {
+      // 重命名只能发生在原文件所在目录内：`..`、绝对路径等必须拒绝，
+      // 否则可以把任意文件挪到别处（配合 file:// 源即可越权写）
+      if (!isWithinRoot(oldDir, newPath)) {
+        logger.error('rename denied, target escapes source directory:', newFilename);
         res.json({ code: 1004, message: t('api.error.invalidFilename', lang) });
         return;
       }
