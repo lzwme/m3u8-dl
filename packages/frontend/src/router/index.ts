@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import About from '@/views/About.vue';
 import Completed from '@/views/Completed.vue';
 import Config from '@/views/Config.vue';
+import Conversion from '@/views/Conversion.vue';
 import Download from '@/views/Download.vue';
 import Search from '@/views/Search.vue';
 import Subscriptions from '@/views/Subscriptions.vue';
@@ -38,6 +39,11 @@ const router = createRouter({
       path: '/page/subscriptions',
       name: 'subscriptions',
       component: Subscriptions,
+    },
+    {
+      path: '/page/conversion',
+      name: 'conversion',
+      component: Conversion,
     },
     {
       path: '/page/config',

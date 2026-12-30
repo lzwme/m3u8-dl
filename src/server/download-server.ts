@@ -23,7 +23,9 @@ import { CacheStorageManager } from './cache-storage.js';
 import type { ServerRuntimeConfig } from './context.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
+import { ConversionManager } from './conversion-manager.js';
 import { registerBaseRouters } from './routes/base.js';
+import { registerConversionRouters } from './routes/conversion.js';
 import { registerFfmpegRouters } from './routes/ffmpeg.js';
 import { registerLocalRouters } from './routes/local.js';
 import { registerSearchRouters } from './routes/search.js';
@@ -90,6 +92,8 @@ export class DLServer {
     ariang: false,
     accessUrls: [],
   };
+  /** 格式转换任务管理（独立于下载队列） */
+  private conversionManager: ConversionManager;
   /** 各任务上次推送进度的时间戳 */
   private progressPushAt = new Map<string, number>();
   /** 各任务待定的进度推送定时器 */
@@ -174,6 +178,14 @@ export class DLServer {
       },
       onStatus: status => this.wsSend('ffmpegStatus', status),
       onProgress: progress => this.wsSend('ffmpegProgress', progress),
+    });
+    this.conversionManager = new ConversionManager({
+      filePath: resolve(opts.cacheDir, 'conversions.json'),
+      // 转换输入只能来自下载目录与缓存目录，与 /localplay 的约束一致
+      getAllowedRoots: () => [this.cfg.dlOptions.saveDir, this.options.cacheDir],
+      resolveFfmpeg: () => this.ffmpegManager.resolveBin(this.cfg.dlOptions.ffmpegPath || ''),
+      onChange: task => this.wsSend('conversion', task),
+      onProgress: (id, percent) => this.wsSend('conversionProgress', { id, percent }),
     });
     installProcessGuard();
     process.on('exit', () => this.taskStore.flushSync());
@@ -553,10 +565,13 @@ export class DLServer {
     }
     // 已有待推送的定时器则复用，只更新「需要推送」的事实
     if (this.progressPushTimers.has(url)) return;
-    const timer = setTimeout(() => {
-      this.progressPushTimers.delete(url);
-      this.flushProgress(url);
-    }, PROGRESS_PUSH_INTERVAL - (now - last));
+    const timer = setTimeout(
+      () => {
+        this.progressPushTimers.delete(url);
+        this.flushProgress(url);
+      },
+      PROGRESS_PUSH_INTERVAL - (now - last)
+    );
     timer.unref();
     this.progressPushTimers.set(url, timer);
   }
@@ -627,6 +642,9 @@ export class DLServer {
         cacheDir: this.options.cacheDir,
         limitFileAccess: this.options.limitFileAccess,
       },
+    });
+    registerConversionRouters(app, {
+      conversionManager: this.conversionManager,
     });
   }
 }

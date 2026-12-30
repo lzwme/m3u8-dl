@@ -1,7 +1,9 @@
 import { ref } from 'vue';
+import { useConversionStore } from '@/stores/conversion';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useServerStore } from '@/stores/server';
 import { useTasksStore } from '@/stores/tasks';
+import type { ConversionTask } from '@/types/conversion';
 import type { DownloadTask } from '@/types/task';
 import { toast } from '@/utils/toast';
 
@@ -104,6 +106,17 @@ function _connect(token: string) {
         case 'delete':
           if (Array.isArray(data)) {
             tasksStore.deleteTasks(data);
+          }
+          break;
+        // 格式转换：任务变更与进度，独立于下载任务
+        case 'conversion':
+          if (data && typeof data === 'object') {
+            useConversionStore().upsert(data as ConversionTask);
+          }
+          break;
+        case 'conversionProgress':
+          if (data?.id) {
+            useConversionStore().setProgress(data.id, Number(data.percent) || 0);
           }
           break;
         case 'queueStatus':
