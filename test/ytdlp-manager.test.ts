@@ -184,8 +184,10 @@ describe('ytdlp-manager', () => {
         assert.equal(result, target);
         const info = await stat(target);
         assert.equal(info.size, body.length);
-        // 可执行权限
-        assert.ok((info.mode & 0o111) !== 0);
+        // Windows 的 NTFS 没有 Unix 可执行权限位，chmod 不会体现在 mode 上
+        if (platform() !== 'win32') {
+          assert.ok((info.mode & 0o111) !== 0);
+        }
       } finally {
         server.closeAllConnections?.();
         await new Promise<void>(resolve => server.close(() => resolve()));
