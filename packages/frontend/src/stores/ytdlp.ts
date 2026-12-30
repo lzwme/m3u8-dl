@@ -1,14 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { YtDlpProgress, YtDlpSource, YtDlpStatus } from '@/types/api';
-import {
-  cancelYtDlpDownload,
-  checkYtDlpPath,
-  downloadYtDlp,
-  fetchLatestYtDlpRelease,
-  fetchYtDlpSources,
-  request,
-} from '@/utils/request';
+import { cancelYtDlpDownload, checkYtDlpPath, downloadYtDlp, fetchLatestYtDlpRelease, fetchYtDlpSources, request } from '@/utils/request';
 import { useConfigStore } from './config';
 
 /** 初始占位：probeState 为 pending，明确表示「还没检测到」，而不是「没安装」。 */

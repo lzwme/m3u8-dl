@@ -166,7 +166,7 @@ export function probeYtDlpVersionAsync(bin: string): Promise<VersionProbeResult>
         }
         const version = String(stdout).trim().split(/\r?\n/)[0] || '';
         resolvePromise(version ? { version, state: 'ok' } : { version: '', state: 'failed', error: '未输出版本号' });
-      },
+      }
     );
   });
 }
