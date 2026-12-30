@@ -571,7 +571,8 @@ export default {
       downloadSuccess: 'Installation complete',
       downloadFailed: 'Download failed',
       updateAvailable: 'New version {version} available',
-      platformUnsupported: 'Automatic download is not supported on this platform. Download from GitHub and place it in the directory below.',
+      platformUnsupported:
+        'Automatic download is not supported on this platform. Download from GitHub and place it in the directory below.',
       managedPath: 'Managed directory: {path} (files placed here are detected automatically)',
     },
     defaultHeaders: 'Default Headers',

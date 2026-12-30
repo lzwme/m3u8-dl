@@ -13,6 +13,11 @@ import {
 } from '../src/lib/converter';
 import { listConversionSources } from '../src/server/routes/conversion';
 
+/** 断言两个路径指向同一位置：归一化为绝对路径后比较，避免 Windows 盘符/分隔符差异 */
+function assertPathEqual(actual: string, expected: string): void {
+  assert.equal(resolve(actual), resolve(expected));
+}
+
 describe('converter', () => {
   let base: string;
   let root: string;
@@ -98,15 +103,15 @@ describe('converter', () => {
 
   describe('buildOutputPath', () => {
     it('同目录加 _converted 后缀', () => {
-      assert.equal(buildOutputPath('/data/a/video.mp4', 'mkv'), '/data/a/video_converted.mkv');
+      assertPathEqual(buildOutputPath('/data/a/video.mp4', 'mkv'), '/data/a/video_converted.mkv');
     });
 
     it('替换而非追加扩展名', () => {
-      assert.equal(buildOutputPath('/data/a/video.mp4', 'mp3'), '/data/a/video_converted.mp3');
+      assertPathEqual(buildOutputPath('/data/a/video.mp4', 'mp3'), '/data/a/video_converted.mp3');
     });
 
     it('处理无扩展名的输入', () => {
-      assert.equal(buildOutputPath('/data/a/video', 'mp4'), '/data/a/video_converted.mp4');
+      assertPathEqual(buildOutputPath('/data/a/video', 'mp4'), '/data/a/video_converted.mp4');
     });
   });
 

@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { YtDlpProgress, YtDlpSource, YtDlpStatus } from '@/types/api';
-import { useConfigStore } from './config';
 import {
   cancelYtDlpDownload,
   checkYtDlpPath,
@@ -10,6 +9,7 @@ import {
   fetchYtDlpSources,
   fetchYtDlpStatus,
 } from '@/utils/request';
+import { useConfigStore } from './config';
 
 const emptyStatus: YtDlpStatus = {
   available: false,

@@ -23,20 +23,20 @@ import { CacheStorageManager } from './cache-storage.js';
 import { SERVER_DERIVED_CONFIG_KEYS, SERVER_DL_OPTION_KEYS, SERVER_WEB_OPTION_KEYS, type ServerRuntimeConfig } from './context.js';
 import { ConversionManager } from './conversion-manager.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
-import { YtDlpManager } from './ytdlp-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
 import { registerBaseRouters } from './routes/base.js';
 import { registerConversionRouters } from './routes/conversion.js';
 import { registerFfmpegRouters } from './routes/ffmpeg.js';
-import { registerYtDlpRouters } from './routes/ytdlp.js';
 import { registerLocalRouters } from './routes/local.js';
 import { registerSearchRouters } from './routes/search.js';
 import { registerStorageRouters } from './routes/storage.js';
 import { registerSubscriptionRouters } from './routes/subscription.js';
 import { registerTaskRouters } from './routes/tasks.js';
+import { registerYtDlpRouters } from './routes/ytdlp.js';
 import { SearchApiManager } from './search-api-manager.js';
 import { SubscriptionManager } from './subscription-manager.js';
 import { type CacheItem, TaskStore } from './task-store.js';
+import { YtDlpManager } from './ytdlp-manager.js';
 
 interface DLServerOptions {
   port?: number;

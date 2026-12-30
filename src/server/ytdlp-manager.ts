@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { t } from '../lib/i18n.js';
+import { logger } from '../lib/utils.js';
 import {
   downloadYtDlp,
   getLatestYtDlpTag,
@@ -10,8 +12,6 @@ import {
   getYtDlpStatus,
   getYtDlpVersion,
 } from '../lib/ytdlp-manager.js';
-import { t } from '../lib/i18n.js';
-import { logger } from '../lib/utils.js';
 import type { YtDlpProgress, YtDlpSource, YtDlpStatus } from '../types/contract.js';
 
 export interface YtDlpManagerOptions {
@@ -66,9 +66,7 @@ export class YtDlpManager {
     const build = getYtDlpBuild();
     const base = getYtDlpSources();
     const prefix = this.options.getMirrorPrefix().trim();
-    const custom = prefix
-      ? [{ id: 'custom-prefix', label: '自定义加速前缀', url: `${prefix.replace(/\/+$/, '')}/{release}/{asset}` }]
-      : [];
+    const custom = prefix ? [{ id: 'custom-prefix', label: '自定义加速前缀', url: `${prefix.replace(/\/+$/, '')}/{release}/{asset}` }] : [];
     return [...custom, ...base].map(source => ({
       ...source,
       url: build ? source.url.replace('{release}', release).replace('{asset}', build.asset) : source.url,
@@ -151,9 +149,7 @@ export class YtDlpManager {
               onProgress: emit,
             });
 
-            const version = getYtDlpStatus('', this.options.cacheDir).available
-              ? getYtDlpStatus('', this.options.cacheDir).version
-              : tag;
+            const version = getYtDlpStatus('', this.options.cacheDir).available ? getYtDlpStatus('', this.options.cacheDir).version : tag;
             await this.options.onInstalled?.(targetPath);
             this.latest = tag;
             this.options.onStatus?.({ ...this.status, version });
