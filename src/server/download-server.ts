@@ -1,7 +1,7 @@
 import { promises as fsPromises } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, resolve } from 'node:path';
-import { assign, formatByteSize, md5 } from '@lzwme/fe-utils';
+import { assign, formatByteSize } from '@lzwme/fe-utils';
 import { cyan, gray, red } from 'console-log-colors';
 import type { Express } from 'express';
 import type { WebSocketServer } from 'ws';
@@ -18,6 +18,7 @@ import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool } from '../types/m3u8.
 import { VideoParser } from '../video-parser/index.js';
 import { clearYtDlpVersionCache } from '../video-parser/parsers/ytdlp-parser.js';
 import { createServerApp } from './app.js';
+import { hashToken } from './auth.js';
 import { CacheStorageManager } from './cache-storage.js';
 import type { ServerRuntimeConfig } from './context.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
@@ -154,7 +155,7 @@ export class DLServer {
     this.searchApiManager = new SearchApiManager(resolve(opts.cacheDir, 'api-sites.json'));
     this.searchApiManager.load();
 
-    if (opts.token) opts.token = md5(opts.token.trim()).slice(0, 8);
+    if (opts.token) opts.token = hashToken(opts.token);
     this.ffmpegManager = new FfmpegManager({
       cacheDir: opts.cacheDir,
       getConfiguredPath: () => this.cfg.dlOptions.ffmpegPath || '',

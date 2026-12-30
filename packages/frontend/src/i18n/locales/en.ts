@@ -268,6 +268,7 @@ export default {
   },
   error: {
     unauthorized: 'Unauthorized access',
+    tooManyRequests: 'Too many attempts, please try again later',
     downloadFailed: 'Download failed',
     requestFailed: 'Request failed',
     unknownError: 'Unknown error',

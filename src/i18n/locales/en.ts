@@ -136,6 +136,7 @@ export default {
   api: {
     error: {
       unauthorized: 'Unauthorized access',
+      tooManyRequests: 'Too many attempts, please try again later',
       configSaveFailed: 'Config save failed',
       unknown: 'Unknown error',
       downloadFailed: 'Download failed',

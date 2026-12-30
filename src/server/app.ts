@@ -8,6 +8,7 @@ import type { WebSocketServer } from 'ws';
 import { getLang, LANG_CODES, t } from '../lib/i18n.js';
 import { checkFileExists, logger } from '../lib/utils.js';
 import type { ServerInfo } from '../types/contract.js';
+import { allowAttempt, clearAttempts, clientKeyOf, isPublicPath, recordFailedAttempt, verifyToken } from './auth.js';
 
 const rootDir = resolve(__dirname, '../..');
 
@@ -130,15 +131,23 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
       return;
     }
 
-    if (options.token && req.headers.authorization !== options.token) {
-      const ignorePaths = ['/healthcheck', '/localplay'];
-      if (!ignorePaths.some(d => req.url.includes(d))) {
-        const lang = getLangFromRequest(req);
-        const clientIp = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-        logger.warn('Unauthorized access:', clientIp, req.url, req.headers.authorization);
-        res.status(401).json({ message: t('api.error.unauthorized', lang), code: 1008 });
+    if (options.token && !isPublicPath(req.path)) {
+      const clientKey = clientKeyOf(req);
+      const provided = req.headers.authorization;
+      if (!verifyToken(options.token, provided)) {
+        // 只记录来源与路径，绝不打印 token 本身
+        if (allowAttempt(clientKey)) {
+          logger.warn('Unauthorized access:', clientKey, req.method, req.path);
+          recordFailedAttempt(clientKey);
+        } else {
+          logger.warn('Too many unauthorized attempts:', clientKey, req.method, req.path);
+          res.status(429).json({ message: t('api.error.tooManyRequests', getLangFromRequest(req)), code: 1008 });
+          return;
+        }
+        res.status(401).json({ message: t('api.error.unauthorized', getLangFromRequest(req)), code: 1008 });
         return;
       }
+      clearAttempts(clientKey);
     }
 
     next();
@@ -150,7 +159,7 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
 
     if (options.token) {
       const token = getUrlParams(req.url).token;
-      if (!token || token !== options.token) {
+      if (!verifyToken(options.token, token)) {
         logger.error('Unauthorized client:', req.socket.remoteAddress);
         ws.close(1008, 'Unauthorized');
         return;

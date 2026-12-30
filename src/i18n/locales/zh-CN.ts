@@ -133,6 +133,7 @@ export default {
   api: {
     error: {
       unauthorized: '未授权，禁止访问',
+      tooManyRequests: '尝试过于频繁，请稍后再试',
       configSaveFailed: '配置保存失败',
       unknown: '未知错误',
       downloadFailed: '下载失败',
