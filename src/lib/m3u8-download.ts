@@ -96,7 +96,16 @@ const cache = {
   m3u8Info: {} as Record<string, unknown>,
   downloading: new Set<string>(),
 };
-const tsDlFile = resolve(__dirname, './ts-download.js');
+/**
+ * worker 入口。
+ *
+ * 生产构建产物在 `cjs/`，`__dirname` 下就是 `ts-download.js`。但直接跑
+ * TypeScript 源码时（`tsx` / 单元测试）同目录下只有 `.ts`，worker 无法加载，
+ * 因此回退到编译产物。这样测试才能覆盖真实的分片调度路径。
+ */
+const tsDlFile = existsSync(resolve(__dirname, './ts-download.js'))
+  ? resolve(__dirname, './ts-download.js')
+  : resolve(__dirname, '../../cjs/lib/ts-download.js');
 export const workPollPublic: M3u8WorkerPool = new WorkerPool(tsDlFile);
 
 async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
@@ -361,10 +370,26 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
       filename: options.filename,
       threadNum: options.threadNum,
     };
+    // 取消标记：onProgress 返回 false（服务端暂停/删除）或 stopRequested 时置位。
+    // 没有它时，暂停后 barrier 永远等不到 open，m3u8Download 的 Promise 悬挂，
+    // 服务端 afterDownload 不会执行，workPoll 也不会关闭。
+    let aborted = false;
+    const abort = () => {
+      if (aborted) return;
+      aborted = true;
+      activeCancels.delete(url);
+      barrier.open();
+    };
+    activeCancels.set(url, abort);
+
     const runTask = (data: TsItemInfo[]) => {
       for (const info of data) {
+        // 已取消就不再提交新分片（包括重试）
+        if (aborted) return;
         const o = JSON.parse(JSON.stringify(options));
         workPoll.runTask({ url, info, options: o, crypto: m3u8Info.crypto[info.keyUri] }, (err, res, taskStartTime) => {
+          // 取消后到达的回调不再推进状态，避免把已暂停的任务写回「下载中」
+          if (aborted) return;
           stats.errmsg = err ? (err.cause as string) || err.message || err.toString() : '';
 
           // tsDownload 失败时不会抛错，而是返回 { success: false }，因此必须把这种结果也纳入失败分支，
@@ -432,7 +457,12 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
             );
           }
 
-          if (options.onProgress) options.onProgress(finished, m3u8Info.tsCount, info, stats);
+          // onProgress 返回 false 表示上层要求停止（服务端暂停/删除任务）
+          const keepGoing = options.onProgress ? options.onProgress(finished, m3u8Info.tsCount, info, stats) : true;
+          if (keepGoing === false) {
+            abort();
+            return;
+          }
 
           if (finished === m3u8Info.tsCount) {
             // pool.close();
@@ -460,6 +490,16 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
 
     await barrier.wait();
     workPoll.close();
+    activeCancels.delete(url);
+
+    // 用户暂停/删除：保留已下载分片供续传，不做合并，结果标记 paused
+    // 让服务端能区分「暂停」与「失败」
+    if (aborted) {
+      result.paused = true;
+      result.filepath = '';
+      result.stats = stats;
+      return processMediaLibrary(result, options);
+    }
 
     const partial = stats.tsFailed > 0;
     const failedRatio = stats.tsFailed / (stats.tsCount || 1);
@@ -515,11 +555,23 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
   return processMediaLibrary(result, options);
 }
 
+/**
+ * 当前正在运行的 m3u8 下载的取消器，按 url 索引。
+ *
+ * `m3u8DLStop` 只清队列是不够的：已在 worker 里跑的分片不会回滚，
+ * 而 `barrier` 只在全部分片完成时才 open。没有这个注册表，暂停后
+ * `m3u8Download` 的 Promise 会一直悬挂。
+ */
+const activeCancels = new Map<string, () => void>();
+
 export function m3u8DLStop(url: string, wp = workPollPublic) {
   const liveCount = stopLiveDownload(url);
+  // 先触发取消，让 barrier 立刻释放、后续分片不再提交
+  activeCancels.get(url)?.();
   if (!wp?.removeTask) return liveCount;
   const count = wp.removeTask(task => task.url === url);
-  // 进行中的任务，最多允许继续下载 10s
-  if (count === 0 && wp !== workPollPublic) setTimeout(() => wp.close(), 10_000);
+  // 进行中的任务，最多允许继续下载 10s。
+  // unref：这个定时器只用于清理，不该阻止进程退出（SDK 作为库被引入时尤其重要）
+  if (count === 0 && wp !== workPollPublic) setTimeout(() => wp.close(), 10_000).unref();
   return count + liveCount;
 }

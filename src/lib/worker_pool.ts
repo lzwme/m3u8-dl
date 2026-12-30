@@ -46,6 +46,11 @@ export class WorkerPool<T = unknown, R = unknown> extends EventEmitter {
 
     for (let i = 0; i < numThreads; i++) this.addNewWorker(processorFile);
 
+    // worker 默认会撑住事件循环。SDK 作为库被引入时（含单元测试），
+    // 不该因为一个还没用到的全局池而无法退出，因此这里 unref。
+    // 有任务时 runTask 会 ref 回去，见下。
+    for (const worker of this.workers) worker.unref();
+
     // 每当发出 kWorkerFreedEvent 时，调度队列中待处理的下一个任务（如果有）。
     this.on(kWorkerFreedEvent, () => {
       if (this.tasks.length > 0) {
@@ -67,6 +72,8 @@ export class WorkerPool<T = unknown, R = unknown> extends EventEmitter {
       if (r) {
         this.workerTaskInfo.delete(worker);
         this.freeWorkers.push(worker);
+        // 回到空闲后不再撑住事件循环
+        worker.unref();
         this.emit(kWorkerFreedEvent);
         r.done(null, result);
       }
@@ -104,6 +111,8 @@ export class WorkerPool<T = unknown, R = unknown> extends EventEmitter {
 
     const worker = this.freeWorkers.pop();
     if (worker) {
+      // 有任务在跑时必须 ref，否则进程可能在下载途中退出
+      worker.ref();
       this.workerTaskInfo.set(worker, new WorkerPoolTaskInfo<R>(callback));
       worker.postMessage(task);
     }
