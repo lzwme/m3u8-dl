@@ -23,8 +23,9 @@
           <button class="btn btn-icon" :title="$t('taskItem.detail')" :aria-label="$t('taskItem.detail')" @click="$emit('show-detail')">
             <AppIcon icon="fa-info-circle" />
           </button>
+          <!-- 按状态只保留有意义的动作，不显示永远禁用的按钮 -->
           <button
-            v-if="task.status === 'resume' || task.status === 'pending'"
+            v-if="canPause"
             class="btn btn-icon"
             :title="$t('taskItem.pause')"
             :aria-label="$t('taskItem.pause')"
@@ -33,7 +34,7 @@
             <AppIcon icon="fa-pause" />
           </button>
           <button
-            v-if="task.status === 'pause' || task.status === 'error'"
+            v-else-if="canResume"
             class="btn btn-icon"
             :title="$t('taskItem.resume')"
             :aria-label="$t('taskItem.resume')"
@@ -90,21 +91,37 @@
         </div>
         <div class="progress-meta">
           <span class="tnum pct">{{ percent }}%</span>
-          <span v-if="task.status === 'error'" class="tnum error-text" :title="task.errmsg">{{ task.errmsg }}</span>
+          <!-- 失败原因直接可展开，不用 hover 猜 -->
+          <button
+            v-if="task.status === 'error' && task.errmsg"
+            class="error-text error-toggle"
+            :aria-expanded="errorExpanded"
+            @click="errorExpanded = !errorExpanded"
+          >
+            <AppIcon :icon="errorExpanded ? 'fa-chevron-down' : 'fa-chevron-right'" />
+            <span class="error-summary">{{ task.errmsg }}</span>
+          </button>
           <span v-else-if="task.status === 'resume'" class="tnum speed">{{ speedText }}</span>
           <span v-else class="tnum speed">{{ avgSpeedText }}</span>
-          <span v-if="warnings.length" class="warning-text" :title="warningsText">
+          <button v-if="warnings.length" class="warning-text warning-toggle" :aria-expanded="warningsExpanded" @click="warningsExpanded = !warningsExpanded">
             <AppIcon icon="fa-exclamation-triangle" />
             <span class="tnum">{{ warnings.length }}</span>
-          </span>
+          </button>
         </div>
+
+        <p v-if="task.status === 'error' && errorExpanded && task.errmsg" class="detail-text error-detail" role="alert">
+          {{ task.errmsg }}
+        </p>
+        <ul v-if="warningsExpanded && warnings.length" class="detail-text warning-detail">
+          <li v-for="(warning, index) in warnings" :key="index">{{ warning }}</li>
+        </ul>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DownloadTask } from '@/types/task';
 import { useConfigStore } from '@/stores/config';
@@ -116,6 +133,14 @@ const props = defineProps<{
   task: DownloadTask;
   isSelected: boolean;
 }>();
+
+const errorExpanded = ref(false);
+const warningsExpanded = ref(false);
+
+/** 下载中/排队中可暂停 */
+const canPause = computed(() => props.task.status === 'resume' || props.task.status === 'pending');
+/** 暂停/失败可继续 */
+const canResume = computed(() => props.task.status === 'pause' || props.task.status === 'error');
 
 defineEmits<{
   (e: 'toggle-select'): void;
@@ -172,7 +197,6 @@ const avgSpeedText = computed(() => props.task.avgSpeedDesc || (props.task.avgSp
 
 /** 非致命告警：任务本身成功，仅可选步骤未完成 */
 const warnings = computed(() => props.task.warnings || []);
-const warningsText = computed(() => [t('task.warningTitle'), ...warnings.value].join('\n'));
 </script>
 
 <style scoped>
@@ -353,6 +377,7 @@ const warningsText = computed(() => [t('task.warningTitle'), ...warnings.value].
 
 .progress-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   flex: none;
@@ -391,12 +416,61 @@ const warningsText = computed(() => [t('task.warningTitle'), ...warnings.value].
   color: var(--status-error-text);
 }
 
+/* 失败原因可展开：hover 只能看到截断文本，点一下才能看全 */
+.error-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.error-toggle:hover .error-summary {
+  text-decoration: underline;
+}
+
+.error-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .warning-text {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   color: var(--accent-amber-text);
-  cursor: help;
+  cursor: pointer;
+}
+
+.warning-text:hover {
+  text-decoration: underline;
+}
+
+.detail-text {
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.error-detail {
+  color: var(--status-error-text);
+}
+
+.warning-detail {
+  margin-left: 14px;
+  color: var(--accent-amber-text);
 }
 
 .live-dot {

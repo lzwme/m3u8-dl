@@ -324,6 +324,17 @@ export default {
     warnings: '告警',
     warningTitle: '下载已完成，但部分可选步骤未完成（非致命）',
   },
+  batchPreview: {
+    title: '解析预览',
+    valid: '有效 {count} 条',
+    invalid: '无效 {count} 条',
+    empty: '尚未识别到链接',
+    reason: {
+      empty: '空行',
+      'not-http': '不是 http/https 链接',
+      'invalid-url': '链接格式不正确',
+    },
+  },
   config: {
     title: '配置设置',
     subtitle: '下载、代理与 ffmpeg 组件的全局设置',

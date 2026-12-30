@@ -326,6 +326,17 @@ export default {
     warnings: 'Warnings',
     warningTitle: 'The download finished, but some optional steps did not complete (non-fatal)',
   },
+  batchPreview: {
+    title: 'Parse Preview',
+    valid: '{count} valid',
+    invalid: '{count} invalid',
+    empty: 'No links detected yet',
+    reason: {
+      empty: 'Empty line',
+      'not-http': 'Not an http/https link',
+      'invalid-url': 'Malformed URL',
+    },
+  },
   config: {
     title: 'Config Settings',
     subtitle: 'Global settings for downloads, proxy and the ffmpeg component',

@@ -97,6 +97,9 @@
                   </ul>
                 </div>
               </transition>
+
+              <!-- 逐行预览：让用户看到哪一行写错了，而不是只给一个总数 -->
+              <BatchUrlPreview v-if="downloadUrls.trim()" :text="downloadUrls" />
             </div>
           </div>
 
@@ -396,6 +399,7 @@ import { useConfigStore } from '@/stores/config';
 import { useTasksStore } from '@/stores/tasks';
 import { useModalClose } from '@/composables/useModal';
 import type { DownloadTaskOptions } from '@/types/task';
+import BatchUrlPreview from './BatchUrlPreview.vue';
 import Collapse from './Collapse.vue';
 
 const { t } = useI18n();
