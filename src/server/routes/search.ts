@@ -9,7 +9,8 @@ import {
 import { getM3u8Urls } from '../../lib/getM3u8Urls.js';
 import { t } from '../../lib/i18n.js';
 import { sendNotification } from '../../lib/notifier.js';
-import { logger } from '../../lib/utils.js';
+import { fetchRemoteConfig } from '../../lib/remote-config-import.js';
+import { logger, request } from '../../lib/utils.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
 import type { SearchApiManager } from '../search-api-manager.js';
@@ -58,6 +59,66 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
       const data = searchApiManager.add(req.body || {});
       res.json({ code: 0, data });
     } catch (error) {
+      res.status(400).json({ code: 1, message: (error as Error).message });
+    }
+  });
+
+  /** 从远程地址拉取并解析采集站列表，返回预览（不写入配置） */
+  app.post('/api/search/apis/import/preview', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    try {
+      const url = String(req.body?.url || '').trim();
+      const result = await fetchRemoteConfig(url, cfg.webOptions, async (target, timeout) => {
+        const { buffer, response } = await request.get<unknown>(target, undefined, null, { timeout, rejectUnauthorized: false });
+        const status = response?.statusCode || 0;
+        if (status < 200 || status >= 300) throw new Error(`HTTP ${status}`);
+        return buffer.toString('utf8');
+      });
+      if (!result.ok) {
+        res.status(400).json({ code: 1, message: result.error });
+        return;
+      }
+      const existing = new Set(searchApiManager.list().map(site => site.api));
+      const sites = (result.sites || []).map(site => ({ ...site, exists: existing.has(site.api) }));
+      res.json({
+        code: 0,
+        data: {
+          url: result.url,
+          requestUrl: result.requestUrl,
+          mirrorApplied: result.mirrorApplied,
+          format: result.format,
+          sites,
+          total: sites.length,
+          existingCount: sites.filter(site => site.exists).length,
+        },
+      });
+    } catch (error) {
+      logger.error('[search-api:import:preview]', error);
+      res.status(400).json({ code: 1, message: t('search.import.previewFailed', lang) });
+    }
+  });
+
+  /** 批量导入采集站（传入已选中的站点，按 API 去重后写入配置） */
+  app.post('/api/search/apis/import', (req, res) => {
+    const lang = getLangFromRequest(req);
+    try {
+      const rawSites: unknown[] = Array.isArray(req.body?.sites) ? req.body.sites : [];
+      const items = rawSites
+        .map(site => site as { api?: unknown; name?: unknown; enabled?: unknown })
+        .filter(site => site && typeof site.api === 'string' && site.api.trim())
+        .map(site => ({
+          api: String(site.api),
+          name: typeof site.name === 'string' ? site.name : undefined,
+          enabled: site.enabled !== false,
+        }));
+      if (!items.length) {
+        res.status(400).json({ code: 1, message: t('search.import.emptyResult', lang) });
+        return;
+      }
+      const result = searchApiManager.importSites(items);
+      res.json({ code: 0, data: result });
+    } catch (error) {
+      logger.error('[search-api:import]', error);
       res.status(400).json({ code: 1, message: (error as Error).message });
     }
   });

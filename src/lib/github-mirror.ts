@@ -98,3 +98,89 @@ export function resolveDownloadSources<T extends { id: string; label: string; ur
   // 返回新数组：调用方可能复用原始列表（如常量池），不能就地修改
   return [sources[index], ...sources.slice(0, index), ...sources.slice(index + 1)];
 }
+
+const GITHUB_HOSTS = new Set([
+  'github.com',
+  'raw.githubusercontent.com',
+  'githubusercontent.com',
+  'api.github.com',
+  'objects.githubusercontent.com',
+]);
+
+/**
+ * 判断给定 URL 是否为可由 GitHub 加速前缀代理的地址。
+ * 仅包含 ghproxy 类镜像支持的 github.com / githubusercontent.com 域名；
+ * `*.github.io` 等 Pages 域名不在代理范围，按普通地址直接请求。
+ */
+export function isGithubUrl(input: string): boolean {
+  try {
+    const url = new URL(input.trim());
+    const host = url.hostname.toLowerCase();
+    if (GITHUB_HOSTS.has(host) || host.endsWith('.githubusercontent.com')) return true;
+    // 已被代理过的地址：https://gh-proxy.org/https://github.com/... 或 https://gh-proxy.org/https%3A%2F%2F...
+    const decoded = decodeURIComponent(url.pathname);
+    if (/\/https?:\/\/(raw\.)?github(com|usercontent\.com)/i.test(decoded) || /\/github\.com\//i.test(decoded)) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 将 `github.com/owner/repo/blob/branch/path` 网页地址转换为可直接获取原始内容的地址（保留代理前缀）。
+ * `raw` 链接、raw.githubusercontent.com 与代理后的 raw 链接保持不变。
+ */
+export function toGithubRawUrl(input: string): string {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return input.trim();
+  }
+
+  // 已是 raw 地址：只需把协议整理为标准 http(s)
+  if (url.hostname.toLowerCase() === 'github.com') {
+    const m = /^\/([^/]+)\/([^/]+)\/(?:raw|blob)\/(.+)$/.exec(url.pathname);
+    if (m) {
+      const [, owner, repo, rest] = m;
+      return `https://raw.githubusercontent.com/${owner}/${repo}/${rest}${url.search}`;
+    }
+  }
+
+  // 带代理前缀的 github.com 链接：https://proxy/https://github.com/owner/repo/blob/ref/file.json
+  const decodedPath = decodeURIComponent(url.pathname);
+  const proxied = /^(.*)(https?:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:raw|blob)\/(.+))$/.exec(decodedPath);
+  if (proxied) {
+    const [, prefixPart, , owner, repo, rest] = proxied;
+    const base = `${url.origin}${prefixPart}`.replace(/\/+$/, '');
+    return `${base}/https://raw.githubusercontent.com/${owner}/${repo}/${rest}`;
+  }
+  return input.trim();
+}
+
+/**
+ * 若 URL 是 GitHub 地址且配置了全局加速前缀，则拼接代理前缀；非 GitHub 地址原样返回。
+ */
+export function applyGithubMirrorPrefix(url: string, mirrorPrefix: string): string {
+  const clean = url.trim();
+  if (!mirrorPrefix.trim()) return clean;
+  if (!isGithubUrl(clean)) return clean;
+  // 已包含加速前缀则不重复拼接
+  const prefix = mirrorPrefix.replace(/\/+$/, '');
+  if (prefix && (clean === prefix || clean.startsWith(`${prefix}/`))) return clean;
+
+  // 代理配置形如 `https://gh-proxy.org/https://github.com`（含 /github.com 根）时，去掉 /github.com 后缀后拼完整地址
+  let effectivePrefix = prefix;
+  if (/\/github\.com$/i.test(effectivePrefix)) effectivePrefix = effectivePrefix.slice(0, -'/github.com'.length);
+  return `${effectivePrefix}/${clean}`;
+}
+
+/**
+ * 解析全局 `githubMirrorPrefix` 配置项（支持内置镜像 id、自定义前缀、旧 ffmpegMirrorPrefix 字段）。
+ */
+export function resolveConfiguredMirrorPrefix(webOptions: { githubMirrorPrefix?: string; ffmpegMirrorPrefix?: string }): string {
+  const raw = (webOptions.githubMirrorPrefix || webOptions.ffmpegMirrorPrefix || '').trim();
+  if (!raw) return '';
+  const preset = GH_PROXY_MIRRORS.find(mirror => mirror.id === raw);
+  return preset ? preset.prefix : normalizeMirrorPrefix(raw);
+}

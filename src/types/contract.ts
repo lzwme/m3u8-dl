@@ -319,6 +319,41 @@ export interface CollectionApiProbeResult {
   supportsCollection: boolean;
 }
 
+/** 远程配置导入时解析出的单个站点（`POST /api/search/apis/import/preview`） */
+export interface CollectionApiImportSite {
+  name: string;
+  api: string;
+  home?: string;
+  /** 远程配置里标明是否启用；缺省视为启用 */
+  enabled?: boolean;
+  remark?: string;
+  /** 本次导入前已存在于本地配置 */
+  exists?: boolean;
+}
+
+/** 远程配置解析预览结果（`POST /api/search/apis/import/preview`） */
+export interface CollectionApiImportPreview {
+  /** 用户输入的原始地址 */
+  url: string;
+  /** 实际请求地址（GitHub 地址会拼接全局加速前缀并转为 raw） */
+  requestUrl: string;
+  /** 是否应用了全局 GitHub 加速前缀 */
+  mirrorApplied: boolean;
+  /** 识别到的数据格式 */
+  format: 'remote-config' | 'ziyuanzhan' | 'generic-list' | 'unknown';
+  sites: CollectionApiImportSite[];
+  total: number;
+  existingCount: number;
+}
+
+/** 导入执行结果（`POST /api/search/apis/import`） */
+export interface CollectionApiImportResult {
+  added: CollectionApiSite[];
+  /** 已存在而跳过的 API 地址 */
+  skipped: string[];
+  failed: { api: string; name?: string; error: string }[];
+}
+
 /** 多源搜索时单个来源的执行结果 */
 export interface CollectionSearchSourceResult {
   apiId?: string;

@@ -36,6 +36,14 @@
               <AppIcon icon="fa-plus" />
               {{ $t('search.sources.add') }}
             </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="openImportDialog"
+            >
+              <AppIcon icon="fa-file-import" />
+              {{ $t('search.importDialog.open') }}
+            </button>
           </div>
         </div>
 
@@ -754,6 +762,13 @@
       @close="deleteTarget = null"
       @confirm="confirmDeleteSite"
     />
+
+    <RemoteConfigImportDialog
+      :visible="importDialogVisible"
+      :mirror-prefix="resolvedMirrorPrefix"
+      @close="importDialogVisible = false"
+      @imported="onSitesImported"
+    />
   </Layout>
 </template>
 
@@ -775,7 +790,9 @@ import PageHeader from '@/components/PageHeader.vue';
 import AppIcon from '@/components/AppIcon.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import CollectionDetailDialog from '@/components/CollectionDetailDialog.vue';
+import RemoteConfigImportDialog from '@/components/RemoteConfigImportDialog.vue';
 import { useModalClose } from '@/composables/useModal';
+import { useConfigStore } from '@/stores/config';
 import {
   COLLECTION_FIELDS,
   type CollectionFieldKey,
@@ -815,6 +832,19 @@ const editorError = ref('');
 const probing = ref(false);
 const saving = ref(false);
 const deleteTarget = ref<CollectionApiSite | null>(null);
+const importDialogVisible = ref(false);
+
+const configStore = useConfigStore();
+
+/** 当前生效的全局 GitHub 加速前缀：内置镜像 id 解析为实际前缀，自定义值原样使用 */
+const resolvedMirrorPrefix = computed(() => {
+  const raw = (configStore.config.githubMirrorPrefix || configStore.config.ffmpegMirrorPrefix || '').trim();
+  if (!raw) return '';
+  if (raw === 'gh-proxy') return 'https://gh-proxy.org/';
+  if (raw === 'gh-proxy-com') return 'https://gh-proxy.com/';
+  if (raw === 'ghfast') return 'https://ghfast.top/';
+  return raw;
+});
 
 useModalClose(() => editorVisible.value, closeEditor, editorPanelRef);
 
@@ -1084,6 +1114,23 @@ function openAddEditor() {
   probeResult.value = null;
   editorError.value = '';
   editorVisible.value = true;
+}
+
+function openImportDialog() {
+  void configStore.loadConfig();
+  importDialogVisible.value = true;
+}
+
+/** 导入完成后刷新源列表，默认勾选新导入的源并参与聚合搜索 */
+async function onSitesImported(result: { added: { id: string }[] }) {
+  await loadApis();
+  const newIds = (result.added || []).map(site => site.id).filter(Boolean);
+  if (newIds.length) {
+    const merged = new Set(selectedIds.value);
+    for (const id of newIds) merged.add(id);
+    selectedIds.value = [...merged];
+    sourcesExpanded.value = true;
+  }
 }
 
 function openEditEditor(site: CollectionApiSite) {

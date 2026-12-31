@@ -111,6 +111,15 @@ export default {
     idRequired: '缺少视频 ID',
     siteNotFound: '未找到指定的采集 API',
     apiExists: '该采集 API 已存在',
+    import: {
+      urlRequired: '请输入远程配置地址',
+      urlInvalid: '远程配置地址必须是有效的 HTTP/HTTPS URL',
+      invalidJson: '远程配置返回的不是合法 JSON',
+      unsupportedFormat: '无法识别的远程配置格式（顶层字段：{keys}）',
+      emptyResult: '远程配置中没有可用的采集站',
+      fetchFailed: '获取远程配置失败：{message}',
+      previewFailed: '解析远程配置失败',
+    },
   },
   ytdlp: {
     notFound: '未检测到 yt-dlp，请安装后重试，或配置 ytDlpPath（当前：{executable}）',

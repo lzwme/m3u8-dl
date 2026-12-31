@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { normalizeCollectionApiInput, probeCollectionApi } from '../lib/collection-search.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
-import type { CollectionApiProbeResult, CollectionApiSite, CollectionApiSiteInput } from '../types/contract.js';
+import type { CollectionApiImportResult, CollectionApiProbeResult, CollectionApiSite, CollectionApiSiteInput } from '../types/contract.js';
 import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
 export type CollectionApiSitePatch = Partial<CollectionApiSiteInput>;
@@ -107,6 +107,46 @@ export class SearchApiManager {
     const removed = this.items.delete(id);
     if (removed) this.save();
     return removed;
+  }
+
+  /**
+   * 批量导入采集站：按规范化后的 API 去重，已存在的跳过，单条非法不影响其余；批量落盘一次。
+   */
+  importSites(items: { name?: string; api: string; enabled?: boolean }[]): CollectionApiImportResult {
+    const existingApis = new Set([...this.items.values()].map(item => item.api));
+    const seenBatch = new Set<string>();
+    const added: CollectionApiSite[] = [];
+    const skipped: string[] = [];
+    const failed: { api: string; name?: string; error: string }[] = [];
+
+    for (const raw of items) {
+      const apiInput = String(raw?.api || '').trim();
+      try {
+        const api = normalizeCollectionApiInput(apiInput);
+        if (existingApis.has(api) || seenBatch.has(api)) {
+          skipped.push(api);
+          continue;
+        }
+        seenBatch.add(api);
+        const item: CollectionApiSite = {
+          id: randomUUID(),
+          name: String(raw?.name || '').trim() || defaultSiteName(api),
+          api,
+          apiType: 'json',
+          supportsSearch: true,
+          supportsCollection: true,
+          enabled: raw?.enabled !== false,
+          updatedAt: Date.now(),
+        };
+        this.items.set(item.id, item);
+        added.push(item);
+      } catch (error) {
+        failed.push({ api: apiInput, name: raw?.name, error: (error as Error).message });
+      }
+    }
+
+    if (added.length) this.save();
+    return { added, skipped, failed };
   }
 
   probe(input: string): Promise<CollectionApiProbeResult> {

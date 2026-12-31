@@ -114,6 +114,15 @@ export default {
     idRequired: 'Missing video ID',
     siteNotFound: 'Collection API not found',
     apiExists: 'This collection API already exists',
+    import: {
+      urlRequired: 'Please enter a remote config URL',
+      urlInvalid: 'The remote config URL must be a valid HTTP/HTTPS URL',
+      invalidJson: 'The remote config did not return valid JSON',
+      unsupportedFormat: 'Unrecognized remote config format (top-level keys: {keys})',
+      emptyResult: 'No usable collection sites found in the remote config',
+      fetchFailed: 'Failed to fetch the remote config: {message}',
+      previewFailed: 'Failed to parse the remote config',
+    },
   },
   ytdlp: {
     notFound: 'yt-dlp was not found. Install it and retry, or configure ytDlpPath (current: {executable})',
