@@ -217,6 +217,7 @@
     appearance: none;
     display: inline-grid;
     place-content: center;
+    flex-shrink: 0;
     width: 1.0625rem;
     height: 1.0625rem;
     padding: 0;

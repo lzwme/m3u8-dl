@@ -46,55 +46,21 @@
               @input="resetErrors"
             />
             <div class="flex gap-2 shrink-0">
-              <div ref="exampleRef" class="relative">
-                <div class="inline-flex items-stretch">
-                  <button
-                    type="button"
-                    class="btn btn-secondary whitespace-nowrap rounded-r-none"
-                    :title="$t('search.importDialog.exampleTitle')"
-                    @click="fillDefaultExample"
-                  >
-                    <AppIcon icon="fa-lightbulb" />
-                    {{ $t('search.importDialog.example') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-secondary px-2 rounded-l-none border-l border-gray-300/70"
-                    :aria-expanded="exampleOpen"
-                    :aria-label="$t('search.importDialog.moreExamples')"
-                    :title="$t('search.importDialog.moreExamples')"
-                    @click="toggleExamples"
-                  >
-                    <AppIcon icon="fa-caret-down" class="text-xs" />
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                class="btn btn-secondary whitespace-nowrap"
+                :title="$t('search.importDialog.exampleTitle')"
+                @click="fillDefaultExample"
+              >
+                <AppIcon icon="fa-lightbulb" />
+                {{ $t('search.importDialog.example') }}
+              </button>
               <button type="submit" class="btn btn-primary whitespace-nowrap" :disabled="parsing || !url.trim()">
                 <AppIcon :icon="parsing ? 'fa-spinner' : 'fa-search'" :class="{ 'fa-spin': parsing }" />
                 {{ parsing ? $t('search.importDialog.parsing') : $t('search.importDialog.parse') }}
               </button>
             </div>
           </div>
-          <Teleport to="body">
-            <div
-              v-if="exampleOpen"
-              ref="exampleMenuRef"
-              class="fixed z-[100] w-[min(92vw,26rem)] rounded-xl border border-gray-200 bg-white shadow-xl p-1.5"
-              :style="{ top: `${exampleMenuPos.top}px`, left: `${exampleMenuPos.left}px` }"
-            >
-              <p class="px-2 py-1 text-[11px] text-hint">{{ $t('search.importDialog.moreExamplesTitle') }}</p>
-              <button
-                v-for="ex in examples"
-                :key="ex.url"
-                type="button"
-                class="w-full text-left rounded-lg px-2 py-2 hover:bg-blue-50 transition-colors"
-                @click="applyExample(ex.url)"
-              >
-                <span class="block text-xs font-medium text-gray-800">{{ ex.label }}</span>
-                <span class="block text-[11px] font-mono text-gray-400 break-all leading-snug">{{ ex.url }}</span>
-              </button>
-            </div>
-          </Teleport>
           <p class="text-[11px] text-hint flex items-start gap-1">
             <AppIcon icon="fa-info-circle" class="mt-0.5 shrink-0" />
             <span>
@@ -228,33 +194,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-/** 示例远程配置地址（点击「示例」可一键填入） */
-const examples = [
-  {
-    label: 'GitHub 仓库 remote-config.json（lzwme/m3u8-dl）',
-    url: 'https://github.com/lzwme/m3u8-dl/raw/main/test/remote-config.json',
-  },
-  {
-    label: 'ziyuanzhan · latest.json（最新站点，示例格式 1）',
-    url: 'https://mylazily.github.io/ziyuanzhan/data/latest.json',
-  },
-  {
-    label: 'ziyuanzhan · top-rated.json（评分排行，示例格式 2）',
-    url: 'https://mylazily.github.io/ziyuanzhan/data/top-rated.json',
-  },
-];
+/** 示例远程配置地址（仅使用本仓库内的配置，点击「示例」一键填入） */
+const DEFAULT_EXAMPLE_URL = 'https://github.com/lzwme/m3u8-dl/raw/main/test/remote-config.json';
 
 const panelRef = ref<HTMLElement | null>(null);
-const exampleRef = ref<HTMLElement | null>(null);
-const exampleMenuRef = ref<HTMLElement | null>(null);
-const exampleMenuPos = ref({ top: 0, left: 0 });
 const url = ref('');
 const parsing = ref(false);
 const importing = ref(false);
 const errorMessage = ref('');
 const preview = ref<CollectionApiImportPreview | null>(null);
 const selectedSiteIds = ref<string[]>([]);
-const exampleOpen = ref(false);
 const importedSummary = ref<{ title: string; skipped?: string; failed?: string } | null>(null);
 
 const mirrorPrefix = computed(() => {
@@ -265,7 +214,7 @@ const mirrorPrefix = computed(() => {
 const formatLabel = computed(() => {
   const format = preview.value?.format || 'generic-list';
   if (format === 'remote-config') return t('search.importDialog.formatRemoteConfig');
-  if (format === 'ziyuanzhan') return t('search.importDialog.formatZiyuanzhan');
+  if (format === 'ziyuanzhan') return t('search.importDialog.formatSiteList');
   return t('search.importDialog.formatGenericList');
 });
 
@@ -273,40 +222,10 @@ useModalClose(() => props.visible, close, panelRef);
 
 watch(
   () => props.visible,
-  visible => {
-    if (visible) {
-      resetErrors();
-      exampleOpen.value = false;
-    } else {
-      exampleOpen.value = false;
-    }
+  () => {
+    resetErrors();
   }
 );
-
-watch(exampleOpen, open => {
-  if (open) {
-    // 计算浮层位置：优先右对齐触发按钮，避免超出视口右缘
-    const rect = exampleRef.value?.getBoundingClientRect();
-    if (rect) {
-      const width = Math.min(window.innerWidth * 0.92, 416);
-      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
-      exampleMenuPos.value = { top: Math.round(rect.bottom + 4), left: Math.round(left) };
-    }
-    setTimeout(() => {
-      const handler = (event: MouseEvent) => {
-        if (!exampleOpen.value) return;
-        const target = event.target as Node;
-        const inTrigger = exampleRef.value?.contains(target);
-        const inMenu = exampleMenuRef.value?.contains(target);
-        if (!inTrigger && !inMenu) {
-          exampleOpen.value = false;
-          document.removeEventListener('mousedown', handler, true);
-        }
-      };
-      document.addEventListener('mousedown', handler, true);
-    }, 0);
-  }
-});
 
 function close() {
   emit('close');
@@ -317,18 +236,9 @@ function resetErrors() {
   importedSummary.value = null;
 }
 
-function toggleExamples() {
-  exampleOpen.value = !exampleOpen.value;
-}
-
-/** 单击「示例」：直接填入默认的 remote-config.json 远程地址 */
+/** 单击「示例」：直接填入本仓库的 remote-config.json 远程地址 */
 function fillDefaultExample() {
-  applyExample(examples[0].url);
-}
-
-function applyExample(value: string) {
-  url.value = value;
-  exampleOpen.value = false;
+  url.value = DEFAULT_EXAMPLE_URL;
   preview.value = null;
   selectedSiteIds.value = [];
   resetErrors();

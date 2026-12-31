@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import express from 'express';
 import {
   fetchCollectionList,
   getCollectionDetail,
@@ -13,10 +14,13 @@ import {
   searchCollectionSites,
 } from '../src/lib/collection-search.js';
 import { setLanguage } from '../src/lib/i18n.js';
+import { registerSearchRouters } from '../src/server/routes/search.js';
 import { SearchApiManager } from '../src/server/search-api-manager.js';
 
 let server: Server;
 let baseUrl = '';
+let detailRequestCount = 0;
+let listRequestCount = 0;
 
 function jsonResponse(res: import('node:http').ServerResponse, body: unknown) {
   res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
@@ -66,9 +70,11 @@ before(async () => {
     const ids = url.searchParams.get('ids');
 
     if (url.pathname === '/api.php/provide/vod/') {
+      if (!ids) listRequestCount++;
       const pg = Number(url.searchParams.get('pg') || '1');
       const tId = url.searchParams.get('t');
       if (ids) {
+        detailRequestCount++;
         jsonResponse(res, { code: 1, total: 1, list: jsonDetail });
         return;
       }
@@ -364,5 +370,84 @@ describe('富字段、分类与分页采集（苹果 CMS videolist / list）', (
     assert.ok(!url.includes('at=xml'));
     assert.ok(!url.includes('pg=3'));
     assert.ok(url.includes('key=keep'));
+  });
+});
+
+describe('/api/search/list 与 /api/search/detail 缓存', () => {
+  async function startRouterApp() {
+    const app = express();
+    app.use(express.json());
+    app.use((_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      next();
+    });
+    registerSearchRouters(app, {
+      cfg: { dlOptions: {}, webOptions: {} } as never,
+      searchApiManager: new SearchApiManager(join(tmpdir(), 'm3u8-dl-detail-cache-test.json')),
+    });
+
+    const apiServer = app.listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => apiServer.once('listening', resolve));
+    const address = apiServer.address();
+    assert.ok(address && typeof address === 'object');
+    return {
+      url: (path: string) => `http://127.0.0.1:${address.port}${path}`,
+      close: () => new Promise<void>(resolve => apiServer.close(() => resolve())),
+    };
+  }
+
+  function post(url: string, body: unknown) {
+    return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  }
+
+  const api = () => `${baseUrl}/api.php/provide/vod/`;
+
+  it('详情 1 小时内重复请求复用结果且不重复请求上游', async () => {
+    const router = await startRouterApp();
+    try {
+      const url = router.url('/api/search/detail');
+      const before = detailRequestCount;
+      const first = await post(url, { api: api(), id: 101 });
+      const second = await post(url, { api: api(), id: 101 });
+      const firstData = await first.json();
+      const secondData = await second.json();
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 200);
+      assert.equal(firstData.code, 0);
+      assert.deepEqual(secondData, firstData);
+      assert.equal(detailRequestCount, before + 1);
+      assert.equal(second.headers.get('cache-control'), 'private, max-age=3600');
+
+      const other = await post(url, { api: api(), id: 102 });
+      assert.equal((await other.json()).code, 0);
+      assert.equal(detailRequestCount, before + 2);
+    } finally {
+      await router.close();
+    }
+  });
+
+  it('列表 1 分钟内重复请求复用结果且不重复请求上游', async () => {
+    const router = await startRouterApp();
+    try {
+      const url = router.url('/api/search/list');
+      const before = listRequestCount;
+      const first = await post(url, { api: api(), page: 1 });
+      const second = await post(url, { api: api(), page: 1 });
+      const firstData = await first.json();
+      const secondData = await second.json();
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 200);
+      assert.equal(firstData.code, 0);
+      assert.deepEqual(secondData, firstData);
+      const upstreamCalls = listRequestCount - before;
+      assert.ok(upstreamCalls > 0);
+
+      const other = await post(url, { api: api(), page: 2 });
+      assert.equal((await other.json()).code, 0);
+      assert.equal(listRequestCount - before, upstreamCalls * 2);
+      assert.equal(second.headers.get('cache-control'), 'private, max-age=60');
+    } finally {
+      await router.close();
+    }
   });
 });

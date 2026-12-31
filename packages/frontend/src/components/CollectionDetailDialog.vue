@@ -146,7 +146,7 @@
               </div>
             </div>
             <iframe
-              :src="`/play.html?url=${encodeURIComponent(previewUrl)}`"
+              :src="previewIframeSrc"
               class="w-full aspect-video max-h-[50vh] border-0"
               allowfullscreen
             ></iframe>
@@ -290,13 +290,14 @@ import { useI18n } from 'vue-i18n';
 import type {
   CollectionDetail,
   CollectionEpisode,
+  CollectionPlayGroup,
   CollectionSearchItem,
 } from '@lzwme/m3u8-dl/contract';
 import AppIcon from '@/components/AppIcon.vue';
 import { useConfigStore } from '@/stores/config';
 import { useModalClose } from '@/composables/useModal';
 import { copyToClipboard } from '@/utils/clipboard';
-import { post, startDownload } from '@/utils/request';
+import { startDownload } from '@/utils/request';
 import { safeImageUrl } from '@/utils/collection-fields';
 import { toast } from '@/utils/toast';
 
@@ -314,6 +315,11 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const configStore = useConfigStore();
+
+/** m3u8 直链（支持带查询参数或片段） */
+const M3U8_URL_RE = /\.m3u8(?:[?#]|$)/i;
+/** 可直接交由内置播放器播放的媒体直链 */
+const DIRECT_MEDIA_URL_RE = /\.(m3u8|mp4|mkv|flv|ts)(?:[?#]|$)/i;
 
 const panelRef = ref<HTMLElement | null>(null);
 const selectedEpisodes = ref<CollectionEpisode[]>([]);
@@ -340,13 +346,27 @@ watch(
   { immediate: true }
 );
 
-// 详情加载完成后默认全选第一组线路（避免多线路重复下载同一剧集）
+function buildPlayGroups(detail: CollectionDetail | null): CollectionPlayGroup[] {
+  if (detail?.playGroups?.length) return detail.playGroups;
+  const map = new Map<string, CollectionEpisode[]>();
+  for (const ep of detail?.episodes || []) {
+    const key = ep.source || t('search.playGroupFallback', { index: 1 });
+    const list = map.get(key) || [];
+    list.push(ep);
+    map.set(key, list);
+  }
+  return [...map.entries()].map(([source, episodes]) => ({ source, episodes }));
+}
+
+// 详情加载完成后默认选中 m3u8 线路（无 m3u8 时回退第一条线路），避免多线路重复下载同一剧集
 watch(
   () => props.detail,
   detail => {
     if (!detail) return;
-    const firstGroup = detail.playGroups?.[0]?.episodes;
-    selectedEpisodes.value = firstGroup?.length ? [...firstGroup] : [...detail.episodes];
+    const groups = buildPlayGroups(detail);
+    const preferredGroup = groups.find(group => group.episodes.some(ep => M3U8_URL_RE.test(ep.url))) || groups[0];
+    activeGroup.value = preferredGroup?.source || '__all__';
+    selectedEpisodes.value = preferredGroup?.episodes.length ? [...preferredGroup.episodes] : [...detail.episodes];
   },
   { immediate: true }
 );
@@ -367,17 +387,14 @@ const scoreText = computed(() => {
 });
 const contentText = computed(() => displayInfo.value?.vod_blurb || displayInfo.value?.vod_content || '');
 
-const playGroups = computed(() => {
-  if (props.detail?.playGroups?.length) return props.detail.playGroups;
-  const map = new Map<string, CollectionEpisode[]>();
-  for (const ep of props.detail?.episodes || []) {
-    const key = ep.source || t('search.playGroupFallback', { index: 1 });
-    const list = map.get(key) || [];
-    list.push(ep);
-    map.set(key, list);
-  }
-  return [...map.entries()].map(([source, episodes]) => ({ source, episodes }));
-});
+const playGroups = computed(() => buildPlayGroups(props.detail));
+
+/** 媒体直链走内置 m3u8 播放器；云播放网页地址直接用 iframe 内嵌原页面 */
+const previewIframeSrc = computed(() =>
+  DIRECT_MEDIA_URL_RE.test(previewUrl.value)
+    ? `/play.html?url=${encodeURIComponent(previewUrl.value)}`
+    : previewUrl.value
+);
 
 const episodes = computed<CollectionEpisode[]>(() => props.detail?.episodes || []);
 
@@ -457,36 +474,14 @@ async function copyAllLinks() {
   }
 }
 
-/**
- * 播放预览：如果本身是媒体直链直接内嵌播放；
- * 如果是网页播放地址（如 /play/xxx），先通过后端解析出真实 m3u8 再播放，失败则新窗口打开原页。
- */
-async function playEpisode(ep: CollectionEpisode) {
-  const url = ep.url;
-  if (/\.(m3u8|mp4|mkv|flv|ts)(\?|$)/i.test(url)) {
-    previewUrl.value = url;
-    previewTitle.value = `${infoTitle.value} ${ep.name}`;
-    return;
-  }
-
-  toast({ text: t('search.detail.resolvingPreview'), type: 'info' });
-  try {
-    const res = await post<Array<{ url: string; m3u8Urls: string[] }>>('/api/search/resolve', { urls: [url] });
-    const m3u8 = res.data?.[0]?.m3u8Urls?.[0];
-    if (res.code === 0 && m3u8) {
-      previewUrl.value = m3u8;
-      previewTitle.value = `${infoTitle.value} ${ep.name}`;
-      toast({ text: t('search.detail.resolveSuccess'), type: 'success' });
-      return;
-    }
-  } catch {
-    // fallback to open page directly
-  }
-  window.open(url, '_blank', 'noopener,noreferrer');
+/** 播放预览：媒体直链交给内置播放器，云播放网页地址以 iframe 内嵌原页面 */
+function playEpisode(ep: CollectionEpisode) {
+  previewUrl.value = ep.url;
+  previewTitle.value = `${infoTitle.value} ${ep.name}`;
 }
 
 function openInExternalPlayer(url: string) {
-  const isDirectMedia = /\.(m3u8|mp4)(\?|$)/i.test(url);
+  const isDirectMedia = /\.(m3u8|mp4)(?:[?#]|$)/i.test(url);
   const target = isDirectMedia
     ? `https://m3u8-player.lzw.me?url=${encodeURIComponent(url)}`
     : url;
@@ -494,8 +489,8 @@ function openInExternalPlayer(url: string) {
 }
 
 function openOriginalPage() {
-  // 优先打开第一条播放页链接（未含 .m3u8 的原始播放页），便于在官网查看
-  const firstPageUrl = episodes.value.find(ep => !/\.(m3u8|mp4|mkv)(\?|$)/i.test(ep.url))?.url;
+  // 优先打开第一条播放页链接（未含媒体直链后缀的原始播放页），便于在官网查看
+  const firstPageUrl = episodes.value.find(ep => !DIRECT_MEDIA_URL_RE.test(ep.url))?.url;
   if (firstPageUrl) window.open(firstPageUrl, '_blank', 'noopener,noreferrer');
 }
 

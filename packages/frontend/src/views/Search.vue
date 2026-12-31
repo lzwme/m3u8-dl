@@ -79,7 +79,7 @@
                 <label class="flex min-w-0 flex-1 items-start gap-2 cursor-pointer" :class="{ 'cursor-not-allowed': !site.enabled }">
                   <input
                     type="checkbox"
-                    class="mt-1"
+                    class="mt-0.5"
                     :checked="selectedIds.includes(site.id)"
                     :disabled="!site.enabled"
                     @change="toggleSource(site.id, $event)"
@@ -108,7 +108,7 @@
                   </button>
                 </div>
               </div>
-              <div class="flex flex-wrap gap-1.5 pl-5">
+              <div class="flex flex-wrap gap-1.5 pl-[25px]">
                 <span class="badge badge-neutral">{{ site.apiType.toUpperCase() }}</span>
                 <span class="badge" :class="site.supportsSearch ? 'badge-active' : 'badge-warning'">
                   {{ site.supportsSearch ? $t('search.sources.searchable') : $t('search.sources.searchUnsupported') }}
@@ -334,6 +334,9 @@
                     <span>{{ $t('search.fields.cover') }}</span>
                   </label>
                 </div>
+                <p v-if="mode === 'browse' && viewMode === 'poster'" class="text-[11px] text-blue-600">
+                  {{ $t('search.fields.coverPosterHint') }}
+                </p>
                 <p class="text-[11px] text-hint">{{ $t('search.fields.persistHint') }}</p>
               </div>
             </div>
@@ -457,7 +460,7 @@
               @keydown.enter.prevent="openDetail(item)"
             >
               <!-- 2:3 竖版海报 -->
-              <div v-if="showCover" class="relative aspect-[2/3] bg-gray-100 overflow-hidden">
+              <div v-if="coverVisible" class="relative aspect-[2/3] bg-gray-100 overflow-hidden">
                 <img
                   v-if="safeImageUrl(item.vod_pic) && !failedCovers.has(itemKey(item, index))"
                   :src="safeImageUrl(item.vod_pic)"
@@ -495,9 +498,9 @@
 
                 <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-hint leading-tight">
                   <span v-if="isVisible('type') && item.type_name" class="text-blue-600 bg-blue-50 px-1 rounded truncate max-w-full">{{ item.type_name }}</span>
-                  <span v-if="isVisible('year') && !showCover && item.vod_year">{{ item.vod_year }}</span>
-                  <span v-if="isVisible('remarks') && item.vod_remarks && !showCover" class="text-emerald-600 font-medium">{{ item.vod_remarks }}</span>
-                  <span v-if="isVisible('score') && scoreOf(item) && !showCover" class="text-amber-600 font-semibold">★ {{ scoreOf(item) }}</span>
+                  <span v-if="isVisible('year') && !coverVisible && item.vod_year">{{ item.vod_year }}</span>
+                  <span v-if="isVisible('remarks') && item.vod_remarks && !coverVisible" class="text-emerald-600 font-medium">{{ item.vod_remarks }}</span>
+                  <span v-if="isVisible('score') && scoreOf(item) && !coverVisible" class="text-amber-600 font-semibold">★ {{ scoreOf(item) }}</span>
                   <span v-if="isVisible('area') && item.vod_area">{{ item.vod_area }}</span>
                   <span v-if="isVisible('lang') && item.vod_lang">{{ item.vod_lang }}</span>
                   <span v-if="isVisible('time') && item.vod_time">{{ formatShortTime(item.vod_time) }}</span>
@@ -536,7 +539,7 @@
               @keydown.enter.prevent="openDetail(item)"
             >
               <!-- 缩略海报（2:3 比例，缺图或加载失败时显示占位） -->
-              <div v-if="showCover" class="relative w-14 h-20 sm:w-20 sm:h-[7.5rem] rounded-lg overflow-hidden bg-gray-100 shrink-0 ring-1 ring-black/5">
+              <div v-if="coverVisible" class="relative w-14 h-20 sm:w-20 sm:h-[7.5rem] rounded-lg overflow-hidden bg-gray-100 shrink-0 ring-1 ring-black/5">
                 <img
                   v-if="safeImageUrl(item.vod_pic) && !failedCovers.has(itemKey(item, index))"
                   :src="safeImageUrl(item.vod_pic)"
@@ -576,7 +579,7 @@
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-hint">
                   <span v-if="isVisible('year') && item.vod_year" class="text-gray-600 font-medium">{{ item.vod_year }}</span>
                   <span v-if="isVisible('type') && item.type_name" class="text-[11px] text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">{{ item.type_name }}</span>
-                  <span v-if="isVisible('remarks') && item.vod_remarks && !showCover" class="text-[11px] text-emerald-600 font-medium">{{ item.vod_remarks }}</span>
+                  <span v-if="isVisible('remarks') && item.vod_remarks && !coverVisible" class="text-[11px] text-emerald-600 font-medium">{{ item.vod_remarks }}</span>
                   <span v-if="isVisible('score') && scoreOf(item)" class="text-amber-600 font-semibold">★ {{ scoreOf(item) }}</span>
                   <span v-if="isVisible('area') && item.vod_area">{{ item.vod_area }}</span>
                   <span v-if="isVisible('lang') && item.vod_lang">{{ item.vod_lang }}</span>
@@ -889,6 +892,8 @@ const viewMode = ref<'poster' | 'list'>(
 );
 const visibleFields = ref<CollectionFieldKey[]>(loadVisibleFields(FIELDS_KEY));
 const showCover = ref(readStored(SHOW_COVER_KEY, 'true') !== 'false');
+// 列表浏览的海报模式下封面是主体，始终显示，不受「封面图」字段开关影响
+const coverVisible = computed(() => showCover.value || (mode.value === 'browse' && viewMode.value === 'poster'));
 const fieldPanelOpen = ref(false);
 const toolbarRef = ref<HTMLElement | null>(null);
 const failedCovers = ref<Set<string>>(new Set());

@@ -11,9 +11,61 @@ import { t } from '../../lib/i18n.js';
 import { sendNotification } from '../../lib/notifier.js';
 import { fetchRemoteConfig } from '../../lib/remote-config-import.js';
 import { logger, request } from '../../lib/utils.js';
+import type { CollectionDetail, CollectionListResult } from '../../types/contract.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
 import type { SearchApiManager } from '../search-api-manager.js';
+
+/** 简单 TTL 内存缓存：过期清理、容量上限与并发请求合并 */
+function createTtlCache<T>(ttl: number, max = 200) {
+  const entries = new Map<string, { expiresAt: number; value: T }>();
+  const pending = new Map<string, Promise<T>>();
+
+  function get(key: string): T | undefined {
+    const entry = entries.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt > Date.now()) return entry.value;
+    entries.delete(key);
+    return undefined;
+  }
+
+  function set(key: string, value: T) {
+    const now = Date.now();
+    if (entries.size >= max) {
+      for (const [k, entry] of entries) {
+        if (entry.expiresAt <= now) entries.delete(k);
+      }
+      while (entries.size >= max) {
+        const oldest = entries.keys().next().value;
+        if (oldest === undefined) break;
+        entries.delete(oldest);
+      }
+    }
+    entries.set(key, { expiresAt: now + ttl, value });
+  }
+
+  return async function resolve(key: string, loader: () => Promise<T>): Promise<T> {
+    const cached = get(key);
+    if (cached !== undefined) return cached;
+    const existing = pending.get(key);
+    if (existing) return existing;
+    const task = loader().then(value => {
+      set(key, value);
+      return value;
+    });
+    pending.set(key, task);
+    try {
+      return await task;
+    } finally {
+      pending.delete(key);
+    }
+  };
+}
+
+const MINUTE = 60 * 1000;
+/** 列表缓存 1 分钟；详情一般日更，缓存 1 小时 */
+const resolveListCache = createTtlCache<CollectionListResult>(MINUTE);
+const resolveDetailCache = createTtlCache<CollectionDetail>(60 * MINUTE);
 
 export interface SearchRouterOptions {
   cfg: ServerRuntimeConfig;
@@ -201,11 +253,12 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
         return;
       }
 
-      const data = await fetchCollectionList(target, {
-        page: req.body?.page,
-        typeId: req.body?.typeId,
-        keyword: req.body?.keyword ? String(req.body.keyword) : undefined,
-      });
+      const page = Math.max(1, Math.floor(Number(req.body?.page) || 1));
+      const typeId = req.body?.typeId != null && String(req.body.typeId).trim() !== '' ? String(req.body.typeId).trim() : undefined;
+      const keyword = req.body?.keyword ? String(req.body.keyword).trim() : undefined;
+      const cacheKey = JSON.stringify([target.id, target.name, target.api, target.apiType, page, typeId, keyword]);
+      const data = await resolveListCache(cacheKey, () => fetchCollectionList(target, { page, typeId, keyword }));
+      res.setHeader('Cache-Control', 'private, max-age=60');
       res.json({ code: 0, data });
     } catch (error) {
       logger.error('[collection:list]', error);
@@ -270,13 +323,21 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
         res.status(400).json({ code: 1, message: t('search.apiUrlInvalid', lang) });
         return;
       }
-      const data = await getCollectionDetail(String(siteApi), id);
-      data.info = {
-        ...data.info,
-        api_id: apiId ? String(apiId) : undefined,
-        api_name: apiId ? searchApiManager.get(String(apiId))?.name : undefined,
-        api_url: siteApi ? normalizeCollectionApiInput(String(siteApi)) : undefined,
-      };
+      const normalizedApi = normalizeCollectionApiInput(String(siteApi));
+      const cacheKey = JSON.stringify([apiId ? String(apiId) : '', normalizedApi, String(id ?? '')]);
+      const data = await resolveDetailCache(cacheKey, async () => {
+        const detail = await getCollectionDetail(normalizedApi, id);
+        return {
+          ...detail,
+          info: {
+            ...detail.info,
+            api_id: apiId ? String(apiId) : undefined,
+            api_name: apiId ? searchApiManager.get(String(apiId))?.name : undefined,
+            api_url: normalizedApi,
+          },
+        };
+      });
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       res.json({ code: 0, data });
     } catch (error) {
       logger.error('[collection:detail]', error);
