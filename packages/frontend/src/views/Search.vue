@@ -221,7 +221,7 @@
           <div class="flex flex-col gap-2 sm:flex-row">
             <input
               v-model="browseKeyword"
-              class="field flex-1"
+              class="field sm:flex-1"
               :placeholder="$t('search.browseFilterPlaceholder')"
               :aria-label="$t('search.browseFilterPlaceholder')"
             />

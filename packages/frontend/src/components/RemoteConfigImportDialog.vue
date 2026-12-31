@@ -39,7 +39,7 @@
               id="remote-config-url"
               v-model="url"
               type="text"
-              class="field flex-1 font-mono text-xs"
+              class="field font-mono text-xs sm:flex-1"
               :placeholder="$t('search.importDialog.urlPlaceholder')"
               autocomplete="off"
               spellcheck="false"
