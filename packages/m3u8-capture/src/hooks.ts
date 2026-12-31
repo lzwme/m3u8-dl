@@ -91,7 +91,13 @@ export function initHooks(): void {
   const originalFetch = window.fetch;
   window.fetch = function (input: RequestInfo | URL, init?: RequestInit) {
     const rawUrl =
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input && typeof input === 'object' && 'url' in input ? input.url : '';
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input && typeof input === 'object' && 'url' in input
+            ? input.url
+            : '';
     const url = toAbsoluteUrl(rawUrl);
     if (url && isMediaUrl(url)) {
       // 获取 headers
