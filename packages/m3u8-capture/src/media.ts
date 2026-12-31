@@ -1,16 +1,17 @@
-import { getMediaExtList } from './storage';
 import { composeMediaTitle, resolveMediaTitle } from './title';
 import type { LinkData, MediaLink } from './types';
 import { updateUI } from './ui';
-import { applyTitleReplaceRules, getMediaExtReg, isInIframeMode, normalizeUrl, shouldExcludePageUrl } from './utils';
+import { applyTitleReplaceRules, getMediaExtReg, isInIframeMode, normalizeUrl, shouldExcludePageUrl, toAbsoluteUrl } from './utils';
 
 /** 存储抓取的媒体链接 Map */
 export const mediaLinks = new Map<string, MediaLink>();
 
 /** 添加媒体链接 */
 export function addMediaLink(url: string, title = '', headers: Record<string, string> = {}): void {
-  url = extractMediaUrlFromParams(url) || url;
-  if (!url || shouldExcludePageUrl(url)) return;
+  const absoluteUrl = toAbsoluteUrl(url);
+  if (!absoluteUrl) return;
+  url = extractMediaUrlFromParams(absoluteUrl) || absoluteUrl;
+  if (shouldExcludePageUrl(url)) return;
 
   const normalizedUrl = normalizeUrl(url);
   const item = mediaLinks.get(normalizedUrl) || ({} as MediaLink);
@@ -22,7 +23,7 @@ export function addMediaLink(url: string, title = '', headers: Record<string, st
     pageUrl: window.location.href,
     title: applyTitleReplaceRules(finalTitle).trim(),
     type: getFileType(url) || item.type || '',
-    headers: Object.assign(headers, item.headers || {}),
+    headers: { ...(item.headers || {}), ...headers },
   };
 
   // 如果在 iframe 模式，发送给 top 窗口
@@ -48,8 +49,9 @@ export function addMediaLink(url: string, title = '', headers: Record<string, st
 
 /** 判断是否为媒体链接 */
 export function isMediaUrl(url: string | null | undefined): boolean {
-  if (!url || typeof url !== 'string' || !url.startsWith('http')) return false;
-  const lowerUrl = url.toLowerCase();
+  const absoluteUrl = toAbsoluteUrl(url);
+  if (!absoluteUrl) return false;
+  const lowerUrl = absoluteUrl.toLowerCase();
 
   // 使用配置的扩展名列表进行匹配
   const mediaReg = getMediaExtReg();
@@ -66,13 +68,8 @@ export function getFileType(url: string): string {
   if (!url || typeof url !== 'string') return 'media';
 
   const lowerUrl = url.toLowerCase();
-  const extList = getMediaExtList();
-
-  // 尝试从 URL 中提取扩展名
-  for (const ext of extList) {
-    const regex = new RegExp(`\\.${ext}(\\?|$|#)`, 'i');
-    if (regex.test(lowerUrl)) return ext;
-  }
+  const matched = lowerUrl.match(getMediaExtReg());
+  if (matched?.[1]) return matched[1].toLowerCase();
 
   // 特殊处理 m3u8（可能在路径中）
   if (/m3u8/i.test(lowerUrl)) return 'm3u8';
@@ -90,13 +87,15 @@ export function extractMediaUrlFromParams(url: string): string | null {
   if (!url || typeof url !== 'string') return null;
 
   try {
-    const urlObj = new URL(url);
+    const urlObj = new URL(url, window.location.href);
 
     // 遍历所有查询参数，找到第一个媒体链接即返回
     for (const [_key, value] of urlObj.searchParams.entries()) {
       if (!value) continue;
-      const decodedValue = decodeURIComponent(value);
-      if (isMediaUrl(decodedValue)) return decodedValue;
+      if (isMediaUrl(value)) {
+        const absoluteUrl = toAbsoluteUrl(value);
+        if (absoluteUrl) return absoluteUrl;
+      }
     }
   } catch (error) {
     // 记录警告日志，便于调试

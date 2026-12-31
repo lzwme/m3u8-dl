@@ -113,6 +113,19 @@ function fallbackCopy(text: string): boolean {
   }
 }
 
+/** 将可能为相对路径的 URL 解析为绝对 http(s) 地址；无效或非 http(s) 时返回空字符串 */
+export function toAbsoluteUrl(url: string | null | undefined, base: string = window.location.href): string {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed, base);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
+
 /** 用于去重的 URL 规范化函数 */
 export function normalizeUrl(url: string): string {
   try {

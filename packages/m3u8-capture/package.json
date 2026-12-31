@@ -1,6 +1,6 @@
 {
   "name": "@lzwme/m3u8-capture",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "scripts": {

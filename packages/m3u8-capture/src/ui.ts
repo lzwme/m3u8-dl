@@ -1,6 +1,5 @@
 /// <reference path="./global.d.ts" />
 
-import { STORAGE_KEY_WEBUI_URL } from './config';
 import { getMediaTitle, mediaLinks } from './media';
 import {
   getAutoCloseWebui,
@@ -20,6 +19,7 @@ import {
   setPanelPosition,
   setPanelVisible,
   setTitleReplaceRules,
+  setWebuiUrl,
 } from './storage';
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
 import type { DragOffset, EventCoordinates } from './types';
@@ -493,23 +493,23 @@ export function showSettings(swalRoot = shadowRoot): void {
       html: `
               <div class="text-left">
                   <label class="block text-sm font-medium text-gray-700 mb-1">WebUI 地址</label>
-                  <input id="swal-webui-url" type="text" value="${getWebuiUrl()}"
+                  <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="http://localhost:6600">
                   <label class="block text-sm font-medium text-gray-700 mb-1">媒体扩展名（每行一个，用逗号或换行分隔）</label>
                   <textarea id="swal-media-ext-list" rows="2"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="例如：m3u8, mp4, mkv, avi, mov, wmv, flv, webm, m4v, ts, m3u, m4a, aac, flac, ape, mp3, wav, ogg, wma">${mediaExtList.join(', ')}</textarea>
+                      placeholder="例如：m3u8, mp4, mkv, avi, mov, wmv, flv, webm, m4v, ts, m3u, m4a, aac, flac, ape, mp3, wav, ogg, wma">${escapeHtml(mediaExtList.join(', '))}</textarea>
                   <p class="text-xs text-gray-500 mb-4">支持的媒体文件扩展名，将用于识别和抓取媒体链接</p>
                   <label class="block text-sm font-medium text-gray-700 mb-1">排除网址规则（每行一个，支持正则表达式，以 / 开头和结尾）</label>
                   <textarea id="swal-exclude-urls" rows="2"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="例如：&#10;localhost:6600&#10;/example.com/&#10;127.0.0.1">${excludeUrls}</textarea>
+                      placeholder="例如：&#10;localhost:6600&#10;/example.com/&#10;127.0.0.1">${escapeHtml(excludeUrls)}</textarea>
                   <p class="text-xs text-gray-500 mb-4">匹配的网址将不展示面板且不抓取媒体链接</p>
                   <label class="block text-sm font-medium text-gray-700 mb-1">标题内容替换规则（支持正则，多个规则以逗号分割）</label>
                   <textarea id="swal-title-replace-rules" rows="2"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="例如：/\\[.*?\\]//g, /第.*?话//g">${titleReplaceRules}</textarea>
+                      placeholder="例如：/\\[.*?\\]//g, /第.*?话//g">${escapeHtml(titleReplaceRules)}</textarea>
                   <p class="text-xs text-gray-500 mb-4">在获取标题后，将根据这些规则进行替换。支持正则表达式，格式：/pattern/flags 或 plain-text</p>
                   <p class="text-xs text-gray-500 mb-4">标题来源优先级：书名号《作品名》 &gt; 页面 h1 / og:title &gt; 页面标题（自动去掉站点名后缀），并自动补齐「第N集」等剧集信息</p>
                   <div class="flex items-center mb-4">
@@ -585,7 +585,7 @@ export function showSettings(swalRoot = shadowRoot): void {
           autoCloseWebui: boolean;
           captureHeaders: boolean;
         };
-        GM_setValue(STORAGE_KEY_WEBUI_URL, value.url);
+        setWebuiUrl(value.url);
         setExcludeUrls(value.excludeUrls);
         setAutoStart(value.autoStart);
         setAutoCloseWebui(value.autoCloseWebui);
@@ -597,7 +597,7 @@ export function showSettings(swalRoot = shadowRoot): void {
         if (savedExtList && swal) {
           let message = `已保存 ${savedExtList.length} 个媒体扩展名类型`;
           if (value.titleReplaceRules) {
-            const ruleCount = value.titleReplaceRules.split(',').filter(rule => rule.trim()).length;
+            const ruleCount = value.titleReplaceRules.split(/,|\n/).filter(rule => rule.trim()).length;
             message += `<br>已设置 ${ruleCount} 个标题替换规则`;
           }
           if (value.autoCloseWebui) {
@@ -660,7 +660,7 @@ function safeOpenUrl(targetUrl: string): boolean {
     swal.fire({
       icon: 'info',
       title: '链接已复制',
-      html: `由于 iframe 限制，链接已复制到剪贴板<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${targetUrl}</code><br><br>请手动打开`,
+      html: `由于 iframe 限制，链接已复制到剪贴板<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code><br><br>请手动打开`,
       timer: 4000,
       showConfirmButton: true,
       confirmButtonText: '确定',
@@ -677,7 +677,7 @@ function safeOpenUrl(targetUrl: string): boolean {
       swal.fire({
         icon: 'warning',
         title: '无法复制链接',
-        html: `由于 iframe 限制，请手动复制并打开：<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${targetUrl}</code>`,
+        html: `由于 iframe 限制，请手动复制并打开：<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code>`,
         confirmButtonText: '确定',
       });
     });

@@ -1,5 +1,6 @@
 import { addMediaLink, isMediaUrl } from './media';
 import { getMediaExtList } from './storage';
+import { toAbsoluteUrl } from './utils';
 
 /** 过滤不必要的 headers */
 function filterHeaders(headers: Record<string, string> | Headers): Record<string, string> {
@@ -44,6 +45,7 @@ export function initHooks(): void {
   const originalOpen = XMLHttpRequest.prototype.open;
   const originalSetRequestHeader = XMLHttpRequest.prototype.setRequestHeader;
   const xhrHeadersMap = new WeakMap<XMLHttpRequest, Record<string, string>>();
+  const xhrLoadHandlers = new WeakMap<XMLHttpRequest, () => void>();
 
   XMLHttpRequest.prototype.open = function (
     method: string,
@@ -52,17 +54,27 @@ export function initHooks(): void {
     username?: string | null,
     password?: string | null
   ) {
-    if (isMediaUrl(url.toString())) {
+    const previousHandler = xhrLoadHandlers.get(this);
+    if (previousHandler) {
+      this.removeEventListener('load', previousHandler);
+      xhrLoadHandlers.delete(this);
+    }
+
+    const absoluteUrl = toAbsoluteUrl(typeof url === 'string' ? url : url.toString());
+    if (absoluteUrl && isMediaUrl(absoluteUrl)) {
       // 重置 headers 存储
       xhrHeadersMap.set(this, {});
 
-      this.addEventListener('load', function () {
+      const handler = () => {
         if (this.status >= 200 && this.status < 300) {
           const headers = xhrHeadersMap.get(this) || {};
           const filteredHeaders = filterHeaders(headers);
-          addMediaLink(url.toString(), '', filteredHeaders);
+          addMediaLink(absoluteUrl, '', filteredHeaders);
         }
-      });
+        xhrLoadHandlers.delete(this);
+      };
+      xhrLoadHandlers.set(this, handler);
+      this.addEventListener('load', handler, { once: true });
     }
     return originalOpen.call(this, method, url, async ?? true, username, password);
   };
@@ -78,8 +90,10 @@ export function initHooks(): void {
   // 拦截 fetch
   const originalFetch = window.fetch;
   window.fetch = function (input: RequestInfo | URL, init?: RequestInit) {
-    const url = typeof input === 'string' ? input : input && typeof input === 'object' && 'url' in input ? input.url : '';
-    if (isMediaUrl(url)) {
+    const rawUrl =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : input && typeof input === 'object' && 'url' in input ? input.url : '';
+    const url = toAbsoluteUrl(rawUrl);
+    if (url && isMediaUrl(url)) {
       // 获取 headers
       let headers: Record<string, string> = {};
       if (init?.headers) {
@@ -117,12 +131,22 @@ export function initHooks(): void {
 export function observeNetworkRequests(): void {
   if (typeof PerformanceObserver === 'undefined') return;
 
+  // Performance API 无法获取请求 headers，只记录 URL
+  const handleResourceUrl = (name: string) => {
+    const url = toAbsoluteUrl(name);
+    if (url && isMediaUrl(url)) addMediaLink(url);
+  };
+
+  // 先补扫脚本注入前已加载完成的资源（document-start 下通常为空，作为兜底）
+  try {
+    performance.getEntriesByType('resource').forEach(entry => handleResourceUrl(entry.name));
+  } catch (_e) {
+    // ignore
+  }
+
   const observer = new PerformanceObserver(list => {
     for (const entry of list.getEntries()) {
-      if (entry.name && isMediaUrl(entry.name)) {
-        // Performance API 无法获取请求 headers，所以传递空字符串
-        addMediaLink(entry.name);
-      }
+      handleResourceUrl(entry.name);
     }
   });
 
@@ -137,27 +161,24 @@ export function observeNetworkRequests(): void {
 export function scanPageForMedias(): void {
   // 扫描 video 标签的 src
   document.querySelectorAll('video').forEach(video => {
-    if (video.src && isMediaUrl(video.src)) {
-      addMediaLink(video.src, video.getAttribute('title') || '');
+    const title = video.getAttribute('title') || '';
+    for (const candidate of [video.currentSrc, video.src]) {
+      const url = toAbsoluteUrl(candidate);
+      if (url && isMediaUrl(url)) addMediaLink(url, title);
     }
     // 扫描 source 标签
     video.querySelectorAll('source').forEach(source => {
-      if (source.src && isMediaUrl(source.src)) {
-        addMediaLink(source.src, video.getAttribute('title') || '');
-      }
+      const url = toAbsoluteUrl(source.src || source.getAttribute('src'));
+      if (url && isMediaUrl(url)) addMediaLink(url, title);
     });
   });
 
-  // 扫描所有链接
+  // 扫描所有链接（相对链接按当前页面地址解析）
   document.querySelectorAll('a[href]').forEach(link => {
     const href = link.getAttribute('href');
-    if (href && isMediaUrl(href)) {
-      try {
-        const absoluteUrl = new URL(href, window.location.href).href;
-        addMediaLink(absoluteUrl, link.textContent);
-      } catch (_e) {
-        // 忽略无效 URL
-      }
+    const absoluteUrl = toAbsoluteUrl(href);
+    if (absoluteUrl && isMediaUrl(absoluteUrl)) {
+      addMediaLink(absoluteUrl, link.textContent || '');
     }
   });
 

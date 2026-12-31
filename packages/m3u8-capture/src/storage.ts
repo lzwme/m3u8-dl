@@ -17,6 +17,11 @@ export function getWebuiUrl(): string {
   return GM_getValue(STORAGE_KEY_WEBUI_URL, 'http://localhost:6600').replace(/\/$/, '');
 }
 
+/** 设置 webui 地址 */
+export function setWebuiUrl(url: string): void {
+  GM_setValue(STORAGE_KEY_WEBUI_URL, url.trim().replace(/\/$/, ''));
+}
+
 /** 获取排除网址规则列表 */
 export function getExcludeUrls(): string {
   return GM_getValue(STORAGE_KEY_EXCLUDE_URLS, '');
