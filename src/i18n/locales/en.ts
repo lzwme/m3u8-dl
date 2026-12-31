@@ -10,6 +10,12 @@ export default {
       search: {
         description: 'm3u8 video online search and download',
       },
+      info: {
+        description: 'Parse a video URL and output detailed information',
+      },
+    },
+    info: {
+      parsing: 'Parsing video URL:',
     },
     server: {
       missingDependency: 'Failed to start server: missing dependency module',
@@ -65,7 +71,7 @@ export default {
       host: 'Specify web service listen address. Default 127.0.0.1 (local only); use 0.0.0.0 for LAN access',
       url: 'Video search API address (m3u8 collection site standard API)',
       apidir: 'Specify the directory or specific path where custom video search API is located',
-      lang: 'Specify language. Options: zh-CN, en',
+      lang: 'Specify language. Options: zh-CN, en. Defaults to auto-detecting the system locale',
     },
   },
   parser: {

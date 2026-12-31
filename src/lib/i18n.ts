@@ -4,41 +4,49 @@
 
 import type { AnyObject } from '@lzwme/fe-utils';
 
-type Locale = 'zh-CN' | 'en';
+export type Locale = 'zh-CN' | 'en';
 
 export const LANG_CODES = new Set(['zh-CN', 'en']);
 let globalLang: Locale | null = null;
 
 /**
- * Detect language from OS or environment
+ * Normalize a language tag (e.g. `zh`, `zh-TW`, `zh_CN.UTF-8`, `en-US`) to a supported locale.
+ * Returns null for unsupported or empty values.
+ */
+export function normalizeLang(lang?: string | null): Locale | null {
+  if (!lang) return null;
+  const value = lang.trim().toLowerCase();
+  if (!value) return null;
+  // 支持 zh-CN, zh-TW, zh_CN.UTF-8 等变体映射到 zh-CN
+  if (value.startsWith('zh')) return 'zh-CN';
+  const baseLangCode = value.split(/[-_.]/)[0];
+  return LANG_CODES.has(baseLangCode as Locale) ? (baseLangCode as Locale) : null;
+}
+
+/**
+ * Detect language from environment or OS
  */
 export function detectLanguage(): Locale {
-  // Check environment variable first
-  const envLang = process.env.M3U8DL_LANG || process.env.LANG;
-  if (envLang) {
-    const langCode = envLang.toLowerCase();
-    // 支持 zh-CN, zh-TW, zh 等变体映射到 zh-CN
-    if (langCode.startsWith('zh')) {
-      return 'zh-CN';
-    }
-    const baseLangCode = langCode.split('-')[0].split('_')[0];
-    if (LANG_CODES.has(baseLangCode as Locale)) {
-      return baseLangCode as Locale;
+  // M3U8DL_LANG 优先；其余按常见 locale 环境变量优先级排列。
+  // LANGUAGE 支持冒号分隔的候选列表（GNU gettext）。
+  for (const envValue of [
+    process.env.M3U8DL_LANG,
+    process.env.LC_ALL,
+    process.env.LANGUAGE,
+    process.env.LC_MESSAGES,
+    process.env.LANG,
+  ]) {
+    if (!envValue) continue;
+    for (const candidate of envValue.split(/[:,]/)) {
+      const lang = normalizeLang(candidate);
+      if (lang) return lang;
     }
   }
 
   // Try to detect from OS locale
   try {
-    const osLocale = Intl.DateTimeFormat().resolvedOptions().locale;
-    const langCode = osLocale.toLowerCase();
-    // 支持 zh-CN, zh-TW 等变体映射到 zh-CN
-    if (langCode.startsWith('zh')) {
-      return 'zh-CN';
-    }
-    const baseLangCode = langCode.split('-')[0];
-    if (LANG_CODES.has(baseLangCode as Locale)) {
-      return baseLangCode as Locale;
-    }
+    const lang = normalizeLang(Intl.DateTimeFormat().resolvedOptions().locale);
+    if (lang) return lang;
   } catch {
     // Ignore errors
   }
@@ -65,16 +73,8 @@ export function getLanguage(): Locale | null {
  * Get language from various sources
  */
 export function getLang(lang?: string): Locale {
-  if (lang) {
-    const normalizedLang = lang.toLowerCase();
-    // 支持向后兼容：将 zh 映射到 zh-CN
-    if (normalizedLang === 'zh' || normalizedLang.startsWith('zh')) {
-      return 'zh-CN';
-    }
-    if (LANG_CODES.has(normalizedLang as Locale)) {
-      return normalizedLang as Locale;
-    }
-  }
+  const normalizedLang = normalizeLang(lang);
+  if (normalizedLang) return normalizedLang;
   if (globalLang) {
     return globalLang;
   }

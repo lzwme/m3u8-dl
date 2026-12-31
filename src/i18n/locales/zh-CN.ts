@@ -10,6 +10,12 @@ export default {
       search: {
         description: 'm3u8视频在线搜索与下载',
       },
+      info: {
+        description: '解析视频 URL 并输出详细信息',
+      },
+    },
+    info: {
+      parsing: '正在解析视频 URL:',
     },
     server: {
       missingDependency: '启动服务失败：缺少依赖模块',
@@ -62,7 +68,7 @@ export default {
       host: '指定web服务监听地址。默认 127.0.0.1 仅本机；局域网访问用 0.0.0.0',
       url: '影视搜索的接口地址(m3u8采集站标准接口)',
       apidir: '指定自定义视频搜索 api 所在的目录或具体路径',
-      lang: '指定语言。可选值：zh-CN, en',
+      lang: '指定语言。可选值：zh-CN, en。默认自动识别系统语言',
     },
   },
   parser: {

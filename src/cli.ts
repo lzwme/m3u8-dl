@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { type PackageJson, readJsonFileSync } from '@lzwme/fe-utils';
 import { program } from 'commander';
 import { cyanBright } from 'console-log-colors';
-import { getLang, setLanguage, t } from './lib/i18n.js';
+import { detectLanguage, type Locale, getLang, normalizeLang, setLanguage, t } from './lib/i18n.js';
 import { logger } from './lib/utils.js';
 import { VideoSerachAndDL } from './lib/video-search.js';
 import { m3u8BatchDownload } from './m3u8-batch-download';
@@ -25,8 +25,22 @@ process.on('SIGINT', signal => {
   process.exit();
 });
 
-// Initialize language before using t()
-const initialLang = 'en'; // getLang();
+// Initialize language before building help text, honoring --lang even when --help is used
+function getInitialLang(argv: string[]): Locale {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith('--lang=')) {
+      const lang = normalizeLang(arg.slice('--lang='.length));
+      if (lang) return lang;
+    } else if (arg === '--lang' && argv[i + 1] && !argv[i + 1].startsWith('-')) {
+      const lang = normalizeLang(argv[i + 1]);
+      if (lang) return lang;
+    }
+  }
+  return detectLanguage();
+}
+
+const initialLang = getInitialLang(process.argv.slice(2));
 setLanguage(initialLang);
 
 program
@@ -131,11 +145,11 @@ program
 
 program
   .command('info <url>')
-  .description('解析视频 URL 并输出详细信息')
+  .description(t('cli.command.info.description', initialLang))
   .option('--lang <lang>', t('cli.option.lang', initialLang))
   .action(async (url: string) => {
-    getOptions(); // 处理语言设置
-    logger.info('正在解析视频 URL:', url);
+    const lang = getOptions().lang;
+    logger.info(t('cli.info.parsing', lang), url);
     const result = await VideoParser.parse(url);
     console.log(JSON.stringify(result, null, 2));
     process.exit();

@@ -5,7 +5,7 @@ import { getUrlParams } from '@lzwme/fe-utils';
 import { green } from 'console-log-colors';
 import type { Express, Request } from 'express';
 import type { WebSocket, WebSocketServer } from 'ws';
-import { getLang, LANG_CODES, t } from '../lib/i18n.js';
+import { getLang, normalizeLang, t } from '../lib/i18n.js';
 import { checkFileExists, logger } from '../lib/utils.js';
 import type { ServerInfo } from '../types/contract.js';
 import { allowAttempt, clearAttempts, clientKeyOf, isPublicPath, recordFailedAttempt, verifyToken } from './auth.js';
@@ -31,23 +31,19 @@ function getLocalAccessUrls(port: number) {
 
 export function getLangFromRequest(req: Request): string {
   // Try to get lang from query parameter
-  const queryLang = req.query?.lang as string;
-  if (queryLang && LANG_CODES.has(queryLang)) {
-    return queryLang;
-  }
+  const queryLang = normalizeLang(req.query?.lang as string);
+  if (queryLang) return queryLang;
 
   // Try to get lang from body
-  const bodyLang = (req.body as { lang?: string })?.lang;
-  if (bodyLang && LANG_CODES.has(bodyLang)) {
-    return bodyLang;
-  }
+  const bodyLang = normalizeLang((req.body as { lang?: string })?.lang);
+  if (bodyLang) return bodyLang;
 
-  // Try to get lang from Accept-Language header
+  // Try to get lang from Accept-Language header (q-weighted order as sent by the client)
   const acceptLanguage = req.headers['accept-language'];
   if (acceptLanguage) {
-    const langCode = acceptLanguage.toLowerCase().split(',')[0].split('-')[0].trim();
-    if (LANG_CODES.has(langCode)) {
-      return langCode;
+    for (const candidate of acceptLanguage.split(',')) {
+      const lang = normalizeLang(candidate.split(';')[0]);
+      if (lang) return lang;
     }
   }
 
