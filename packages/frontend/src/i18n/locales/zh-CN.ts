@@ -140,7 +140,7 @@ export default {
       clearSelection: '清空选择',
       alreadyImported: '已存在',
       disabledByRemote: '远端标记停用（导入后不启用）',
-            selectNewBtn: '全选未导入',
+      selectNewBtn: '全选未导入',
       selectHealthyBtn: '仅选可用（排除停用）',
       importSelected: '导入选中 ({count})',
       importing: '导入中...',

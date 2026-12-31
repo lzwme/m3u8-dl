@@ -141,7 +141,7 @@ export default {
       clearSelection: 'Clear selection',
       alreadyImported: 'Already imported',
       disabledByRemote: 'Disabled on import',
-            selectNewBtn: 'Select all new',
+      selectNewBtn: 'Select all new',
       selectHealthyBtn: 'Only active ones',
       importSelected: 'Import selected ({count})',
       importing: 'Importing...',
