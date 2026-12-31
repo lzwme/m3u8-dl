@@ -29,13 +29,7 @@ export function normalizeLang(lang?: string | null): Locale | null {
 export function detectLanguage(): Locale {
   // M3U8DL_LANG 优先；其余按常见 locale 环境变量优先级排列。
   // LANGUAGE 支持冒号分隔的候选列表（GNU gettext）。
-  for (const envValue of [
-    process.env.M3U8DL_LANG,
-    process.env.LC_ALL,
-    process.env.LANGUAGE,
-    process.env.LC_MESSAGES,
-    process.env.LANG,
-  ]) {
+  for (const envValue of [process.env.M3U8DL_LANG, process.env.LC_ALL, process.env.LANGUAGE, process.env.LC_MESSAGES, process.env.LANG]) {
     if (!envValue) continue;
     for (const candidate of envValue.split(/[:,]/)) {
       const lang = normalizeLang(candidate);

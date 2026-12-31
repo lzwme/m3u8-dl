@@ -131,7 +131,7 @@ describe('CLI help language', () => {
 
   function runHelp(args: string[], env: Record<string, string>) {
     const cleanEnv = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !['M3U8DL_LANG', 'LC_ALL', 'LANGUAGE', 'LC_MESSAGES', 'LANG'].includes(key)),
+      Object.entries(process.env).filter(([key]) => !['M3U8DL_LANG', 'LC_ALL', 'LANGUAGE', 'LC_MESSAGES', 'LANG'].includes(key))
     );
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', ...args], {
       cwd: rootDir,

@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { type PackageJson, readJsonFileSync } from '@lzwme/fe-utils';
 import { program } from 'commander';
 import { cyanBright } from 'console-log-colors';
-import { detectLanguage, type Locale, getLang, normalizeLang, setLanguage, t } from './lib/i18n.js';
+import { detectLanguage, getLang, type Locale, normalizeLang, setLanguage, t } from './lib/i18n.js';
 import { logger } from './lib/utils.js';
 import { VideoSerachAndDL } from './lib/video-search.js';
 import { m3u8BatchDownload } from './m3u8-batch-download';
