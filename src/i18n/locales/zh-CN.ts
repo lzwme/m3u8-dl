@@ -151,6 +151,7 @@ export default {
     error: {
       unauthorized: '未授权，禁止访问',
       tooManyRequests: '尝试过于频繁，请稍后再试',
+      payloadTooLarge: '请求内容过大，请减少单次提交的 URL 数量后重试',
       configSaveFailed: '配置保存失败',
       invalidHost: '监听地址仅支持 127.0.0.1 / 0.0.0.0 / ::1 / ::',
       hostRebindFailed: '切换监听地址失败，请查看服务端日志',

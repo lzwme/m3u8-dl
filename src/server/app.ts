@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os';
 import { resolve } from 'node:path';
 import { getUrlParams } from '@lzwme/fe-utils';
 import { green } from 'console-log-colors';
-import type { Express, Request } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { getLang, normalizeLang, t } from '../lib/i18n.js';
 import { checkFileExists, logger } from '../lib/utils.js';
@@ -172,7 +172,16 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
     }
   });
 
-  app.use(express.json());
+  // 批量提交大量 URL（含自定义 headers）时默认 100kb 会触发 PayloadTooLargeError
+  app.use(express.json({ limit: '20mb' }));
+  // body-parser 超限默认输出 HTML 错误页，前端 request.ts 直接 response.json() 会解析失败
+  app.use((err: Error & { type?: string }, req: Request, res: Response, next: NextFunction) => {
+    if (err?.type === 'entity.too.large') {
+      res.status(413).json({ code: 1, message: t('api.error.payloadTooLarge', getLangFromRequest(req)) });
+      return;
+    }
+    next(err);
+  });
   app.use(express.static(resolve(rootDir, 'client')));
 
   app.use((req, res, next) => {

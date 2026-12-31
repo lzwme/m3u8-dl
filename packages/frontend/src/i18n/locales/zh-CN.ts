@@ -395,6 +395,7 @@ export default {
   error: {
     unauthorized: '未授权，禁止访问',
     tooManyRequests: '尝试过于频繁，请稍后再试',
+    payloadTooLarge: '请求内容过大，请减少单次提交的 URL 数量后重试',
     downloadFailed: '下载失败',
     requestFailed: '请求失败',
     unknownError: '未知错误',

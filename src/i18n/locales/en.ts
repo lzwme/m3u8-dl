@@ -154,6 +154,7 @@ export default {
     error: {
       unauthorized: 'Unauthorized access',
       tooManyRequests: 'Too many attempts, please try again later',
+      payloadTooLarge: 'Request payload is too large; please submit fewer URLs at a time',
       configSaveFailed: 'Config save failed',
       invalidHost: 'Host must be one of 127.0.0.1 / 0.0.0.0 / ::1 / ::',
       hostRebindFailed: 'Failed to change listen address; check the server log',
