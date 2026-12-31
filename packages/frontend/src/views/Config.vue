@@ -29,52 +29,6 @@
       </button>
     </nav>
 
-    <!-- 全局：GitHub 下载加速。所有从 GitHub 拉取的组件（ffmpeg、yt-dlp）共用 -->
-    <div class="card mb-6 p-6">
-      <div class="flex items-center gap-3 mb-2">
-        <AppIcon icon="fa-globe" class="text-blue-500" />
-        <h2 class="text-base font-semibold">{{ $t('config.githubMirror.title') }}</h2>
-      </div>
-      <p class="text-sm text-gray-600 mb-4">{{ $t('config.githubMirror.desc') }}</p>
-      <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
-        <div class="space-y-3">
-          <div>
-            <label class="field-label" for="github-mirror-select">{{ $t('config.githubMirror.select') }}</label>
-            <select id="github-mirror-select" v-model="mirrorChoice" class="field" @change="refreshAllSources">
-              <option value="">{{ $t('config.githubMirror.direct') }}</option>
-              <option v-for="mirror in githubMirrors" :key="mirror.id" :value="mirror.id">
-                {{ mirror.label }}
-              </option>
-              <option value="__custom__">{{ $t('config.githubMirror.custom') }}</option>
-            </select>
-          </div>
-          <!-- 仅在选择「自定义」时展示输入框；留空等同于不设置 -->
-          <div v-if="mirrorChoice === CUSTOM_MIRROR">
-            <label class="field-label" for="github-mirror-prefix">{{ $t('config.githubMirror.prefix') }}</label>
-            <input
-              id="github-mirror-prefix"
-              v-model="customMirrorInput"
-              type="text"
-              class="field font-mono text-xs"
-              :placeholder="$t('config.githubMirror.prefixPlaceholder')"
-            />
-            <p class="mt-1 text-xs text-hint">{{ $t('config.githubMirror.prefixHint') }}</p>
-          </div>
-        </div>
-        <div class="flex gap-2">
-          <button type="button" class="btn btn-secondary" :disabled="savingMirror" @click="saveMirrorPrefix">
-            {{ savingMirror ? $t('common.saving') : $t('common.save') }}
-          </button>
-          <button type="button" class="btn btn-ghost" :disabled="savingMirror" @click="resetMirrorPrefix">
-            {{ $t('config.githubMirror.reset') }}
-          </button>
-        </div>
-      </div>
-      <p v-if="mirrorPreview" class="mt-3 text-xs text-green-600 break-all">
-        {{ $t('config.githubMirror.preview', { url: mirrorPreview }) }}
-      </p>
-    </div>
-
     <div class="space-y-6">
       <div
         v-show="activeTab === 'general'"
@@ -489,6 +443,52 @@
         aria-labelledby="config-tab-components"
         class="space-y-6"
       >
+        <!-- 全局：GitHub 下载加速。所有从 GitHub 拉取的组件（ffmpeg、yt-dlp）共用 -->
+        <div class="card p-6">
+          <div class="flex items-center gap-3 mb-2">
+            <AppIcon icon="fa-globe" class="text-blue-500" />
+            <h2 class="text-base font-semibold">{{ $t('config.githubMirror.title') }}</h2>
+          </div>
+          <p class="text-sm text-gray-600 mb-4">{{ $t('config.githubMirror.desc') }}</p>
+          <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end">
+            <div class="space-y-3">
+              <div>
+                <label class="field-label" for="github-mirror-select">{{ $t('config.githubMirror.select') }}</label>
+                <select id="github-mirror-select" v-model="mirrorChoice" class="field" @change="refreshAllSources">
+                  <option value="">{{ $t('config.githubMirror.direct') }}</option>
+                  <option v-for="mirror in githubMirrors" :key="mirror.id" :value="mirror.id">
+                    {{ mirror.label }}
+                  </option>
+                  <option value="__custom__">{{ $t('config.githubMirror.custom') }}</option>
+                </select>
+              </div>
+              <!-- 仅在选择「自定义」时展示输入框；留空等同于不设置 -->
+              <div v-if="mirrorChoice === CUSTOM_MIRROR">
+                <label class="field-label" for="github-mirror-prefix">{{ $t('config.githubMirror.prefix') }}</label>
+                <input
+                  id="github-mirror-prefix"
+                  v-model="customMirrorInput"
+                  type="text"
+                  class="field font-mono text-xs"
+                  :placeholder="$t('config.githubMirror.prefixPlaceholder')"
+                />
+                <p class="mt-1 text-xs text-hint">{{ $t('config.githubMirror.prefixHint') }}</p>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-secondary" :disabled="savingMirror" @click="saveMirrorPrefix">
+                {{ savingMirror ? $t('common.saving') : $t('common.save') }}
+              </button>
+              <button type="button" class="btn btn-ghost" :disabled="savingMirror" @click="resetMirrorPrefix">
+                {{ $t('config.githubMirror.reset') }}
+              </button>
+            </div>
+          </div>
+          <p v-if="mirrorPreview" class="mt-3 text-xs text-green-600 break-all">
+            {{ $t('config.githubMirror.preview', { url: mirrorPreview }) }}
+          </p>
+        </div>
+
         <div class="card p-6">
           <div class="flex items-center justify-between gap-4 mb-4">
             <div class="flex items-center gap-3 min-w-0">
