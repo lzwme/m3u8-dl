@@ -24,9 +24,9 @@
 <br />
 </div>
 
-开源的 m3u8/HLS 下载器。**给一个链接，剩下的交给我们** —— 自动识别清晰度、自动解密、自动合并，边下边播。
+开源的 m3u8/HLS 与全网视频下载器。**给一个链接，剩下的交给我们** —— 自动清晰度识别、**广告识别**、AES 解密、断点续传、自动合并，视频嗅探、**采集站搜索**、**边下边播**；内置抖音、B 站等平台解析，基于 yt-dlp 兜底覆盖数千家网站。
 
-支持命令行、Web 界面、桌面客户端、Docker 与 Node.js API，一套核心五种用法。
+支持命令行、Web 界面、桌面客户端、Docker 与 Node.js API，一套核心五种用法；WebUI 还自带影视搜索选片、批量下载与订阅追更。
 
 ---
 
@@ -46,9 +46,13 @@ m3u8dl "https://example.com/video.m3u8"
 - fMP4（m4s）与 MPEG-TS 自动识别，自动合并成 mp4
 - 清晰度、外挂音轨、字幕可选，字幕可直接内嵌
 
+![新建下载与批量链接识别](examples/img/m3u8dl-new-download.webp)
+
 ### ⚡ 边下边播
 
 下载百分比还很低的时候就能看，不必等全部下完。本地拼接播放列表，浏览器直接播放。
+
+![边下边播](examples/img/m3u8dl-video-play.jpg)
 
 ### 🎬 站内外视频都能下
 
@@ -64,11 +68,27 @@ m3u8dl "https://www.bilibili.com/video/BV1x411c7mD" --type parser
 
 浏览器里管理下载：实时进度、暂停恢复、批量操作、播放页订阅追更、采集站聚合搜索、完成通知。
 
-![WebUI](examples/img/m3u8dl-webui-new.jpg)
+![WebUI 下载管理](examples/img/m3u8dl-preview.webp)
+
+### 🔍 影视搜索与选片
+
+WebUI 内置采集站影视搜索：聚合搜索与单源分类浏览、海报/列表双视图，按剧集勾选即可批量下载。
+
+- 支持苹果 CMS JSON / XML 采集接口，输入域名自动探测接口路径；可从远程配置一键导入站点
+- 详情自动识别多条线路，默认选中 `.m3u8` 直链；云播放页以内嵌 iframe 预览
+- 支持关键字搜索、分类筛选、排序与自定义显示字段，列表与详情分别缓存 1 分钟 / 1 小时，二次点击秒开
+- 勾选剧集时携带片名、年份、封面与简介归集媒体库，配合订阅追更自动监测更新
+
+<p align="center">
+  <img src="examples/img/m3u8dl-video-search.webp" width="49%" alt="影视搜索结果" />
+  <img src="examples/img/m3u8dl-video-search-view.webp" width="49%" alt="影视搜索海报浏览" />
+</p>
 
 ### 🎯 浏览器一键嗅探
 
 油猴脚本自动拦截页面里的 m3u8/mp4，一键发到 WebUI。
+
+![媒体链接抓取](examples/img/m3u8dl-media-capture.webp)
 
 ### ⏺️ 直播录制
 
@@ -82,13 +102,11 @@ docker run -d --name m3u8dl -p 6600:6600 -v /path/to/data:/app/data renxia/m3u8-
 
 局域网内任意设备打开 `http://服务器IP:6600` 即可使用。镜像内置 ffmpeg 与 yt-dlp，开箱即用。
 
-## 📷 界面预览
+## 📷 更多界面预览
 
 <p align="center">
-  <img src="examples/img/m3u8dl-webui-new.jpg" width="49%" alt="WebUI 下载管理" />
-  <img src="examples/img/m3u8dl-video-play.jpg" width="49%" alt="边下边播" />
-  <img src="examples/img/m3u8dl-web-browser.jpg" width="49%" alt="资源嗅探" />
-  <img src="examples/img/m3u8dl-search-demo.png" width="49%" alt="采集站搜索" />
+  <img src="examples/img/m3u8dl-web-browser.jpg" width="42%" alt="网页提取" />
+  <img src="examples/img/m3u8dl-search-demo.png" width="42%" alt="命令行采集站搜索" />
 </p>
 
 ## 📥 快速开始
@@ -159,7 +177,7 @@ docker run -d --name m3u8dl \
 - B 站 DASH 音视频双流自动合并，未登录最高 1080P，带 Cookie 可获取更高画质
 - B 站列表批量下载：多 P、收藏夹、稍后再看、UP 主空间投稿列表
 - 直链过期自动回源刷新
-- 未知平台 yt-dlp 兜底：借助其支持列表覆盖 1000+ 站点（YouTube、Twitter/X、Instagram、Reddit 等）
+- 未知平台 yt-dlp 兜底：借助其支持列表覆盖数千个站点（YouTube、Twitter/X、Instagram、Reddit 等）
 - yt-dlp 可在设置页按需下载安装，支持 SHA-256 完整性校验与镜像加速
 - 外部解析器插件机制
 
@@ -169,7 +187,7 @@ docker run -d --name m3u8dl \
 - 任务暂停 / 恢复 / 删除，批量操作与清空队列
 - 搜索与筛选、已完成管理
 - 播放页订阅追更
-- 采集站聚合搜索与选集下载
+- 采集站聚合搜索、分类浏览与选集下载（JSON/XML 自动探测、远程配置导入、海报/列表视图）
 - 下载通知：Webhook、Bark、Telegram、飞书、企业微信
 - 磁盘与缓存用量统计、过期缓存清理
 - 内置播放器与断点续播

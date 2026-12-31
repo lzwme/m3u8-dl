@@ -260,6 +260,23 @@
               </div>
             </div>
           </div>
+
+          <div class="feature-card group animate-on-scroll fade-up" data-delay="1100">
+            <div class="relative overflow-hidden bg-gradient-to-br from-teal-50 to-white p-8 rounded-xl border border-teal-100 hover:border-teal-300 transition-all duration-300 hover-lift hover-3d">
+              <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-teal-100/50 to-transparent rounded-bl-full"></div>
+              <div class="relative z-10">
+                <div class="text-teal-600 text-5xl mb-6 group-hover:scale-110 transition-transform duration-300">
+                  <i class="fas fa-clapperboard"></i>
+                </div>
+                <h3 class="text-xl font-bold mb-3 text-gray-900 group-hover:text-teal-600 transition-colors">
+                  {{ t('home.features.mediaSearch.title') }}
+                </h3>
+                <p class="text-gray-600 leading-relaxed">
+                  {{ t('home.features.mediaSearch.desc') }}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

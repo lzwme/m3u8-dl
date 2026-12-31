@@ -77,6 +77,10 @@ export default {
         title: 'Multiple Usage Methods',
         desc: 'Supports CLI command line, Node.js API, Web service, Docker deployment, Electron desktop application',
       },
+      mediaSearch: {
+        title: 'Movie & TV Search',
+        desc: 'Aggregate collection-site search and category browsing with poster/list views, m3u8-first routes, inline cloud-player preview, and episode-level batch downloads',
+      },
     },
     usage: {
       title: 'Usage Methods',

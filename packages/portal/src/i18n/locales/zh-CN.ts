@@ -75,6 +75,10 @@ export default {
         title: '多种使用方式',
         desc: '支持 CLI 命令行、Node.js API、Web 服务、Docker 部署、Electron 桌面应用',
       },
+      mediaSearch: {
+        title: '影视搜索与选片',
+        desc: '采集站聚合搜索与分类浏览，海报/列表双视图，默认优选 m3u8 线路并支持云播放内嵌预览，勾选剧集即可批量下载',
+      },
     },
     usage: {
       title: '使用方式',

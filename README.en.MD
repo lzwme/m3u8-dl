@@ -24,9 +24,9 @@
 <br />
 </div>
 
-An open-source m3u8/HLS downloader. **Give it a link, it does the rest** — detect the best quality, decrypt, merge, and play while it downloads.
+An open-source m3u8/HLS and web video downloader. **Give it a link, it does the rest** — detect the best quality, decrypt, resume, merge, and play while it downloads; native parsers for Douyin, Bilibili and more, with yt-dlp fallback covering thousands of sites.
 
-One core, five ways to use it: CLI, web UI, desktop app, Docker, and a Node.js API.
+One core, five ways to use it: CLI, web UI, desktop app, Docker, and a Node.js API. The web UI also brings movie & TV search, episode batch downloads, and subscription auto-updates.
 
 ---
 
@@ -46,9 +46,13 @@ m3u8dl "https://example.com/video.m3u8"
 - fMP4 (m4s) and MPEG-TS auto-detected and merged to mp4
 - Quality, alternate audio tracks and subtitles; subtitles can be embedded
 
+![New download & bulk link recognition](examples/img/m3u8dl-new-download.webp)
+
 ### ⚡ Play while downloading
 
 Start watching at 5% — no need to wait for the full file. A local playlist is built from already-downloaded segments.
+
+![Play while downloading](examples/img/m3u8dl-video-play.jpg)
 
 ### 🎬 Site videos, not just raw m3u8
 
@@ -64,11 +68,27 @@ Unknown sites fall back to [yt-dlp](https://github.com/yt-dlp/yt-dlp) — see th
 
 Manage downloads in the browser: live progress, pause/resume, bulk actions, subscription auto-updates, aggregator search, and completion notifications.
 
-![WebUI](examples/img/m3u8dl-webui-new.jpg)
+![Web UI downloads](examples/img/m3u8dl-preview.webp)
+
+### 🔍 Movie & TV search
+
+Built-in collection-site search in the web UI: aggregate search and single-site category browsing, poster/list views, and episode-level batch downloads.
+
+- Apple CMS JSON / XML APIs with automatic path detection from a domain; one-click import from remote configs
+- Multi-route detail view defaults to `.m3u8` links; cloud player pages preview inline via iframe
+- Keyword search, category filtering, sorting and customizable fields; 1-minute list cache and 1-hour detail cache make repeat clicks instant
+- Selected episodes carry title, year, cover and plot into the media library, and pair with subscription auto-updates
+
+<p align="center">
+  <img src="examples/img/m3u8dl-video-search.webp" width="49%" alt="Movie & TV search results" />
+  <img src="examples/img/m3u8dl-video-search-view.webp" width="49%" alt="Poster browsing" />
+</p>
 
 ### 🎯 One-click browser sniffing
 
 A userscript intercepts m3u8/mp4 requests on any page and sends them straight to the web UI.
+
+![Media link capture](examples/img/m3u8dl-media-capture.webp)
 
 ### ⏺️ Live recording
 
@@ -82,13 +102,11 @@ docker run -d --name m3u8dl -p 6600:6600 -v /path/to/data:/app/data renxia/m3u8-
 
 Then open `http://your-server-ip:6600` from any device on the LAN. The image bundles ffmpeg and yt-dlp.
 
-## 📷 Screenshots
+## 📷 More screenshots
 
 <p align="center">
-  <img src="examples/img/m3u8dl-webui-new.jpg" width="49%" alt="Web UI" />
-  <img src="examples/img/m3u8dl-video-play.jpg" width="49%" alt="Play while downloading" />
-  <img src="examples/img/m3u8dl-web-browser.jpg" width="49%" alt="Source sniffing" />
-  <img src="examples/img/m3u8dl-search-demo.png" width="49%" alt="Aggregator search" />
+  <img src="examples/img/m3u8dl-web-browser.jpg" width="49%" alt="In-app web extraction" />
+  <img src="examples/img/m3u8dl-search-demo.png" width="49%" alt="CLI collection-site search" />
 </p>
 
 ## 📥 Quick Start
@@ -159,7 +177,7 @@ See [Docker](#-docker) for full configuration.
 - Bilibili DASH video/audio merged automatically; 1080p without login, higher with a cookie
 - Bilibili bulk downloads: multi-part, favorites, watch-later, user-space uploads
 - Expired direct links refresh automatically
-- yt-dlp fallback for unknown sites: covers 1000+ sites via its support list (YouTube, Twitter/X, Instagram, Reddit, …)
+- yt-dlp fallback for unknown sites: covers thousands of sites via its support list (YouTube, Twitter/X, Instagram, Reddit, …)
 - yt-dlp can be installed on demand from Settings, with SHA-256 verification and mirror acceleration
 - External parser plugins
 
@@ -169,7 +187,7 @@ See [Docker](#-docker) for full configuration.
 - Pause / resume / delete, bulk actions and queue clearing
 - Search, filtering and completed-task management
 - Subscription auto-updates for playlist pages
-- Aggregator search with episode bulk download
+- Aggregator search, category browsing and episode bulk download (JSON/XML auto-detection, remote config import, poster/list views)
 - Notifications: Webhook, Bark, Telegram, Feishu, WeCom
 - Disk/cache usage and retention-based cleanup
 - Built-in player with resume
