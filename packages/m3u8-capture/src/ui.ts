@@ -3,6 +3,7 @@
 import { detectAccountSite, type ImportAccountResult, importAccountToWebUI } from './account';
 import { t } from './i18n';
 import { getMediaTitle, mediaLinks, removeMediaLink } from './media';
+import { filterSafeCaptureHeaders } from './safe-headers';
 import {
   getAutoCloseWebui,
   getAutoStart,
@@ -30,7 +31,7 @@ import {
 import { ICONS, UI_STYLES } from './styles';
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
 import type { DragOffset, EventCoordinates, LinkData } from './types';
-import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, headersToString, isInIframeMode } from './utils';
+import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, isInIframeMode } from './utils';
 import { checkWebuiConnection, postDownloadList } from './webui';
 
 // UI 相关变量
@@ -1017,7 +1018,6 @@ function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
   if (downloadBtn) {
     downloadBtn.setAttribute('data-url', encodeURIComponent(item.url));
     downloadBtn.setAttribute('data-title', encodeURIComponent(title));
-    downloadBtn.setAttribute('data-headers', headersToString(item.headers, true));
     const label = downloadBtn.querySelector<HTMLElement>('.mc-btn-label');
     const text = getPostDownload() ? t('ui.addToQueue') : t('ui.download');
     if (label) label.textContent = text;
@@ -1093,8 +1093,9 @@ function handleDownloadClick(keys: string[]): void {
   if (getCaptureHeaders()) {
     let headers = item.headers || {};
     if (!Object.keys(headers).length) headers = { referer: window.location.href };
-    const safeHeaders = Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== 'cookie'));
-    const text = headersToString(safeHeaders, true);
+    const text = Object.entries(filterSafeCaptureHeaders(headers))
+      .map(([key, value]) => `${key}: ${value}`)
+      .join('\n');
     if (text) downloadUrl += `#headers=${text}`;
   }
 

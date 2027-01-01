@@ -1,9 +1,10 @@
 import { addMediaLink, isMediaUrl, updateMediaLinkSize } from './media';
+import { filterSafeCaptureHeaders } from './safe-headers';
 import { getMediaExtList } from './storage';
 import { normalizeUrl, toAbsoluteUrl } from './utils';
 
 /** 过滤不必要的 headers */
-function filterHeaders(headers: Record<string, string> | Headers): Record<string, string> {
+export function filterHeaders(headers: Record<string, string> | Headers): Record<string, string> {
   const headerObj: Record<string, string> = {};
 
   // 将 Headers 对象转换为普通对象
@@ -36,7 +37,7 @@ function filterHeaders(headers: Record<string, string> | Headers): Record<string
     }
   });
 
-  return headerObj;
+  return filterSafeCaptureHeaders(headerObj);
 }
 
 /** 初始化拦截器 */

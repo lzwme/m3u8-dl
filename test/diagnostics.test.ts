@@ -20,6 +20,7 @@ const baseCfg = {
   },
   dlOptions: {
     aria2Secret: 'aria-secret',
+    cookies: [{ name: 'SUB', value: 'cookie-in-config' }],
     headers: 'Cookie: SESSDATA=secret-cookie\nUser-Agent: Test UA\nAuthorization: Bearer abc',
   },
 } as unknown as ServerRuntimeConfig;
@@ -30,6 +31,7 @@ describe('诊断包', () => {
     assert.equal(data.notifyWebhookUrl, '');
     assert.equal(data.notifyTelegramToken, '');
     assert.equal(data.aria2Secret, '');
+    assert.equal('cookies' in data, false);
     assert.equal(hasValue.notifyWebhookUrl, true);
     assert.equal(hasValue.notifyTelegramToken, true);
     const headers = String(data.headers);
@@ -59,6 +61,12 @@ describe('诊断包', () => {
     assert.equal(redacted, 'SESSDATA=*** {"token":***,"keep":1}');
     assert.ok(!redacted.includes('secret with spaces'));
     assert.ok(!redacted.includes('abc def'));
+  });
+
+  it('微博 SUB 登录凭证不会进入诊断日志', () => {
+    const redacted = redactLogLine("SUB=weibo-secret; SUBP=other { name: 'SUB', value: 'object-secret' }");
+    assert.ok(!redacted.includes('weibo-secret'));
+    assert.ok(!redacted.includes('object-secret'));
   });
 
   it('读取最新日志尾部并脱敏，诊断包不含 Cookie 明文', async () => {

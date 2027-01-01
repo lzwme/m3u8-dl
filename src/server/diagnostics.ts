@@ -34,6 +34,7 @@ export function redactServerConfig(cfg: ServerRuntimeConfig) {
     ...cfg.webOptions,
     headers: redactHeaderText(headersToText(cfg.dlOptions.headers)),
   };
+  delete data.cookies;
   const hasValue: Record<string, boolean> = {};
   for (const key of SENSITIVE_KEYS) {
     const value = data[key];
@@ -50,7 +51,7 @@ export function redactServerConfig(cfg: ServerRuntimeConfig) {
  * Cookie/Authorization/Token，导出诊断包前做一次兜底过滤。
  */
 export function redactLogLine(line: string) {
-  const secretKeys = 'sessdata|bili_jct|dedeuserid|ac_time_value|subp|access_token|refresh_token|token|secret|password';
+  const secretKeys = 'sessdata|bili_jct|dedeuserid|ac_time_value|subp|sub|access_token|refresh_token|token|secret|password';
   return (
     line
       // 整头/整字段匹配：兼容 JSON 形态的带引号 key（如 `"cookie": "..."`）

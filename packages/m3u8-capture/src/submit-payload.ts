@@ -13,6 +13,8 @@ export interface SubmitItemSource {
   headers?: Record<string, string>;
 }
 
+import { filterSafeCaptureHeaders } from './safe-headers.js';
+
 /** 把 headers 对象转为 `Key: Value` 换行文本 */
 function headersToText(headers: Record<string, string>): string {
   return Object.entries(headers)
@@ -21,8 +23,7 @@ function headersToText(headers: Record<string, string>): string {
 }
 
 /**
- * 构造提交项：Cookie 不随任务传递，由 WebUI 账号库按站点域自动注入。
- * 其余捕获头（Referer / UA 等）仅在 captureHeaders 开启时传递。
+ * 构造提交项：非敏感头仅在 captureHeaders 开启时传递，登录态由 WebUI 账号库注入。
  */
 export function buildSubmitItems(
   items: SubmitItemSource[],
@@ -32,7 +33,7 @@ export function buildSubmitItems(
     const entry: SubmitItem = { url: item.url };
     if (item.title) entry.filename = item.title;
     if (captureHeaders) {
-      const safe = Object.fromEntries(Object.entries(item.headers || {}).filter(([key]) => key.toLowerCase() !== 'cookie'));
+      const safe = filterSafeCaptureHeaders(item.headers);
       const headers = headersToText(safe) || headersToText({ referer: item.pageUrl || referer });
       if (headers) entry.headers = headers;
     }

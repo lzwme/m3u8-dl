@@ -53,6 +53,8 @@ export async function readBrowserCookies(options: ReadBrowserCookiesOptions): Pr
   const file = join(dir, 'cookies.txt');
 
   try {
+    // yt-dlp 以写模式打开但不会重设权限：预创建为 0600，避免明文 Cookie 曾以默认权限落盘
+    await fsPromises.writeFile(file, '', { mode: 0o600 });
     let exitFailure = '';
     await new Promise<void>((resolve, reject) => {
       execFile(
@@ -90,8 +92,6 @@ export async function readBrowserCookies(options: ReadBrowserCookiesOptions): Pr
       );
     });
 
-    // Cookie 文件包含明文登录态：读取前显式收紧权限（0600）
-    await fsPromises.chmod(file, 0o600).catch((): void => undefined);
     const content = await fsPromises.readFile(file, 'utf8').catch(() => '');
     if (!content.trim()) {
       throw new Error(
