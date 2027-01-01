@@ -1,7 +1,7 @@
 /// <reference path="./global.d.ts" />
 
 import { detectAccountSite, HTTP_ONLY_HINT, type ImportAccountResult, importAccountToWebUI } from './account';
-import { getMediaTitle, mediaLinks } from './media';
+import { getMediaTitle, mediaLinks, removeMediaLink } from './media';
 import {
   getAutoCloseWebui,
   getAutoStart,
@@ -29,7 +29,7 @@ import {
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
 import type { DragOffset, EventCoordinates, LinkData } from './types';
 import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, headersToString, isInIframeMode } from './utils';
-import { postDownloadList } from './webui';
+import { checkWebuiConnection, postDownloadList } from './webui';
 
 // UI 相关变量
 let shadowHost: HTMLElement | null = null;
@@ -49,6 +49,10 @@ const toggleButtonCurrentPos: EventCoordinates = { x: 0, y: 0 };
 /** 已渲染的列表项 DOM，按归一化 URL 索引；增量更新避免整表重建导致滚动跳动与点击落空 */
 const renderedItems = new Map<string, HTMLElement>();
 let renderScheduled = false;
+let selectionMode = false;
+const selectedKeys = new Set<string>();
+let searchText = '';
+let typeFilter = '';
 
 /** 创建 Shadow DOM 容器（样式隔离） */
 function createShadowHost(): ShadowRoot | null {
@@ -224,6 +228,7 @@ export function clearList(): void {
     .then((result: { isConfirmed: boolean }) => {
       if (result.isConfirmed && mediaLinks) {
         mediaLinks.clear();
+        selectedKeys.clear();
         updateUI();
       }
     });
@@ -278,18 +283,35 @@ function createUI(): HTMLElement | null {
                   <span id="m3u8-capture-count" class="bg-white bg-opacity-25 px-2 py-0.5 rounded-xl text-xs font-medium">0</span>
               </div>
               <div class="flex gap-1.5">
+                  <button id="m3u8-capture-select" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="多选模式">☑️</button>
                   <button id="m3u8-capture-account" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="导入登录态到 WebUI">🔐</button>
                   <button id="m3u8-capture-settings" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="设置">⚙️</button>
                   <button id="m3u8-capture-toggle" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="隐藏">−</button>
                   <button id="m3u8-capture-clear" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="清空">🗑️</button>
               </div>
           </div>
+          <div id="m3u8-capture-toolbar" class="p-2 bg-white border-b border-gray-200 flex flex-col gap-2">
+              <div class="flex gap-1.5">
+                  <input id="m3u8-capture-search" type="search" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="搜索标题或链接...">
+                  <select id="m3u8-capture-type-filter" class="px-2 py-1.5 text-xs border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="">全部类型</option>
+                  </select>
+              </div>
+              <div id="m3u8-capture-batch" class="hidden items-center justify-between gap-2 text-xs text-gray-600">
+                  <span>已选 <b id="m3u8-capture-selected-count">0</b> 项</span>
+                  <div class="flex gap-1.5">
+                      <button id="m3u8-capture-select-all" class="px-2 py-1 rounded border border-gray-300 bg-gray-50 hover:bg-gray-100 cursor-pointer">全选</button>
+                      <button id="m3u8-capture-batch-download" class="px-2 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 cursor-pointer">批量下载</button>
+                      <button id="m3u8-capture-batch-delete" class="px-2 py-1 rounded bg-gray-500 text-white hover:bg-gray-600 cursor-pointer">删除</button>
+                  </div>
+              </div>
+          </div>
           <div id="m3u8-capture-content" class="p-3 overflow-y-auto flex-1 bg-gray-50">
               <div id="m3u8-capture-list" class="flex flex-col gap-2.5"></div>
               <div id="m3u8-capture-empty" class="text-center text-gray-400 py-10 px-5 hidden">
                   <div class="text-5xl mb-3">📹</div>
-                  <div class="text-sm">暂无媒体链接</div>
-                  <div class="text-xs text-gray-300 mt-2">浏览网页时会自动抓取</div>
+                  <div id="m3u8-capture-empty-title" class="text-sm">暂无媒体链接</div>
+                  <div id="m3u8-capture-empty-hint" class="text-xs text-gray-400 mt-2">浏览网页时会自动抓取；若未抓到，请检查媒体扩展名、排除规则或等待页面加载完成</div>
               </div>
           </div>
       `;
@@ -482,6 +504,18 @@ function createUI(): HTMLElement | null {
     );
   }
 
+  // 多选模式切换
+  const selectBtn = panel.querySelector('#m3u8-capture-select');
+  if (selectBtn) {
+    const toggleSelection = () => {
+      selectionMode = !selectionMode;
+      if (!selectionMode) selectedKeys.clear();
+      scheduleRender();
+    };
+    selectBtn.addEventListener('click', handleButtonClick(toggleSelection));
+    selectBtn.addEventListener('touchend', handleButtonClick(toggleSelection), { passive: false });
+  }
+
   // 导入登录态按钮
   const accountBtn = panel.querySelector('#m3u8-capture-account');
   if (accountBtn) {
@@ -495,6 +529,42 @@ function createUI(): HTMLElement | null {
       { passive: false }
     );
   }
+
+  // 筛选与批量操作
+  panel.querySelector<HTMLInputElement>('#m3u8-capture-search')?.addEventListener('input', e => {
+    searchText = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    scheduleRender();
+  });
+  panel.querySelector<HTMLSelectElement>('#m3u8-capture-type-filter')?.addEventListener('change', e => {
+    typeFilter = (e.target as HTMLSelectElement).value;
+    scheduleRender();
+  });
+  panel.querySelector('#m3u8-capture-select-all')?.addEventListener(
+    'click',
+    handleButtonClick(() => {
+      const visible = getVisibleLinkKeys();
+      const allSelected = visible.length > 0 && visible.every(key => selectedKeys.has(key));
+      for (const key of visible) {
+        if (allSelected) selectedKeys.delete(key);
+        else selectedKeys.add(key);
+      }
+      scheduleRender();
+    })
+  );
+  panel.querySelector('#m3u8-capture-batch-download')?.addEventListener(
+    'click',
+    handleButtonClick(() => {
+      handleBatchDownload();
+    })
+  );
+  panel.querySelector('#m3u8-capture-batch-delete')?.addEventListener(
+    'click',
+    handleButtonClick(() => {
+      for (const key of selectedKeys) mediaLinks.delete(key);
+      selectedKeys.clear();
+      scheduleRender();
+    })
+  );
 
   // 如果 panel 初始状态是隐藏的，确保 toggleButton 被创建
   if (!isPanelVisible && !toggleButton) createToggleButton();
@@ -520,8 +590,12 @@ export function showSettings(swalRoot = shadowRoot): void {
               <div class="text-left">
                   <label class="block text-sm font-medium text-gray-700 mb-1">WebUI 地址</label>
                   <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}"
-                      class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      class="w-full p-2.5 border border-gray-300 rounded-md mb-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="http://localhost:6600">
+                  <div class="flex items-center gap-2 mb-4">
+                      <button type="button" id="swal-test-connection" class="px-2.5 py-1 text-xs border border-blue-500 text-blue-600 rounded-md hover:bg-blue-50 cursor-pointer">测试连接</button>
+                      <span id="swal-connection-result" class="text-xs text-gray-500"></span>
+                  </div>
                   <label class="block text-sm font-medium text-gray-700 mb-1">WebUI 访问密码（可选）</label>
                   <input id="swal-webui-token" type="password" value="${escapeHtml(getWebuiToken())}"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -574,6 +648,25 @@ export function showSettings(swalRoot = shadowRoot): void {
       cancelButtonText: '取消',
       confirmButtonColor: '#3b82f6',
       width: '600px',
+      didRender: () => {
+        const btn = swalRoot?.getElementById('swal-test-connection');
+        if (!btn || btn.getAttribute('data-bound')) return;
+        btn.setAttribute('data-bound', '1');
+        btn.addEventListener('click', async () => {
+          const urlInput = swalRoot?.getElementById('swal-webui-url') as HTMLInputElement | null;
+          const tokenInput = swalRoot?.getElementById('swal-webui-token') as HTMLInputElement | null;
+          const resultEl = swalRoot?.getElementById('swal-connection-result');
+          if (urlInput?.value.trim()) setWebuiUrl(urlInput.value.trim());
+          if (tokenInput) setWebuiToken(tokenInput.value.trim());
+          btn.textContent = '检测中...';
+          const result = await checkWebuiConnection();
+          btn.textContent = '重新测试';
+          if (resultEl) {
+            resultEl.textContent = result.message;
+            resultEl.className = `text-xs ${result.ok ? 'text-green-600' : 'text-red-600'}`;
+          }
+        });
+      },
       preConfirm: () => {
         if (!swalRoot) return false;
         const urlInput = swalRoot.getElementById('swal-webui-url') as HTMLInputElement;
@@ -813,8 +906,10 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
             <div class="flex justify-between items-start gap-2 mb-2">
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 mb-1.5">
+                        <input type="checkbox" class="m3u8-capture-check hidden w-4 h-4 accent-blue-500 shrink-0">
                         <span class="m3u8-capture-title font-semibold text-[13px] text-gray-900 overflow-hidden text-ellipsis whitespace-nowrap"></span>
                         <span class="m3u8-capture-type text-white px-2 py-0.5 rounded-xl text-[10px] font-bold"></span>
+                        <button class="m3u8-capture-remove-btn ml-auto border-none bg-transparent text-gray-400 hover:text-red-500 cursor-pointer text-xs leading-none p-1" title="移除此条">✕</button>
                     </div>
                     <div class="m3u8-capture-url text-[11px] text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap leading-snug max-w-[320px]"></div>
                 </div>
@@ -826,6 +921,18 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
             </div>
         `;
   updateMediaItemElement(itemDiv, item);
+
+  itemDiv.querySelector<HTMLInputElement>('.m3u8-capture-check')?.addEventListener('change', e => {
+    const checked = (e.target as HTMLInputElement).checked;
+    if (checked) selectedKeys.add(key);
+    else selectedKeys.delete(key);
+    updateSelectionBar();
+  });
+
+  itemDiv.querySelector('.m3u8-capture-remove-btn')?.addEventListener('click', (e: Event) => {
+    e.stopPropagation();
+    removeMediaLink(key);
+  });
 
   const downloadBtn = itemDiv.querySelector<HTMLButtonElement>('.m3u8-capture-download-btn');
   downloadBtn?.addEventListener('click', (e: Event) => {
@@ -899,7 +1006,50 @@ function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
     downloadBtn.setAttribute('data-url', encodeURIComponent(item.url));
     downloadBtn.setAttribute('data-title', encodeURIComponent(title));
     downloadBtn.setAttribute('data-headers', headersToString(item.headers, true));
+    downloadBtn.textContent = getPostDownload() ? '加入下载' : '跳转下载';
   }
+  const check = itemDiv.querySelector<HTMLInputElement>('.m3u8-capture-check');
+  if (check) {
+    check.classList.toggle('hidden', !selectionMode);
+    check.checked = selectedKeys.has(itemDiv.getAttribute('data-key') || '');
+  }
+}
+
+function getVisibleLinkKeys(): string[] {
+  return Array.from(mediaLinks.entries())
+    .filter(([, item]) => {
+      if (typeFilter && item.type.toLowerCase() !== typeFilter) return false;
+      if (searchText && !`${item.title} ${item.url}`.toLowerCase().includes(searchText)) return false;
+      return true;
+    })
+    .sort((a, b) => b[1].timestamp - a[1].timestamp)
+    .map(([key]) => key);
+}
+
+function updateSelectionBar(): void {
+  if (!panelElement) return;
+  const batch = panelElement.querySelector('#m3u8-capture-batch');
+  const count = panelElement.querySelector('#m3u8-capture-selected-count');
+  batch?.classList.toggle('hidden', !selectionMode);
+  batch?.classList.toggle('flex', selectionMode);
+  if (count) count.textContent = selectedKeys.size.toString();
+}
+
+/** 批量下载：仅 POST 直传模式支持静默入队，跳转模式提示切换 */
+function handleBatchDownload(): void {
+  const keys = Array.from(selectedKeys).filter(key => mediaLinks.has(key));
+  if (!keys.length) return;
+
+  if (!getPostDownload()) {
+    window.Swal?.fire({
+      icon: 'info',
+      title: '批量下载需要 POST 直传模式',
+      text: '跳转模式会为每个链接打开一个 WebUI 标签页；请在设置中将下载方式切换为「POST 直传」后使用批量下载。',
+      confirmButtonText: '知道了',
+    });
+    return;
+  }
+  handleDownloadClick(keys);
 }
 
 /** 下载入口：默认跳转 WebUI；开启 POST 直传模式时静默入队 */
@@ -995,35 +1145,70 @@ export function updateUI(): void {
 
   const list = panelElement.querySelector('#m3u8-capture-list');
   const empty = panelElement.querySelector('#m3u8-capture-empty');
+  const emptyTitle = panelElement.querySelector('#m3u8-capture-empty-title');
   const count = panelElement.querySelector('#m3u8-capture-count');
+  const typeSelect = panelElement.querySelector<HTMLSelectElement>('#m3u8-capture-type-filter');
 
   if (!list || !empty || !count) return;
 
   count.textContent = mediaLinks.size.toString();
+  updateSelectionBar();
+
+  // 同步类型筛选选项（不重建 select，避免打断选择）
+  if (typeSelect) {
+    const types = [...new Set(Array.from(mediaLinks.values()).map(item => item.type.toLowerCase()))].sort();
+    const currentOptions = Array.from(typeSelect.options).map(opt => opt.value);
+    if (types.join('|') !== currentOptions.slice(1).join('|')) {
+      typeSelect.innerHTML = '<option value="">全部类型</option>';
+      for (const type of types) {
+        const option = document.createElement('option');
+        option.value = type;
+        option.textContent = type.toUpperCase();
+        typeSelect.appendChild(option);
+      }
+      typeSelect.value = types.includes(typeFilter) ? typeFilter : '';
+      if (typeSelect.value !== typeFilter) typeFilter = '';
+    }
+  }
+
+  const visibleKeys = getVisibleLinkKeys();
+  const activeKeys = new Set(mediaLinks.keys());
+  for (const key of [...selectedKeys]) {
+    if (!activeKeys.has(key)) selectedKeys.delete(key);
+  }
 
   if (mediaLinks.size === 0) {
     list.classList.add('hidden');
     empty.classList.remove('hidden');
+    if (emptyTitle) emptyTitle.textContent = '暂无媒体链接';
     for (const el of renderedItems.values()) el.remove();
     renderedItems.clear();
     return;
   }
 
+  if (visibleKeys.length === 0) {
+    list.classList.add('hidden');
+    empty.classList.remove('hidden');
+    if (emptyTitle) emptyTitle.textContent = '没有匹配的链接';
+    for (const el of renderedItems.values()) el.remove();
+    return;
+  }
+
   list.classList.remove('hidden');
   empty.classList.add('hidden');
-
-  // 按时间倒序（重复抓取不刷新 timestamp，顺序保持稳定）
-  const linksArray = Array.from(mediaLinks.entries()).sort((a, b) => b[1].timestamp - a[1].timestamp);
-  const activeKeys = new Set(linksArray.map(([key]) => key));
+  const visibleSet = new Set(visibleKeys);
 
   for (const [key, el] of renderedItems) {
     if (!activeKeys.has(key)) {
       el.remove();
       renderedItems.delete(key);
+    } else if (!visibleSet.has(key)) {
+      el.remove();
     }
   }
 
-  linksArray.forEach(([key, item], index) => {
+  visibleKeys.forEach((key, index) => {
+    const item = mediaLinks.get(key)!;
     let el = renderedItems.get(key);
     if (!el) {
       el = createMediaItemElement(key, item);
