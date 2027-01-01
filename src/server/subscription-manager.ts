@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { redactHeaderText } from '../lib/credentials.js';
+import { mergeRedactedHeaderText, redactHeaderText } from '../lib/credentials.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
@@ -121,7 +121,15 @@ export class SubscriptionManager {
     if (input.subUrlRegex != null) item.subUrlRegex = input.subUrlRegex.trim() || undefined;
     if (input.intervalMinutes != null) item.intervalMinutes = Math.max(1, Number(input.intervalMinutes) || 60);
     if (input.enabled != null) item.enabled = input.enabled;
-    if (input.options) item.options = input.options;
+    if (input.options) {
+      const nextOptions: TaskOptions = { ...item.options, ...input.options };
+      // 客户端回传的可能是脱敏后的 options：占位符/空值需还原为已存私密头，显式删行才移除
+      if (input.options.headers === undefined) nextOptions.headers = item.options.headers;
+      else if (typeof input.options.headers === 'string') {
+        nextOptions.headers = mergeRedactedHeaderText(input.options.headers, item.options.headers);
+      } else nextOptions.headers = input.options.headers;
+      item.options = nextOptions;
+    }
     this.save();
     return this.toPublic(item);
   }

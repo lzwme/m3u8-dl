@@ -330,8 +330,10 @@ export class CredentialsManager {
     };
   }
 
-  /** 校验登录态；站点不支持或请求失败时返回 `unknown`，不阻塞账号保存 */
+  /** 校验登录态；Cookie 已过期直接判为 `expired`，站点不支持或请求失败时返回 `unknown` */
   private async verify(record: AccountRecord): Promise<VerifyResult> {
+    const expiresAt = getEarliestExpiry(record.cookies);
+    if (expiresAt && expiresAt * 1000 <= Date.now()) return { status: 'expired' };
     if (record.site !== 'bilibili') return { status: 'unknown' };
 
     const url = 'https://api.bilibili.com/x/web-interface/nav';

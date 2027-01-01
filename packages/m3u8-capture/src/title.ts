@@ -1,4 +1,4 @@
-import { getSiteRuleForUrl, getSiteRulesVersion, type SiteRule } from './site-rules';
+import { getSiteRuleForUrl, getSiteRulesSignature, type SiteRule } from './site-rules';
 import { cleanText, isInIframeMode } from './utils';
 
 /**
@@ -279,7 +279,7 @@ function resolveSourceDocument(doc: Document): Document {
 export function resolveMediaTitle(doc: Document = document): string {
   const source = resolveSourceDocument(doc);
   const pageUrl = source.location?.href ?? '';
-  const cacheKey = `${source.title}|${pageUrl}|v${getSiteRulesVersion()}`;
+  const cacheKey = `${source.title}|${pageUrl}|${getSiteRulesSignature()}`;
 
   const cached = titleCache.get(source);
   if (cached && cached.key === cacheKey) return cached.value;

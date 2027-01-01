@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { getMissingQualities } from '../src/video-parser/parsers/bilibili/api';
-import { parseSetCookieHeader } from '../src/video-parser/parsers/bilibili/login';
+import { parseSetCookieHeader, toQrLoginStatus } from '../src/video-parser/parsers/bilibili/login';
 import { prepareCookieArgs } from '../src/video-parser/parsers/ytdlp-parser';
 
 describe('B 站缺失画质', () => {
@@ -50,6 +50,16 @@ describe('B 站扫码登录 Cookie 解析', () => {
     assert.equal(cookies[1].secure, false);
     assert.equal(cookies[1].expires, 0);
     assert.equal(cookies[2].expires, Math.floor(Date.parse('Wed, 01 Jan 2027 00:00:00 GMT') / 1000));
+  });
+});
+
+describe('B 站扫码登录状态映射', () => {
+  it('按官方返回码区分待扫码、已扫码、已过期与成功', () => {
+    assert.equal(toQrLoginStatus(0), 'success');
+    assert.equal(toQrLoginStatus(86090), 'scanned');
+    assert.equal(toQrLoginStatus(86101), 'pending');
+    assert.equal(toQrLoginStatus(86038), 'expired');
+    assert.equal(toQrLoginStatus(86083), 'error');
   });
 });
 

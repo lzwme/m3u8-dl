@@ -142,13 +142,15 @@ const initialCache = readCache();
 if (initialCache?.ruleset.rules.length) {
   currentRuleset = mergeSiteRulesets(builtinRuleset, initialCache.ruleset);
 }
+let rulesSignature = JSON.stringify(currentRuleset.rules);
 
 export function getSiteRuleset(): SiteRuleset {
   return currentRuleset;
 }
 
-export function getSiteRulesVersion(): number {
-  return currentRuleset.version;
+/** 生效规则的完整内容签名：版本号未变但选择器/清洗规则变化时也能识别 */
+export function getSiteRulesSignature(): string {
+  return rulesSignature;
 }
 
 /** 为指定地址解析命中的站点规则；未命中返回 undefined */
@@ -180,13 +182,13 @@ export async function initSiteRules(): Promise<boolean> {
   const remote = normalizeSiteRuleset(result.ruleset);
   if (!remote.rules.length) return false;
 
-  const previousVersion = currentRuleset.version;
-  const previousCount = currentRuleset.rules.length;
+  const previousSignature = rulesSignature;
   currentRuleset = mergeSiteRulesets(builtinRuleset, remote);
+  rulesSignature = JSON.stringify(currentRuleset.rules);
   try {
     GM_setValue(STORAGE_KEY_SITE_RULES, { ruleset: remote, fetchedAt: Date.now() } satisfies SiteRulesCache);
   } catch {
     // 存储写入失败不影响本次会话使用
   }
-  return currentRuleset.version !== previousVersion || currentRuleset.rules.length !== previousCount;
+  return getSiteRulesSignature() !== previousSignature;
 }

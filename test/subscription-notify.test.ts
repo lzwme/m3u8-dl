@@ -58,6 +58,7 @@ describe('订阅异常通知', () => {
     const item = manager.add({ url: 'https://example.com/video.mp4', name: '剧集' });
 
     const result = await manager.check(item.id);
+
     assert.equal(result.added, 1);
     assert.equal(manager.list()[0].lastError, '账号「B 站」登录态已过期');
     assert.equal(notices.length, 1);
@@ -86,5 +87,42 @@ describe('订阅异常通知', () => {
 
     const result = await manager.check(item.id);
     assert.equal(result.added, 1);
+  });
+
+  it('更新订阅回传脱敏 options 时保留原私密请求头，并支持显式删行与字段合并', async () => {
+    let resolvedHeaders: unknown;
+    const manager = new SubscriptionManager({
+      filePath: join(base, 'subscription-redacted-update.json'),
+      hasTask: () => true,
+      startDownload: async () => undefined,
+      resolveContext: (_url, options) => {
+        resolvedHeaders = options.headers;
+        return { headers: options.headers, warnings: [] };
+      },
+    });
+
+    const added = manager.add({
+      url: 'https://example.com/live.m3u8',
+      name: '原名称',
+      options: { headers: 'Cookie: SESSION=secret-cookie\nReferer: https://example.com/old', filename: 'old.mp4' },
+    });
+    assert.match(String(added.options?.headers), /Cookie: \*\*\*/);
+
+    // 模拟客户端：拉取脱敏后的订阅列表，修改名称与 Referer 后把 options 整体回传
+    const clientOptions = added.options ? { ...added.options, headers: String(added.options.headers).replace('old', 'new') } : {};
+    manager.update(added.id, { url: added.url, name: '新名称', options: clientOptions });
+    await manager.check(added.id);
+
+    assert.match(String(resolvedHeaders), /Cookie: SESSION=secret-cookie/);
+    assert.match(String(resolvedHeaders), /Referer: https:\/\/example\.com\/new/);
+
+    // 仅更新部分 options 字段时不丢 headers；显式删除 Cookie 行时移除
+    manager.update(added.id, { url: added.url, options: { filename: 'next.mp4' } });
+    await manager.check(added.id);
+    assert.match(String(resolvedHeaders), /Cookie: SESSION=secret-cookie/);
+
+    manager.update(added.id, { url: added.url, options: { headers: 'Referer: https://example.com/new' } });
+    await manager.check(added.id);
+    assert.doesNotMatch(String(resolvedHeaders), /Cookie:/);
   });
 });

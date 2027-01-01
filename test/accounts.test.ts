@@ -301,6 +301,24 @@ describe('账号巡检', () => {
     assert.equal(result.changed, false);
     assert.equal(manager.list()[0].status, 'active');
   });
+
+  it('手动检查非 B 站过期 Cookie 时保持 expired，不会被重置为 unknown', async () => {
+    const manager = await writeAccounts('check-expired-weibo.json', [
+      {
+        id: 'w1',
+        site: 'weibo',
+        label: 'WB',
+        status: 'expired',
+        createdAt: 1,
+        updatedAt: 1,
+        cookies: [{ name: 'SUB', value: 'v', domain: '.weibo.com', path: '/', expires: Math.floor(Date.now() / 1000) - 60 }],
+      },
+    ]);
+
+    const checked = await manager.check('w1');
+    assert.equal(checked.status, 'expired');
+    assert.equal(manager.list()[0].status, 'expired');
+  });
 });
 
 describe('账号接口', () => {

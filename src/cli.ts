@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { type PackageJson, readJsonFileSync } from '@lzwme/fe-utils';
 import { program } from 'commander';
 import { cyanBright } from 'console-log-colors';
+import { resolveCliAccounts } from './cli-account.js';
 import { getCacheDir } from './lib/base-dir.js';
 import { readBrowserCookies } from './lib/browser-cookies.js';
 import { detectLanguage, getLang, type Locale, normalizeLang, setLanguage, t } from './lib/i18n.js';
@@ -106,19 +107,17 @@ program
     delete options.progress;
 
     if (urls.length > 0) {
-      // 显式指定账号时注入登录态；未指定时由解析层按域名自动匹配账号库
+      // 显式 --account 用指定账号；未指定时逐 URL 按域名匹配账号库默认/最近更新账号
       const accountRef = (options as CliOptions & { account?: string }).account;
-      if (accountRef) {
-        const { account, warnings } = createCredentialsManager().resolveWithWarnings(accountRef, urls[0]);
-        if (!account) {
-          logger.error(t('account.error.notFound', getLang(options.lang)));
-          process.exit(1);
-        }
-        // 登录态已过期等告警必须可见，避免用户误以为画质本来如此
-        warnings.forEach(warning => logger.warn(warning));
-        options.accountId = account.id;
-        options.cookies = account.cookies;
+      const resolved = resolveCliAccounts(createCredentialsManager(), urls, accountRef);
+      if (resolved.explicitNotFound) {
+        logger.error(t('account.error.notFound', getLang(options.lang)));
+        process.exit(1);
       }
+      // 登录态已过期等告警必须可见，避免用户误以为画质本来如此
+      resolved.warnings.forEach(warning => logger.warn(warning));
+      if (resolved.accountId) options.accountId = resolved.accountId;
+      if (resolved.cookies) options.cookies = resolved.cookies;
       delete (options as CliOptions & { account?: string }).account;
 
       await m3u8BatchDownload(urls, options).then(r => process.exit(r ? 0 : 1));

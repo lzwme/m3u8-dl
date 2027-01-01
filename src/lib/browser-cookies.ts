@@ -28,7 +28,13 @@ export function filterCookiesByDomain(cookies: CookieEntry[], domain: string) {
     .toLowerCase()
     .replace(/^\./, '');
   if (!target) return [];
-  return cookies.filter(cookie => domainMatches(target, cookie.domain));
+  return cookies.filter(cookie => {
+    const cookieDomain = String(cookie.domain || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^\./, '');
+    return domainMatches(cookieDomain, target);
+  });
 }
 
 /**

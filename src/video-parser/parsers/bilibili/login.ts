@@ -37,14 +37,12 @@ interface QrPollResponse {
 
 const HEADERS = { 'user-agent': BILI_UA, referer: `${PASSPORT}/` };
 
-/** 轮询返回码 → 状态 */
-function toStatus(code: number): QrLoginStatus {
+/** 轮询返回码 → 状态（0 成功；86090 已扫码待确认；86101 未扫码；86038 二维码已过期） */
+export function toQrLoginStatus(code: number): QrLoginStatus {
   if (code === 0) return 'success';
-  // 86090 已扫码待确认；86038/86101 二维码有效但未扫码
   if (code === 86090) return 'scanned';
-  if (code === 86038 || code === 86101) return 'pending';
-  // 86083 二维码已失效，需要重新生成
-  if (code === 86083) return 'expired';
+  if (code === 86101) return 'pending';
+  if (code === 86038) return 'expired';
   return 'error';
 }
 
@@ -120,7 +118,7 @@ export async function pollQrCode(key: string): Promise<QrPollResult> {
     return { status: 'error', message: data?.message || '轮询失败', cookies: [] };
   }
 
-  const status = toStatus(Number(data.data.code));
+  const status = toQrLoginStatus(Number(data.data.code));
   const message = data.data.message || undefined;
   if (status !== 'success') return { status, message, cookies: [] };
 

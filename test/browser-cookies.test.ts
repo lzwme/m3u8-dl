@@ -6,6 +6,8 @@ import type { CookieEntry } from '../src/lib/credentials';
 describe('浏览器 Cookie 过滤', () => {
   const cookies: CookieEntry[] = [
     { name: 'SESSDATA', value: 'a', domain: '.bilibili.com', path: '/' },
+    { name: 'csrf', value: 's', domain: 'api.bilibili.com', path: '/' },
+    { name: 'passport', value: 'p', domain: '.passport.bilibili.com', path: '/' },
     { name: 'SUB', value: 'b', domain: 'weibo.com', path: '/' },
     { name: 'buvid3', value: 'c', domain: '.bilivideo.com', path: '/' },
   ];
@@ -13,7 +15,7 @@ describe('浏览器 Cookie 过滤', () => {
   it('只保留目标域（含子域）的 Cookie', () => {
     assert.deepEqual(
       filterCookiesByDomain(cookies, '.bilibili.com').map(item => item.name),
-      ['SESSDATA']
+      ['SESSDATA', 'csrf', 'passport']
     );
     assert.deepEqual(
       filterCookiesByDomain(cookies, 'weibo.com').map(item => item.name),

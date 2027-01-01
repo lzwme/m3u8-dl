@@ -605,6 +605,10 @@ export class DLServer {
       }
     }
 
+    // 复用已有任务（重新提交/恢复）时同步最新入参，避免后续 resume 与 pending 调度沿用旧账号或请求头
+    cacheItem.options = options;
+    cacheItem.dlOptions = dlOptions;
+
     const runId = ++this.nextTaskRunId;
     this.taskRunIds.set(cacheItem, runId);
     cacheItem.status = this.downloading >= this.cfg.webOptions.maxDownloads ? 'pending' : 'resume';
