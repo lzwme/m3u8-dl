@@ -469,7 +469,9 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
       for (const info of data) {
         // 已取消就不再提交新分片（包括重试）
         if (aborted) return;
-        const o = JSON.parse(JSON.stringify(options));
+        // 结构化 Cookie 只保留在内存主线程：worker 只负责下载分片，不需要登录态
+        const { cookies: _cookies, ...workerOptions } = options;
+        const o = JSON.parse(JSON.stringify(workerOptions));
         workPoll.runTask({ url, info, options: o, crypto: m3u8Info.crypto[info.keyUri] }, (err, res, taskStartTime) => {
           // 取消后到达的回调不再推进状态，避免把已暂停的任务写回「下载中」
           if (aborted) return;
@@ -566,7 +568,11 @@ export async function m3u8Download(url: string, options: M3u8DLOptions = {}) {
     result.stats = stats;
     // 记录视频基本信息到缓存目录 info.json 文件中
     const infoPath = resolve(dirname(m3u8Info.data[0].tsOut), 'info.json');
-    if (!existsSync(infoPath)) writeFileSync(infoPath, JSON.stringify(Object.assign({ url }, options), null, 2));
+    if (!existsSync(infoPath)) {
+      // info.json 用于排障，禁止落盘结构化 Cookie 明文
+      const { cookies: _cookies, ...persistedOptions } = options;
+      writeFileSync(infoPath, JSON.stringify(Object.assign({ url }, persistedOptions), null, 2));
+    }
 
     if (options.onInited) options.onInited(stats, m3u8Info, workPoll);
     runTask(m3u8Info.data);

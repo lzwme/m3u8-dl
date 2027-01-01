@@ -803,6 +803,8 @@ export default {
   },
   account: {
     title: '站点账号（登录态）',
+    alertSeparator: '；',
+    displayName: '{label}（{site}）',
     desc: '登录态保存在服务端账号库中，任务只引用账号；Cookie 明文不会随接口下发，也不会泄露给媒体 CDN。',
     site: '站点',
     label: '备注名',
@@ -812,7 +814,7 @@ export default {
     cookieHint: '保存后立即校验登录态；B 站会显示登录昵称与账号状态',
     cookieRequired: '请先填写 Cookie',
     edit: '编辑',
-    editing: '正在更新已有账号：需重新填写 Cookie',
+    editing: '正在更新已有账号：Cookie 留空则保持原值',
     cancelEdit: '取消编辑',
     setDefault: '设为默认',
     unsetDefault: '取消默认',

@@ -80,12 +80,13 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
   });
 
   /** 申请 B 站扫码登录二维码 */
-  app.post('/api/accounts/qrcode', async (_req, res) => {
+  app.post('/api/accounts/qrcode', async (req, res) => {
     try {
       const info = await createQrCode();
       res.json({ code: 0, data: info });
     } catch (error) {
-      const message = (error as Error)?.message || '获取二维码失败';
+      const lang = getLangFromRequest(req);
+      const message = (error as Error)?.message || t('account.error.qrCodeFailed', lang);
       logger.warn('[accounts]获取二维码失败:', message);
       res.status(400).json({ code: 1, message });
     }
@@ -96,9 +97,9 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
    *
    * 登录成功后由服务端直接写入账号库，Cookie 不经过前端；前端只拿到账号信息。
    */
-  app.get('/api/accounts/qrcode/poll', async (req, res) => {
+  app.post('/api/accounts/qrcode/poll', async (req, res) => {
     const lang = getLangFromRequest(req);
-    const key = String(req.query.key || '').trim();
+    const key = String(req.body?.key || '').trim();
     if (!key) {
       res.status(400).json({ code: 1, message: t('api.error.invalidParams', lang) });
       return;
@@ -112,7 +113,7 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
       }
 
       // 支持从账号条目发起「重新登录」：更新已有账号而不是新建重复条目
-      const accountId = String(req.query.accountId || '').trim();
+      const accountId = String(req.body?.accountId || '').trim();
       const existing = accountId ? credentialsManager.get(accountId) : undefined;
       const profile = await credentialsManager.upsert({
         id: existing?.site === 'bilibili' ? existing.id : undefined,

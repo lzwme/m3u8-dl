@@ -128,19 +128,16 @@ export function redactHeadersObject(headers?: Record<string, unknown> | string |
 }
 
 /**
- * 按 key 合并多组请求头对象（后者覆盖前者，key 统一转小写）。
+ * 生成可安全写入日志的选项快照。
  *
- * 用于「账号 Cookie < 默认请求头 < 任务请求头」的注入顺序。
+ * 结构化 Cookie（`options.cookies`）包含明文值，任何日志都不应输出；
+ * `headers` 可能是对象或 `Key: Value` 文本，统一脱敏后再记录。
  */
-export function mergeHeaderObjects(...sources: Array<Record<string, unknown> | undefined | null>) {
-  const result: Record<string, string> = {};
-  for (const source of sources) {
-    if (!source) continue;
-    for (const [key, value] of Object.entries(source)) {
-      if (value === undefined || value === null || value === '') continue;
-      result[key.toLowerCase()] = String(value);
-    }
-  }
+export function sanitizeOptionsForLog<T extends object>(options?: T | null): Record<string, unknown> | undefined {
+  if (!options) return undefined;
+  const result: Record<string, unknown> = { ...(options as unknown as Record<string, unknown>) };
+  for (const key of ['cookies', 'token', 'secret', 'password', 'aria2Secret']) delete result[key];
+  if (result.headers) result.headers = redactHeadersObject(result.headers as Record<string, unknown> | string);
   return result;
 }
 

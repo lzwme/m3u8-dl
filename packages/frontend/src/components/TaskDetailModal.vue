@@ -223,7 +223,7 @@ const accountLabel = computed(() => {
   const id = props.task?.options?.accountId || props.task?.dlOptions?.accountId;
   if (!id) return '';
   const account = accountsStore.accounts.find(item => item.id === id);
-  return account ? `${account.label}（${account.site}）` : id;
+  return account ? t('account.displayName', { label: account.label, site: account.site }) : id;
 });
 
 watch(

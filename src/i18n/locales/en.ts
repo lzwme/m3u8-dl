@@ -168,6 +168,10 @@ export default {
       browserCookiesEmpty: 'No cookie for this site was read from the browser; make sure you are signed in',
       browserCookiesTimeout:
         'Reading browser cookies timed out (it may be blocked by the system keychain prompt); retry or paste the cookie instead',
+      browserCookiesFailed: 'Failed to read browser cookies: {detail}',
+      qrCodeFailed: 'Failed to get the QR code',
+      qrPollFailed: 'Failed to poll the QR login status',
+      qrLoginNoCookie: 'Login succeeded but no cookie was returned',
     },
     success: {
       saved: 'Account saved',
@@ -309,6 +313,7 @@ export default {
     },
   },
   common: {
+    listSeparator: ', ',
     exit: 'Exit',
     cancel: 'Cancel',
     confirm: 'Confirm',

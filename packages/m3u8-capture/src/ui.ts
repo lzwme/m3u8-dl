@@ -1047,6 +1047,12 @@ function updateSelectionBar(): void {
   const label = panelElement.querySelector('#m3u8-capture-selected-label');
   batch?.classList.toggle('hidden', !selectionMode);
   if (label) label.textContent = t('ui.selected', { count: selectedKeys.size });
+  const selectAll = panelElement.querySelector('#m3u8-capture-select-all');
+  if (selectAll) {
+    const visible = getVisibleLinkKeys();
+    const allSelected = visible.length > 0 && visible.every(key => selectedKeys.has(key));
+    selectAll.textContent = t(allSelected ? 'ui.deselectAll' : 'ui.selectAll');
+  }
 }
 
 /** 批量下载：仅 POST 直传模式支持静默入队，跳转模式提示切换 */
@@ -1104,7 +1110,9 @@ async function submitByPost(keys: string[]): Promise<void> {
   const response = await postDownloadList(items);
   if (!swal) return;
 
-  const failedEntries = response.results.map((entry, index) => ({ entry, key: keys[index] })).filter(({ entry }) => !entry.ok);
+  const failedEntries = response.results
+    .map((entry, index) => ({ entry, key: keys[index] }))
+    .filter(({ entry }) => !entry.ok || entry.error);
   const failedKeys = failedEntries.map(({ key }) => key).filter(Boolean);
   // 网络/鉴权错误没有逐项结果，允许整体重试
   const retryKeys = response.results.length ? failedKeys : keys;
@@ -1159,6 +1167,7 @@ export function updateUI(): void {
   const list = panelElement.querySelector('#m3u8-capture-list');
   const empty = panelElement.querySelector('#m3u8-capture-empty');
   const emptyTitle = panelElement.querySelector('#m3u8-capture-empty-title');
+  const emptyHint = panelElement.querySelector('#m3u8-capture-empty-hint');
   const count = panelElement.querySelector('#m3u8-capture-count');
   const typeSelect = panelElement.querySelector<HTMLSelectElement>('#m3u8-capture-type-filter');
 
@@ -1200,6 +1209,7 @@ export function updateUI(): void {
     list.classList.add('hidden');
     empty.classList.remove('hidden');
     if (emptyTitle) emptyTitle.textContent = t('ui.emptyTitle');
+    if (emptyHint) emptyHint.textContent = t('ui.emptyHint');
     for (const el of renderedItems.values()) el.remove();
     renderedItems.clear();
     return;
@@ -1209,7 +1219,9 @@ export function updateUI(): void {
     list.classList.add('hidden');
     empty.classList.remove('hidden');
     if (emptyTitle) emptyTitle.textContent = t('ui.noMatchTitle');
+    if (emptyHint) emptyHint.textContent = t('ui.noMatchHint');
     for (const el of renderedItems.values()) el.remove();
+    updateSelectionBar();
     return;
   }
 

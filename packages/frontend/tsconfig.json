@@ -19,7 +19,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@lzwme/m3u8-dl/contract": ["../../src/types/contract.ts"],
-      "@lzwme/m3u8-dl/shared": ["../../src/shared/format-title.ts"]
+      "@lzwme/m3u8-dl/shared": ["../../src/shared/format-title.ts"],
+      "@lzwme/m3u8-dl/account-sites": ["../../src/shared/account-sites.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],

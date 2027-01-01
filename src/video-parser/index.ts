@@ -314,8 +314,10 @@ export class VideoParser {
         };
       }
 
+      // 解析阶段已使用 Cookie；下载阶段只带解析后的请求头，结构化 Cookie 不下发给下载器
+      const { cookies: _cookies, ...downloadBaseOptions } = options;
       const downloadOptions: M3u8DLOptions = {
-        ...options,
+        ...downloadBaseOptions,
         headers: {
           referer: info.data.referer || info.data.url,
           ...requestHeaders,

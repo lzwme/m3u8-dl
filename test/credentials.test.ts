@@ -7,13 +7,13 @@ import {
   getCookiesForUrl,
   getEarliestExpiry,
   isSafeHeader,
-  mergeHeaderObjects,
   mergeRedactedHeaderText,
   parseCookieText,
   parseHeaderLines,
   REDACTED_VALUE,
   redactHeaderText,
   resolveRequestHeaders,
+  sanitizeOptionsForLog,
   toNetscapeCookies,
 } from '../src/lib/credentials';
 
@@ -141,10 +141,20 @@ describe('请求头脱敏与合并', () => {
   it('同名请求头后者覆盖前者（保留首次出现的键名大小写）', () => {
     assert.deepEqual(parseHeaderLines('Cookie: a\ncookie: b'), [{ key: 'Cookie', value: 'b' }]);
   });
+});
 
-  it('按 key 合并对象，后者覆盖前者', () => {
-    const merged = mergeHeaderObjects({ Cookie: 'a', Referer: 'https://a.com' }, { cookie: 'b' }, { 'User-Agent': 'ua' }, null);
-    assert.deepEqual(merged, { cookie: 'b', referer: 'https://a.com', 'user-agent': 'ua' });
+describe('日志脱敏选项', () => {
+  it('移除结构化 Cookie/敏感字段并脱敏请求头', () => {
+    const sanitized = sanitizeOptionsForLog({
+      url: 'https://example.com/a.m3u8',
+      cookies: [{ name: 'SESSDATA', value: 'secret' }],
+      headers: { Cookie: 'SESSDATA=secret', Referer: 'https://example.com' },
+      token: 'secret-token',
+    })!;
+    assert.equal('cookies' in sanitized, false);
+    assert.equal('token' in sanitized, false);
+    assert.deepEqual(sanitized.headers, { Cookie: REDACTED_VALUE, Referer: 'https://example.com' });
+    assert.equal(JSON.stringify(sanitized).includes('secret'), false);
   });
 });
 

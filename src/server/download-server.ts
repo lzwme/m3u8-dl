@@ -5,7 +5,7 @@ import { cyan, gray, red } from 'console-log-colors';
 import type { Express } from 'express';
 import type { WebSocketServer } from 'ws';
 import { getCacheDir, getDirSummary, resolveServerConfigPath } from '../lib/base-dir.js';
-import { mergeRedactedHeaderText, redactHeadersObject, resolveRequestHeaders } from '../lib/credentials.js';
+import { mergeRedactedHeaderText, resolveRequestHeaders, sanitizeOptionsForLog } from '../lib/credentials.js';
 import { fileDownload } from '../lib/file-download.js';
 import { formatOptions } from '../lib/format-options.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
@@ -116,6 +116,10 @@ export class DLServer {
   wss: WebSocketServer | null = null;
   /** 底层 HTTP/WS 句柄，rebind 后通过它取新的 wss */
   private serverHandle: ServerHandle | null = null;
+  /** 后台周期任务句柄，close 时必须清理，避免停机后仍在巡检/写盘 */
+  private digestTimer: NodeJS.Timeout | null = null;
+  private cacheCleanupTimer: NodeJS.Timeout | null = null;
+  private accountPatrolTimer: NodeJS.Timeout | null = null;
   /** 异步初始化完成信号（服务就绪后再访问接口/端口） */
   readonly ready: Promise<void>;
   /** DS 参数 */
@@ -279,8 +283,17 @@ export class DLServer {
     this.ready = this.init();
   }
 
-  /** 关闭 HTTP/WS 监听并落盘任务队列（用于优雅停机与测试清理） */
+  /** 关闭 HTTP/WS 监听、清理周期任务并落盘任务队列（用于优雅停机与测试清理） */
   async close(): Promise<void> {
+    for (const timer of [this.digestTimer, this.cacheCleanupTimer, this.accountPatrolTimer]) {
+      if (timer) clearInterval(timer);
+    }
+    this.digestTimer = null;
+    this.cacheCleanupTimer = null;
+    this.accountPatrolTimer = null;
+    this.subscriptionManager?.stopScheduler();
+    for (const timer of this.progressPushTimers.values()) clearTimeout(timer);
+    this.progressPushTimers.clear();
     this.taskStore.flushSync();
     await this.serverHandle?.close();
     this.serverHandle = null;
@@ -349,8 +362,8 @@ export class DLServer {
     this.subscriptionManager.startScheduler();
 
     // 每日通知汇总：周期检查队列是否到期
-    const digestTimer = setInterval(() => void this.notifyDigestQueue.flushIfDue(), NOTIFY_DIGEST_CHECK_INTERVAL);
-    digestTimer.unref();
+    this.digestTimer = setInterval(() => void this.notifyDigestQueue.flushIfDue(), NOTIFY_DIGEST_CHECK_INTERVAL);
+    this.digestTimer.unref();
 
     const runCacheCleanup = () => {
       if (this.cfg.webOptions.cacheRetentionDays <= 0) return;
@@ -365,8 +378,8 @@ export class DLServer {
         .catch(error => logger.error('[cache:cleanup]', (error as Error).message));
     };
     runCacheCleanup();
-    const cacheCleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
-    cacheCleanupTimer.unref();
+    this.cacheCleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
+    this.cacheCleanupTimer.unref();
 
     // 账号巡检：Cookie 到期直接标记过期，即将到期/未校验的 B 站账号重新校验，状态变化时广播
     const runAccountPatrol = () => {
@@ -378,15 +391,15 @@ export class DLServer {
         .catch(error => logger.error('[accounts:patrol]', (error as Error)?.message || error));
     };
     runAccountPatrol();
-    const accountPatrolTimer = setInterval(runAccountPatrol, ACCOUNT_PATROL_INTERVAL);
-    accountPatrolTimer.unref();
+    this.accountPatrolTimer = setInterval(runAccountPatrol, ACCOUNT_PATROL_INTERVAL);
+    this.accountPatrolTimer.unref();
 
     const dirs = getDirSummary();
     logger.info('Server initialized', 'cacheSize:', this.taskStore.items.size);
     logger.info('[目录] baseDir:', dirs.baseDir, 'cacheDir:', dirs.cacheDir);
     logger.info('[目录] logDir:', dirs.logDir, 'binDir:', dirs.binDir);
 
-    logger.debug('Server initialized', this.options, this.cfg.dlOptions);
+    logger.debug('Server initialized', this.options, sanitizeOptionsForLog(this.cfg.dlOptions));
 
     // 初始化 global-agent 代理
     initProxy(this.cfg.dlOptions);
@@ -580,7 +593,7 @@ export class DLServer {
     if (!dlOptions.saveDir) dlOptions.saveDir = this.cfg.dlOptions.saveDir;
     const cacheItem = this.taskStore.items.get(url) || { options, dlOptions, status: 'pending', url };
     // 日志不能打印登录态：请求头脱敏后再输出
-    logger.debug('startDownload', url, { ...dlOptions, headers: redactHeadersObject(dlOptions.headers) }, cacheItem.status);
+    logger.debug('startDownload', url, sanitizeOptionsForLog(dlOptions), cacheItem.status);
 
     if (cacheItem.status === 'resume') return;
 
@@ -732,7 +745,7 @@ export class DLServer {
       };
 
       if (dlOptions.type === 'parser') {
-        console.log('\n\nDownloading with VideoParser\n\n', { ...dlOptions, headers: redactHeadersObject(dlOptions.headers) }, url);
+        logger.debug('Downloading with VideoParser', sanitizeOptionsForLog(dlOptions), url);
         VideoParser.download(url, opts)
           .then(r => settle(r))
           .catch(onError);

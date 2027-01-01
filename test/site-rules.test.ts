@@ -86,4 +86,15 @@ describe('站点规则包', () => {
     assert.equal(failed.error, 'network down');
     assert.ok(findSiteRule(failed.ruleset, 'www.bilibili.com'));
   });
+  it('缓存按最终请求地址区分：切换 remoteUrl 不误用旧缓存', async () => {
+    clearSiteRulesCache();
+    const calls: string[] = [];
+    const fetchText = async (url: string) => {
+      calls.push(url);
+      return JSON.stringify({ version: 1, rules: [{ host: 'one.example', titleSelectors: ['h1'] }] });
+    };
+    await getSiteRules({ remoteUrl: 'https://example.com/a.json', fetchText });
+    await getSiteRules({ remoteUrl: 'https://example.com/b.json', fetchText });
+    assert.deepEqual(calls, ['https://example.com/a.json', 'https://example.com/b.json']);
+  });
 });

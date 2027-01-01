@@ -50,12 +50,22 @@ export function redactServerConfig(cfg: ServerRuntimeConfig) {
  * Cookie/Authorization/Token，导出诊断包前做一次兜底过滤。
  */
 export function redactLogLine(line: string) {
-  return line
-    .replace(/((?:set-cookie|cookie|proxy-authorization|authorization)\s*[:=]\s*)[^\r\n]*/gi, '$1***')
-    .replace(
-      /(\b(?:sessdata|bili_jct|dedeuserid|ac_time_value|subp|access_token|refresh_token|token|secret|password)\b\s*[:=]\s*)[^\s,;&"']+/gi,
-      '$1***'
-    );
+  const secretKeys = 'sessdata|bili_jct|dedeuserid|ac_time_value|subp|access_token|refresh_token|token|secret|password';
+  return (
+    line
+      // 整头/整字段匹配：兼容 JSON 形态的带引号 key（如 `"cookie": "..."`）
+      .replace(/(["']?(?:set-cookie|cookie|proxy-authorization|authorization)["']?\s*[:=]\s*)["']?[^\r\n]*/gi, '$1***')
+      // `key=value` / `key: value` / `"key": "value"` 形态
+      .replace(new RegExp(`(["']?\\b(?:${secretKeys})\\b["']?\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|[^\\s,;&}"']*)`, 'gi'), '$1***')
+      // 结构化 Cookie 对象：`{ name: 'SESSDATA', value: '...' }`
+      .replace(
+        new RegExp(
+          `((?:["']?(?:name|key)["']?\\s*[:=]\\s*)["'](?:${secretKeys})["']\\s*,\\s*["']?(?:value|token|secret)["']?\\s*[:=]\\s*["'])[^"']*(["'])`,
+          'gi'
+        ),
+        '$1***$2'
+      )
+  );
 }
 
 const MAX_LOG_BYTES = 256 * 1024;

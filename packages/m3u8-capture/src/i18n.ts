@@ -31,6 +31,7 @@ const messages: Record<Lang, Record<string, string>> = {
     'ui.emptyTitle': '暂无媒体链接',
     'ui.emptyHint': '浏览网页时会自动抓取；若未抓到，请检查媒体扩展名、排除规则或等待页面加载完成',
     'ui.noMatchTitle': '没有匹配的链接',
+    'ui.noMatchHint': '请尝试调整搜索关键词或类型筛选条件',
     'ui.clearTitle': '确认清空',
     'ui.clearText': '确定要清空所有媒体链接吗？',
     'ui.ok': '确定',
@@ -157,6 +158,7 @@ const messages: Record<Lang, Record<string, string>> = {
     'ui.emptyHint':
       'Links are captured automatically while browsing. If none appear, check media extensions, exclude rules, or wait for the page to load',
     'ui.noMatchTitle': 'No matching links',
+    'ui.noMatchHint': 'Try adjusting the search keywords or type filter',
     'ui.clearTitle': 'Confirm clear',
     'ui.clearText': 'Remove all captured media links?',
     'ui.ok': 'OK',

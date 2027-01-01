@@ -289,7 +289,7 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
           if (/\.(m3u8|mp4|mkv|flv|ts)(\?|$)/i.test(url)) return { url, m3u8Urls: [url] };
           try {
             // 账号 Cookie 按目标地址的域名注入，任务请求头优先级更高
-            const account = credentialsManager.resolve(accountId, url);
+            const { account, warnings } = credentialsManager.resolveWithWarnings(accountId, url);
             const found = await getM3u8Urls({
               url,
               headers: resolveRequestHeaders({
@@ -303,7 +303,7 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
               concurrency: 2,
             });
             const list = [...found.keys()];
-            return { url, m3u8Urls: list.length ? list : [] };
+            return { url, m3u8Urls: list.length ? list : [], ...(warnings.length ? { warnings } : {}) };
           } catch {
             return { url, m3u8Urls: [] as string[] };
           }

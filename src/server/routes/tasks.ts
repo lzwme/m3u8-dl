@@ -108,7 +108,8 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
 
         try {
           // 列表展开（分 P / 收藏夹 / 稍后再看）同样需要登录态：按账号或域名解析最终请求头
-          const account = credentialsManager.resolve(options.accountId, url);
+          const { account, warnings: accountWarnings } = credentialsManager.resolveWithWarnings(options.accountId, url);
+          if (accountWarnings.length) entry.warnings = accountWarnings;
           const headers = resolveRequestHeaders({
             url,
             taskHeaders: options.headers,

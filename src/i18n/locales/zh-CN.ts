@@ -162,6 +162,10 @@ export default {
       notFound: '账号不存在',
       browserCookiesEmpty: '未从浏览器读取到该站点的 Cookie，请确认已在浏览器中登录',
       browserCookiesTimeout: '读取浏览器 Cookie 超时（可能卡在系统钥匙串授权），请重试或改用粘贴 Cookie',
+      browserCookiesFailed: '读取浏览器 Cookie 失败：{detail}',
+      qrCodeFailed: '获取二维码失败',
+      qrPollFailed: '轮询失败',
+      qrLoginNoCookie: '登录成功但未获取到 Cookie',
     },
     success: {
       saved: '账号已保存',
@@ -302,6 +306,7 @@ export default {
     },
   },
   common: {
+    listSeparator: '、',
     exit: '退出',
     cancel: '取消',
     confirm: '确认',

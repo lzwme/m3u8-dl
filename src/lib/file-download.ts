@@ -5,6 +5,7 @@ import { download, formatByteSize, formatTimeCost, mkdirp } from '@lzwme/fe-util
 import { blueBright, cyan, gray, greenBright, magentaBright, yellowBright } from 'console-log-colors';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult } from '../types';
 import { aria2Download } from './aria2-download.js';
+import { sanitizeOptionsForLog } from './credentials.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
 import { processMediaLibrary } from './media-library.js';
@@ -13,7 +14,7 @@ import { createSpeedLimitStream, parseSpeedLimit, SpeedLimiter } from './speed-l
 import { formatHeaders, getHttpStatusCode, isOkStatus, logger, request } from './utils.js';
 
 export async function fileDownload(u: string, opts: M3u8DLOptions): Promise<M3u8DLResult> {
-  logger.debug('fileDownload', u, opts);
+  logger.debug('fileDownload', u, sanitizeOptionsForLog(opts));
   const { url, options } = await formatOptions(u, opts);
   const lang = getLang(options.lang);
   const startTime = Date.now();

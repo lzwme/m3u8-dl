@@ -1,11 +1,5 @@
+import { ACCOUNT_SITE_META } from '@lzwme/m3u8-dl/account-sites';
 import type { AccountCookie, AccountSite } from '@/types/api';
-
-/** 站点登录页地址：与 Electron 主进程的会话 Cookie 来源保持一致 */
-const SITE_LOGIN_URLS: Record<AccountSite, string> = {
-  bilibili: 'https://www.bilibili.com',
-  weibo: 'https://weibo.com',
-  douyin: 'https://www.douyin.com',
-};
 
 interface SessionCookiesResult {
   success?: boolean;
@@ -18,7 +12,7 @@ const RESULT_CHANNEL = 'account:session-cookies-result';
 
 /** 在内置浏览器中打开站点登录页（仅桌面端） */
 export function openSiteLogin(site: AccountSite) {
-  window.electron?.ipc.send('web-browser:load', SITE_LOGIN_URLS[site]);
+  window.electron?.ipc.send('web-browser:load', ACCOUNT_SITE_META[site].url);
 }
 
 /**

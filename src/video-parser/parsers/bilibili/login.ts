@@ -1,4 +1,5 @@
 import type { CookieEntry } from '../../../lib/credentials.js';
+import { getLang, t } from '../../../lib/i18n.js';
 import { logger, request } from '../../../lib/utils.js';
 import { BILI_UA } from './api.js';
 
@@ -102,7 +103,7 @@ export async function createQrCode(): Promise<QrCodeInfo> {
 
   const data = res.data;
   if (data?.code !== 0 || !data.data?.url || !data.data?.qrcode_key) {
-    throw new Error(data?.message || '获取二维码失败');
+    throw new Error(data?.message || t('account.error.qrCodeFailed', getLang()));
   }
 
   return { url: data.data.url, key: data.data.qrcode_key };
@@ -115,7 +116,7 @@ export async function pollQrCode(key: string): Promise<QrPollResult> {
 
   const data = res.data;
   if (data?.code !== 0 || !data.data) {
-    return { status: 'error', message: data?.message || '轮询失败', cookies: [] };
+    return { status: 'error', message: data?.message || t('account.error.qrPollFailed', getLang()), cookies: [] };
   }
 
   const status = toQrLoginStatus(Number(data.data.code));
@@ -126,7 +127,7 @@ export async function pollQrCode(key: string): Promise<QrPollResult> {
   const cookies = parseSetCookieHeader(Array.isArray(setCookie) ? setCookie : setCookie ? [String(setCookie)] : []);
   if (!cookies.length) {
     logger.warn('[bilibili]扫码登录成功但未取到 Set-Cookie');
-    return { status: 'error', message: '登录成功但未获取到 Cookie', cookies: [] };
+    return { status: 'error', message: t('account.error.qrLoginNoCookie', getLang()), cookies: [] };
   }
 
   return { status: 'success', message, cookies };

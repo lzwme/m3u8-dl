@@ -14,6 +14,7 @@ export default defineConfig({
       '@lzwme/m3u8-dl/contract': resolve(rootDir, '../../src/types/contract.ts'),
       // 前后端共用的纯函数（标题/链接解析），避免两份实现漂移
       '@lzwme/m3u8-dl/shared': resolve(rootDir, '../../src/shared/format-title.ts'),
+      '@lzwme/m3u8-dl/account-sites': resolve(rootDir, '../../src/shared/account-sites.ts'),
     },
   },
   build: {

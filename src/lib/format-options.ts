@@ -4,7 +4,7 @@ import { md5 } from '@lzwme/fe-utils';
 import type { M3u8DLOptions } from '../types';
 import { VideoParser } from '../video-parser';
 import { VIDEO_EXT_RE } from './container.js';
-import { resolveRequestHeaders } from './credentials.js';
+import { resolveRequestHeaders, sanitizeOptionsForLog } from './credentials.js';
 import { applyMediaLibraryOptions } from './media-library.js';
 import { normalizeSaveDir, sanitizeRelativePath } from './safe-path.js';
 import { parseSpeedLimit } from './speed-limiter.js';
@@ -161,9 +161,12 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
   // 严格布尔判断：避免 API 传入字符串 "false" 时被误判为开启
   options.filterAds = typeof options.filterAds === 'boolean' ? options.filterAds : true;
 
+  // 非 parser 路径不再需要结构化 Cookie：在返回前剥离，避免被写入缓存 info.json 或投递给 worker
+  if (options.type !== 'parser') delete options.cookies;
+
   if (options.debug) {
     logger.updateOptions({ levelType: 'debug' });
-    logger.debug('[m3u8-DL]options', options, url);
+    logger.debug('[m3u8-DL]options', sanitizeOptionsForLog(options), url);
   }
   return { url, options, urlMd5 };
 }

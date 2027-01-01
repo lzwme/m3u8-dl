@@ -816,6 +816,8 @@ export default {
   },
   account: {
     title: 'Site Accounts (login state)',
+    alertSeparator: '; ',
+    displayName: '{label} ({site})',
     desc: 'Login state is stored in the server-side account library and tasks only reference the account; cookie values are never returned by the API and are never sent to media CDNs.',
     site: 'Site',
     label: 'Display name',
@@ -825,7 +827,7 @@ export default {
     cookieHint: 'Login state is verified right after saving; Bilibili shows the nickname and account status',
     cookieRequired: 'Please fill in the cookie first',
     edit: 'Edit',
-    editing: 'Updating an existing account: the cookie must be filled in again',
+    editing: 'Updating an existing account: leave the cookie empty to keep the current value',
     cancelEdit: 'Cancel edit',
     setDefault: 'Set as default',
     unsetDefault: 'Unset default',

@@ -371,7 +371,7 @@
               <div class="text-lg font-semibold tnum">{{ accountHealth.unknown }}</div>
             </div>
           </div>
-          <p v-if="accountAlerts.length" class="text-sm text-status-error mb-4">{{ accountAlerts.join('；') }}</p>
+          <p v-if="accountAlerts.length" class="text-sm text-status-error mb-4">{{ accountAlerts.join(t('account.alertSeparator')) }}</p>
           <p v-if="!accountsStore.accounts.length" class="text-sm text-gray-500">{{ $t('account.empty') }}</p>
           <ul v-else class="space-y-3">
             <li
@@ -966,6 +966,7 @@
 </template>
 
 <script setup lang="ts">
+import { ACCOUNT_SITE_IDS } from '@lzwme/m3u8-dl/account-sites';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -995,7 +996,7 @@ const configStore = useConfigStore();
 const ffmpegStore = useFfmpegStore();
 const accountsStore = useAccountsStore();
 /** 支持保存登录态的站点 */
-const accountSites: AccountSite[] = ['bilibili', 'weibo', 'douyin'];
+const accountSites = ACCOUNT_SITE_IDS;
 const accountForm = ref<{ id: string; site: AccountSite; label: string; cookie: string }>({
   id: '',
   site: 'bilibili',
@@ -1153,7 +1154,8 @@ function handleCloseQrLogin() {
 onUnmounted(() => stopQrPolling());
 
 async function handleSaveAccount() {
-  if (!accountForm.value.cookie.trim()) {
+  // 编辑已有账号时 Cookie 可留空：仅更新备注名，服务端保留原登录态
+  if (!accountForm.value.id && !accountForm.value.cookie.trim()) {
     toast({ text: t('account.cookieRequired'), type: 'error' });
     return;
   }

@@ -9,6 +9,11 @@
  * （如 `./m3u8.js`、`@lzwme/fe-utils`），否则 WebUI 侧将无法解析类型。
  */
 
+import type { AccountSite } from '../shared/account-sites.js';
+import type { SiteRule, SiteRuleset } from '../shared/site-rules.js';
+
+export type { AccountSite, SiteRule, SiteRuleset };
+
 /** 下载进度统计（传输形态）。服务端的 M3u8DLProgressStats 是其必填化超集 */
 export interface DownloadStats {
   /** 开始下载的时间 */
@@ -149,6 +154,8 @@ export interface DownloadSubmitResult {
   duplicate?: boolean;
   /** 展开或启动失败的原因 */
   error?: string;
+  /** 账号缺失/过期等非致命告警，供前端提示 */
+  warnings?: string[];
 }
 
 /** 服务端下发到客户端的任务数据（CacheItem 去除内部字段后的形态） */
@@ -615,7 +622,6 @@ export interface ApiResponse<T = unknown> {
 }
 
 /** 支持保存登录态的站点 */
-export type AccountSite = 'bilibili' | 'weibo' | 'douyin';
 
 /**
  * 账号登录态。
@@ -742,33 +748,6 @@ export interface DiagnosticBundle {
     file: string;
     lines: string[];
   };
-}
-
-/**
- * 站点规则：按站点定制标题提取、媒体识别与排除规则。
- *
- * 通过远程规则包（`site-rules.json`）更新，无需重新发布客户端即可适配新站点。
- */
-export interface SiteRule {
-  /** 站点主机匹配：域名后缀（如 `bilibili.com`）或 `/regex/` */
-  host: string;
-  /** 标题优先选择器（按顺序尝试，命中即作为标题基准） */
-  titleSelectors?: string[];
-  /** 从解析出的标题中移除的正则（字符串形式） */
-  titleStripPatterns?: string[];
-  /** 额外的媒体 URL 匹配正则；命中即视为媒体链接 */
-  mediaUrlPatterns?: string[];
-  /** 额外媒体扩展名（不含点） */
-  mediaExts?: string[];
-  /** 排除页面的 URL 正则；命中则脚本不生效 */
-  excludeUrlPatterns?: string[];
-}
-
-/** 站点规则包 */
-export interface SiteRuleset {
-  version: number;
-  updatedAt?: string;
-  rules: SiteRule[];
 }
 
 /** `GET /api/site-rules` 响应 */

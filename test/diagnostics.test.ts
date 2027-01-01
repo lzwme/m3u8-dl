@@ -46,6 +46,21 @@ describe('诊断包', () => {
     assert.ok(!redacted.includes('abc123'));
   });
 
+  it('日志兜底脱敏兼容 JSON/带引号与结构化 Cookie 对象', () => {
+    const line = '{"cookie":"SESSDATA=json-leak","other":"keep"} {"name":"SESSDATA","value":"object-leak"} SESSDATA=\'quoted-leak\'';
+    const redacted = redactLogLine(line);
+    assert.ok(!redacted.includes('json-leak'));
+    assert.ok(!redacted.includes('object-leak'));
+    assert.ok(!redacted.includes('quoted-leak'));
+  });
+
+  it('完整脱敏包含空格的引号凭证值并保留其他日志内容', () => {
+    const redacted = redactLogLine('SESSDATA=\'secret with spaces\' {"token":"abc def","keep":1}');
+    assert.equal(redacted, 'SESSDATA=*** {"token":***,"keep":1}');
+    assert.ok(!redacted.includes('secret with spaces'));
+    assert.ok(!redacted.includes('abc def'));
+  });
+
   it('读取最新日志尾部并脱敏，诊断包不含 Cookie 明文', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'm3u8dl-diag-'));
     await writeFile(join(dir, 'M3U8DL_20260101.log'), 'old log line\n');

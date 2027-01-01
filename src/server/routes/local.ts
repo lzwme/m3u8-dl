@@ -76,7 +76,7 @@ export function registerLocalRouters(app: Express, deps: LocalRouterOptions) {
       res.json({ code: 1001, message: t('api.error.invalidUrl', lang) });
     } else {
       // 账号 Cookie < 默认请求头 < 任务请求头；任务显式提供（含空串）时以任务为准
-      const account = credentialsManager.resolve(accountId, url);
+      const { account, warnings } = credentialsManager.resolveWithWarnings(accountId, url);
       const mergedHeaders = resolveRequestHeaders({
         url,
         taskHeaders: headers,
@@ -84,8 +84,8 @@ export function registerLocalRouters(app: Express, deps: LocalRouterOptions) {
         cookies: account?.cookies,
       });
       getM3u8Urls({ url, headers: mergedHeaders, subUrlRegex })
-        .then(d => res.json({ code: 0, data: Array.from(d) }))
-        .catch(err => res.json({ code: 401, message: (err as Error).message }));
+        .then(d => res.json({ code: 0, data: Array.from(d), ...(warnings.length ? { warnings } : {}) }))
+        .catch(err => res.json({ code: 401, message: (err as Error).message, ...(warnings.length ? { warnings } : {}) }));
     }
   });
 }

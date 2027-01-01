@@ -5,6 +5,7 @@ import { cyanBright } from 'console-log-colors';
 import { resolveCliAccounts } from './cli-account.js';
 import { getCacheDir } from './lib/base-dir.js';
 import { readBrowserCookies } from './lib/browser-cookies.js';
+import { sanitizeOptionsForLog } from './lib/credentials';
 import { detectLanguage, getLang, type Locale, normalizeLang, setLanguage, t } from './lib/i18n.js';
 import { logger } from './lib/utils.js';
 import { VideoSerachAndDL } from './lib/video-search.js';
@@ -102,7 +103,7 @@ program
   .option('--lang <lang>', t('cli.option.lang', initialLang))
   .action(async (urls: string[]) => {
     const options = getOptions();
-    logger.debug(urls, options);
+    logger.debug(urls, sanitizeOptionsForLog(options));
     if (options.progress != null) options.showProgress = options.progress;
     delete options.progress;
 
@@ -135,7 +136,7 @@ program
     const opts = getOptions();
     if (opts.debug) options.debug = true;
     if (opts.cacheDir) options.cacheDir = opts.cacheDir;
-    logger.debug('[cli][server]', opts, options);
+    logger.debug('[cli][server]', sanitizeOptionsForLog(opts), sanitizeOptionsForLog(options));
 
     import('./server/download-server.js')
       .then(m => {

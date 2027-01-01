@@ -186,7 +186,7 @@ function computeMediaTitle(doc: Document, rule?: SiteRule): string {
   const docTitle = cleanText(doc.title);
   const candidates = collectCandidates(doc);
 
-  // 站点规则指定的标题选择器权重高于通用候选，命中直接作为首选
+  // 站点规则指定的标题选择器按声明顺序尝试：第一个命中结果的选择器即作为标题基准
   for (const selector of rule?.titleSelectors || []) {
     let elements: Element[] = [];
     try {
@@ -194,15 +194,18 @@ function computeMediaTitle(doc: Document, rule?: SiteRule): string {
     } catch (_e) {
       continue;
     }
+    let matched = false;
     for (const el of elements.slice(0, 4)) {
       const text = cleanText(el.textContent);
       if (!text || text.length > 120) continue;
+      matched = true;
       candidates.push({
         text,
         score: 130 + visibilityPenalty(el) + contextPenalty(el) + lengthBonus(text),
         splittable: false,
       });
     }
+    if (matched) break;
   }
 
   candidates.sort((a, b) => b.score - a.score);

@@ -4,37 +4,9 @@
  * 目的不是替代 `errmsg`（原始报错仍然保留），而是给用户一个「这属于哪类问题、接下来该点哪里」的判断：
  * 分类结果只作为建议，不改变任务的失败状态。
  */
+import type { FailureAction, FailureCategory, FailureDiagnosis } from '../types/contract.js';
 
-/** 失败类别 */
-export type FailureCategory =
-  /** 登录态缺失或失效 */
-  | 'auth'
-  /** 403 防盗链或无权限 */
-  | 'forbidden'
-  /** 直链已过期（401/410），解析器可回源刷新 */
-  | 'expired'
-  /** 资源不存在（404） */
-  | 'notFound'
-  /** 分片下载失败 */
-  | 'segments'
-  /** 缺少 ffmpeg 或合并失败 */
-  | 'ffmpeg'
-  /** 页面/接口解析失败 */
-  | 'parse'
-  /** 磁盘空间或写入权限 */
-  | 'disk'
-  /** 网络异常或服务端 5xx */
-  | 'network'
-  | 'unknown';
-
-/** 建议动作，前端据此渲染一键入口 */
-export type FailureAction = 'retry' | 'account' | 'ffmpeg' | 'storage' | 'headers';
-
-export interface FailureDiagnosis {
-  category: FailureCategory;
-  /** 建议动作，按优先级排列 */
-  actions: FailureAction[];
-}
+export type { FailureAction, FailureCategory, FailureDiagnosis };
 
 export interface DiagnoseInput {
   errmsg?: string;
@@ -82,22 +54,26 @@ function byStatusCode(statusCode: number): FailureCategory | null {
  * 关键词同时覆盖中英文（报错来自两套 i18n 与各下载库的原始信息），
  * 状态码优先于关键词，避免「HTTP 403」被误判为其它类别。
  */
-export function diagnoseFailure({ errmsg, statusCode, warnings, tsFailed, tsCount, hasAccount }: DiagnoseInput): FailureDiagnosis {
-  const text = [errmsg || '', ...(warnings || [])].join(' ');
+export function diagnoseFailure({ errmsg, statusCode, tsFailed, tsCount, hasAccount }: DiagnoseInput): FailureDiagnosis {
+  // 分类只依据致命错误文本：非致命 warnings（如账号过期降级提示）不应把网络故障误判成账号问题
+  const text = String(errmsg || '');
   const code = statusCode || extractStatusCode(text);
 
   let category = byStatusCode(code);
+  const allSegmentsFailed = (tsCount || 0) > 0 && tsFailed === tsCount;
+
+  if (!category && allSegmentsFailed) {
+    // 全部分片都失败更可能是网络问题；只有部分失败才归为分片问题
+    category = 'network';
+  }
 
   if (!category) {
-    // 全部分片都失败更可能是网络或鉴权问题，只有部分失败才归为分片问题
-    const allSegmentsFailed = (tsCount || 0) > 0 && tsFailed === tsCount;
-
     if (/ffmpeg/i.test(text)) category = 'ffmpeg';
     else if (/ENOSPC|EACCES|EPERM|磁盘|空间|permission denied|no space/i.test(text)) category = 'disk';
     else if (/登录|账号|未登录|cookie|sessdata|sign(?:ed)? ?in|login/i.test(text)) category = 'auth';
     else if (/防盗链|referer|forbidden|403/i.test(text)) category = 'forbidden';
     else if (/解析|parse|无法识别|未获取到/i.test(text)) category = 'parse';
-    else if ((tsFailed || 0) > 0 || /分片|segment|\bts\b.*失败/i.test(text)) category = allSegmentsFailed ? 'network' : 'segments';
+    else if ((tsFailed || 0) > 0 || /分片|segment|\bts\b.*失败/i.test(text)) category = 'segments';
     else if (/timeout|超时|ECONN|ENOTFOUND|EAI_AGAIN|socket|网络|network/i.test(text)) category = 'network';
     else category = 'unknown';
   }

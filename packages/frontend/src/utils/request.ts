@@ -311,8 +311,7 @@ export async function createAccountQrCode(): Promise<ApiResponse<AccountQrCode>>
 
 /** 轮询扫码结果；登录成功后服务端直接写入账号库。传入 accountId 时更新该账号 */
 export async function pollAccountQrCode(key: string, accountId?: string): Promise<ApiResponse<AccountQrPollResult>> {
-  const suffix = accountId ? `&accountId=${encodeURIComponent(accountId)}` : '';
-  return get<AccountQrPollResult>(`/api/accounts/qrcode/poll?key=${encodeURIComponent(key)}${suffix}`);
+  return post<AccountQrPollResult>('/api/accounts/qrcode/poll', { key, accountId: accountId || undefined });
 }
 
 /**

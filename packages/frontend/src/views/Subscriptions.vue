@@ -33,8 +33,8 @@
             <select v-model="form.accountId" class="field">
               <option value="">{{ $t('newDownload.accountAuto') }}</option>
               <option v-for="account in accountsStore.accounts" :key="account.id" :value="account.id">
-                {{ account.label }}（{{ account.site }} · {{ $t(`account.status.${account.status}`)
-                }}{{ account.isDefault ? ` · ${$t('account.defaultBadge')}` : '' }}）
+                {{ $t('account.displayName', { label: account.label, site: account.site }) }} · {{ $t(`account.status.${account.status}`)
+                }}{{ account.isDefault ? ` · ${$t('account.defaultBadge')}` : '' }}
               </option>
             </select>
             <p class="field-hint">{{ $t('subscriptions.accountHint') }}</p>
@@ -116,7 +116,7 @@ const form = reactive({ name: '', url: '', subUrlRegex: '', intervalMinutes: 60,
 function accountLabel(id?: string) {
   if (!id) return '';
   const account = accountsStore.accounts.find(item => item.id === id);
-  return account ? `${account.label}（${account.site}）` : id;
+  return account ? t('account.displayName', { label: account.label, site: account.site }) : id;
 }
 
 async function loadSubscriptions() {

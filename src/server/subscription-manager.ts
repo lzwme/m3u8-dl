@@ -197,6 +197,12 @@ export class SubscriptionManager {
     }
   }
 
+  stopScheduler() {
+    if (!this.timer) return;
+    clearInterval(this.timer);
+    this.timer = null;
+  }
+
   startScheduler() {
     if (this.timer) return;
     const checkDue = async () => {

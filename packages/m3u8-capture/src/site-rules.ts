@@ -7,23 +7,19 @@
  */
 
 import builtinSiteRules from '../../../site-rules.json';
+import {
+  findSiteRule,
+  matchSiteRuleHost,
+  mergeSiteRulesets,
+  normalizeSiteRuleset,
+  type SiteRule,
+  type SiteRuleset,
+} from '../../../src/shared/site-rules';
 import { STORAGE_KEY_SITE_RULES } from './config';
 import { fetchSiteRulesFromWebui } from './webui';
 
-export interface SiteRule {
-  host: string;
-  titleSelectors?: string[];
-  titleStripPatterns?: string[];
-  mediaUrlPatterns?: string[];
-  mediaExts?: string[];
-  excludeUrlPatterns?: string[];
-}
-
-export interface SiteRuleset {
-  version: number;
-  updatedAt?: string;
-  rules: SiteRule[];
-}
+export type { SiteRule, SiteRuleset };
+export { findSiteRule, matchSiteRuleHost, mergeSiteRulesets, normalizeSiteRuleset };
 
 interface SiteRulesCache {
   ruleset: SiteRuleset;
@@ -34,92 +30,6 @@ const CACHE_TTL = 24 * 60 * 60 * 1000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isValidRegex(pattern: string): boolean {
-  try {
-    new RegExp(pattern);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function normalizeStringList(input: unknown, validator?: (value: string) => boolean): string[] {
-  if (!Array.isArray(input)) return [];
-  const result: string[] = [];
-  for (const item of input) {
-    if (typeof item !== 'string') continue;
-    const value = item.trim();
-    if (!value) continue;
-    if (validator && !validator(value)) continue;
-    if (!result.includes(value)) result.push(value);
-  }
-  return result;
-}
-
-function normalizeRule(input: unknown): SiteRule | null {
-  if (!isRecord(input)) return null;
-  const host = typeof input.host === 'string' ? input.host.trim().toLowerCase() : '';
-  if (!host) return null;
-  if (host.startsWith('/') && host.endsWith('/') && !isValidRegex(host.slice(1, -1))) return null;
-
-  const rule: SiteRule = { host };
-  const titleSelectors = normalizeStringList(input.titleSelectors);
-  if (titleSelectors.length) rule.titleSelectors = titleSelectors;
-  const titleStripPatterns = normalizeStringList(input.titleStripPatterns, isValidRegex);
-  if (titleStripPatterns.length) rule.titleStripPatterns = titleStripPatterns;
-  const mediaUrlPatterns = normalizeStringList(input.mediaUrlPatterns, isValidRegex);
-  if (mediaUrlPatterns.length) rule.mediaUrlPatterns = mediaUrlPatterns;
-  const mediaExts = normalizeStringList(input.mediaExts, value => /^[a-z0-9]+$/i.test(value)).map(ext => ext.toLowerCase());
-  if (mediaExts.length) rule.mediaExts = mediaExts;
-  const excludeUrlPatterns = normalizeStringList(input.excludeUrlPatterns, isValidRegex);
-  if (excludeUrlPatterns.length) rule.excludeUrlPatterns = excludeUrlPatterns;
-  return rule;
-}
-
-export function normalizeSiteRuleset(input: unknown): SiteRuleset {
-  if (!isRecord(input)) return { version: 0, rules: [] };
-  const version = Number(input.version);
-  const rules: SiteRule[] = [];
-  const seen = new Set<string>();
-  if (Array.isArray(input.rules)) {
-    for (const item of input.rules) {
-      const rule = normalizeRule(item);
-      if (!rule || seen.has(rule.host)) continue;
-      seen.add(rule.host);
-      rules.push(rule);
-    }
-  }
-  return {
-    version: Number.isFinite(version) && version > 0 ? Math.floor(version) : 0,
-    updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : undefined,
-    rules,
-  };
-}
-
-/** 远程规则覆盖同 host 的内置规则，其余保留 */
-export function mergeSiteRulesets(base: SiteRuleset, remote: SiteRuleset): SiteRuleset {
-  const merged = new Map<string, SiteRule>();
-  for (const rule of base.rules) merged.set(rule.host, rule);
-  for (const rule of remote.rules) merged.set(rule.host, rule);
-  return {
-    version: Math.max(base.version, remote.version),
-    updatedAt: remote.updatedAt || base.updatedAt,
-    rules: [...merged.values()],
-  };
-}
-
-function matchHost(rule: SiteRule, hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (rule.host.startsWith('/') && rule.host.endsWith('/') && rule.host.length > 2) {
-    try {
-      return new RegExp(rule.host.slice(1, -1), 'i').test(host);
-    } catch {
-      return false;
-    }
-  }
-  return host === rule.host || host.endsWith(`.${rule.host}`);
 }
 
 const builtinRuleset = normalizeSiteRuleset(builtinSiteRules);
@@ -157,7 +67,7 @@ export function getSiteRulesSignature(): string {
 export function getSiteRuleForUrl(url?: string): SiteRule | undefined {
   try {
     const hostname = new URL(url || window.location.href).hostname;
-    return currentRuleset.rules.find(rule => matchHost(rule, hostname));
+    return findSiteRule(currentRuleset, hostname);
   } catch {
     return undefined;
   }

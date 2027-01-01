@@ -217,8 +217,8 @@
               <select v-model="accountId" class="field">
                 <option value="">{{ $t('newDownload.accountAuto') }}</option>
                 <option v-for="account in accountsStore.accounts" :key="account.id" :value="account.id">
-                  {{ account.label }}（{{ account.site }} · {{ $t(`account.status.${account.status}`)
-                  }}{{ account.isDefault ? ` · ${$t('account.defaultBadge')}` : '' }}）
+                  {{ $t('account.displayName', { label: account.label, site: account.site }) }} · {{ $t(`account.status.${account.status}`)
+                  }}{{ account.isDefault ? ` · ${$t('account.defaultBadge')}` : '' }}
                 </option>
               </select>
             </div>
@@ -807,7 +807,14 @@ async function submitList(list: Array<DownloadTaskOptions & { url: string }>) {
     });
 
     const result = await startDownload(list);
-    const failed = (result.results || []).filter(item => !item.ok);
+    if (!Array.isArray(result.results)) {
+      // 网络错误/鉴权失败没有逐项结果：回滚乐观任务并保留弹窗，不能当成功关闭
+      if (optimisticUrls.length) tasksStore.deleteTasks(optimisticUrls);
+      toast({ text: result.message || t('toast.downloadFailed'), type: 'error' });
+      return;
+    }
+    // 部分成功项也会带 error（该提交项下部分任务未启动），同样视为失败需要展示与重试
+    const failed = result.results.filter(item => !item.ok || Boolean(item.error));
     submitFailures.value = failed
       .map(entry => ({
         url: entry.url,

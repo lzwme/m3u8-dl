@@ -54,6 +54,10 @@ pnpm-lock.yaml
 .codegraph
 .workbuddy/
 
+# Agent skills installed locally
+.claude/skills/
+skills-lock.json
+
 eslintWhitelist.json
 tsCheckWhiteList.json
 .grs.config.js

@@ -114,7 +114,9 @@ export function belongsToSite(cookieDomain: string, siteDomain: string): boolean
     .replace(/^\./, '')
     .toLowerCase();
   if (!domain || !site) return false;
-  return domain === site || domain.endsWith(`.${site}`) || site.endsWith(`.${domain}`);
+  // 与服务端 credentials.domainMatches 保持一致：只允许 cookie 域等于站点或其子域，
+  // 禁止父域匹配（如站点 bilibili.com 不应接受 domain=com 的 Cookie）
+  return domain === site || domain.endsWith(`.${site}`);
 }
 
 function parseDocumentCookie(): CapturedCookie[] {

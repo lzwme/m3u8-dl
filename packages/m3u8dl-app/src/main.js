@@ -6,6 +6,8 @@ const url = require('node:url');
 
 const isDev = !app.isPackaged;
 const baseDir = path.resolve(__dirname, isDev ? '../../..' : '..');
+/** 站点元数据与账号库/WebUI 共用同一份共享模块（由根包编译到 cjs/shared/） */
+const { ACCOUNT_SITE_META } = require(path.resolve(baseDir, './cjs/shared/account-sites.js'));
 const config = {
   title: 'M3U8 Downloader',
   logo: path.resolve(baseDir, 'client/logo.png'),
@@ -519,14 +521,10 @@ const T = {
     /**
      * 站点 → 会话 Cookie 的规范来源地址。
      *
-     * 与账号库 `ACCOUNT_SITE_DOMAINS` 保持一致：只读取该站点的 Cookie，
+     * 来自共享站点元数据（与账号库/WebUI 同源）：只读取该站点的 Cookie，
      * 不做「把整个浏览器 Cookie 库导出」的越权读取。
      */
-    const SESSION_COOKIE_URLS = {
-      bilibili: 'https://www.bilibili.com',
-      weibo: 'https://weibo.com',
-      douyin: 'https://www.douyin.com',
-    };
+    const SESSION_COOKIE_URLS = Object.fromEntries(Object.entries(ACCOUNT_SITE_META).map(([site, meta]) => [site, meta.url]));
 
     // 读取内置浏览器会话中的站点 Cookie，供 WebUI 导入到账号库
     ipcMain.on('account:session-cookies', async (event, site) => {

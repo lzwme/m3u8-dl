@@ -53,6 +53,7 @@ export async function readBrowserCookies(options: ReadBrowserCookiesOptions): Pr
   const file = join(dir, 'cookies.txt');
 
   try {
+    let exitFailure = '';
     await new Promise<void>((resolve, reject) => {
       execFile(
         executable,
@@ -71,20 +72,32 @@ export async function readBrowserCookies(options: ReadBrowserCookiesOptions): Pr
           options.url,
         ],
         { timeout: options.timeout || DEFAULT_TIMEOUT, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
-        error => {
+        (error, _stdout, stderr) => {
           if (!error) resolve();
           // 退出码非 0 可能是站点解析失败，只要文件写出来了就继续
           else if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
             reject(new Error(t('ytdlp.notFound', lang, { executable })));
           } else if ((error as { killed?: boolean }).killed) {
             reject(new Error(t('account.error.browserCookiesTimeout', lang)));
-          } else resolve();
+          } else {
+            // 非超时/非缺失错误（如钥匙串拒绝、App-Bound 解密失败）先记录，
+            // 若 yt-dlp 仍成功导出 Cookie 则忽略；文件为空时用于给出可读错误
+            const detail = [stderr, (error as Error).message].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+            exitFailure = detail.slice(0, 300) || String((error as { code?: string }).code || 'unknown');
+            resolve();
+          }
         }
       );
     });
 
+    // Cookie 文件包含明文登录态：读取前显式收紧权限（0600）
+    await fsPromises.chmod(file, 0o600).catch((): void => undefined);
     const content = await fsPromises.readFile(file, 'utf8').catch(() => '');
-    if (!content.trim()) throw new Error(t('account.error.browserCookiesEmpty', lang));
+    if (!content.trim()) {
+      throw new Error(
+        exitFailure ? t('account.error.browserCookiesFailed', lang, { detail: exitFailure }) : t('account.error.browserCookiesEmpty', lang)
+      );
+    }
 
     return filterCookiesByDomain(parseCookieText(content, options.domain), options.domain);
   } finally {

@@ -80,6 +80,14 @@ describe('账号库', () => {
     assert.deepEqual(reloaded.list()[0].cookieNames, ['SUB']);
   });
 
+  it('编辑已有账号时可只改备注名并保留原 Cookie', async () => {
+    const [profile] = manager.list();
+    const updated = await manager.upsert({ id: profile.id, site: profile.site, label: '仅改备注' });
+    assert.equal(updated.id, profile.id);
+    assert.equal(updated.label, '仅改备注');
+    assert.deepEqual(updated.cookieNames, profile.cookieNames);
+  });
+
   it('结构化 Cookie 导入保留域、路径与过期时间', async () => {
     const profile = await manager.upsert({
       site: 'weibo',
@@ -175,6 +183,18 @@ describe('默认账号选择策略', () => {
     assert.equal(manager.resolve('unknown-site', 'https://weibo.com'), undefined);
     assert.equal(manager.resolve(undefined, 'https://www.bilibili.com/video/BV1'), undefined);
     assert.equal(manager.resolve(undefined, 'not-a-url'), undefined);
+  });
+
+  it('修改已设为默认的账号站点时，新站点仍只保留一个默认账号', async () => {
+    const [first, second] = manager.list();
+    await manager.upsert({ id: first.id, site: 'weibo', cookie: 'SUB=a', isDefault: true });
+    const bili = await manager.upsert({ site: 'bilibili', cookie: 'SESSDATA=v', isDefault: true });
+    await manager.upsert({ id: first.id, site: 'bilibili', cookie: 'SESSDATA=v2' });
+    const defaults = manager.list().filter(item => item.site === 'bilibili' && item.isDefault);
+    assert.equal(defaults.length, 1);
+    assert.equal(defaults[0].id, first.id);
+    assert.notEqual(first.id, bili.id);
+    assert.equal(manager.list().find(item => item.id === second.id)?.isDefault, false);
   });
 });
 
@@ -300,6 +320,23 @@ describe('账号巡检', () => {
     assert.deepEqual(result.checked, []);
     assert.equal(result.changed, false);
     assert.equal(manager.list()[0].status, 'active');
+  });
+
+  it('手动 check 只更新 checkedAt，不改变 updatedAt', async () => {
+    const manager = await writeAccounts('check-updated-at.json', [
+      {
+        id: 'w2',
+        site: 'weibo',
+        label: 'WB',
+        status: 'unknown',
+        createdAt: 1,
+        updatedAt: 123,
+        cookies: [{ name: 'SUB', value: 'v', domain: '.weibo.com', path: '/' }],
+      },
+    ]);
+    const checked = await manager.check('w2');
+    assert.equal(checked.updatedAt, 123);
+    assert.ok(checked.checkedAt && checked.checkedAt > 1);
   });
 
   it('手动检查非 B 站过期 Cookie 时保持 expired，不会被重置为 unknown', async () => {

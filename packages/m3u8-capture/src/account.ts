@@ -4,23 +4,24 @@
  * Cookie 只在内存中流转：读取 → 过滤到目标站点域 → POST 到用户自己配置的 WebUI，
  * 不写入页面存储，也不上传到任何第三方服务。
  */
+import { ACCOUNT_SITE_IDS, ACCOUNT_SITE_META, type AccountSite as AccountSiteId } from '../../../src/shared/account-sites';
 import { type CapturedCookie, readSiteCookies } from './cookies';
 import { t } from './i18n';
 import { getWebuiToken, getWebuiUrl } from './storage';
 
 export interface AccountSite {
-  site: 'bilibili' | 'weibo' | 'douyin';
+  site: AccountSiteId;
   /** 站点根域：只提交属于该域（含子域）的 Cookie */
   domain: string;
   label: string;
 }
 
-/** 支持导入登录态的站点，与服务端账号库保持一致 */
-export const ACCOUNT_SITES: AccountSite[] = [
-  { site: 'bilibili', domain: 'bilibili.com', label: t('account.siteBilibili') },
-  { site: 'weibo', domain: 'weibo.com', label: t('account.siteWeibo') },
-  { site: 'douyin', domain: 'douyin.com', label: t('account.siteDouyin') },
-];
+/** 支持导入登录态的站点，与服务端账号库共用同一份站点元数据 */
+export const ACCOUNT_SITES: AccountSite[] = ACCOUNT_SITE_IDS.map(site => ({
+  site,
+  domain: ACCOUNT_SITE_META[site].rootDomain,
+  label: t(ACCOUNT_SITE_META[site].labelKey),
+}));
 
 export interface ImportAccountResult {
   ok: boolean;

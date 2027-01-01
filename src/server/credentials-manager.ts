@@ -12,21 +12,20 @@ import {
 } from '../lib/credentials.js';
 import { getLang, t } from '../lib/i18n.js';
 import { getRetry, logger } from '../lib/utils.js';
+import { ACCOUNT_SITE_IDS, ACCOUNT_SITE_META } from '../shared/account-sites.js';
 import type { AccountInput, AccountProfile, AccountSite, AccountStatus } from '../types/contract.js';
 
 /** 各站点 Cookie 的默认域，用于把用户粘贴的 Cookie 串归入正确的域 */
-export const ACCOUNT_SITE_DOMAINS: Record<AccountSite, string> = {
-  bilibili: '.bilibili.com',
-  weibo: '.weibo.com',
-  douyin: '.douyin.com',
-};
+export const ACCOUNT_SITE_DOMAINS = Object.fromEntries(ACCOUNT_SITE_IDS.map(site => [site, ACCOUNT_SITE_META[site].domain])) as Record<
+  AccountSite,
+  string
+>;
 
 /** 各站点的规范页面地址：读取浏览器 Cookie、打开登录页时使用 */
-export const ACCOUNT_SITE_URLS: Record<AccountSite, string> = {
-  bilibili: 'https://www.bilibili.com',
-  weibo: 'https://weibo.com',
-  douyin: 'https://www.douyin.com',
-};
+export const ACCOUNT_SITE_URLS = Object.fromEntries(ACCOUNT_SITE_IDS.map(site => [site, ACCOUNT_SITE_META[site].url])) as Record<
+  AccountSite,
+  string
+>;
 
 /** 落盘形态：Cookie 明文只存在本文件（权限 0600），对外一律只回显脱敏后的 profile */
 interface AccountRecord {
@@ -199,8 +198,9 @@ export class CredentialsManager {
     const site = input?.site;
     if (!site || !ACCOUNT_SITE_DOMAINS[site]) throw new Error(t('account.error.unsupportedSite', lang));
 
+    const existing = input.id ? this.records.get(input.id) : undefined;
     // 结构化 Cookie（浏览器会话导入）优先于文本，保留各自的域/路径/过期时间
-    const cookies = input.cookies?.length
+    const parsedCookies = input.cookies?.length
       ? input.cookies
           .filter(cookie => cookie?.name && cookie?.value !== undefined)
           .map(cookie => ({
@@ -212,10 +212,11 @@ export class CredentialsManager {
             expires: Number(cookie.expires) > 0 ? Math.floor(Number(cookie.expires)) : 0,
           }))
       : parseCookieText(input.cookie || '', ACCOUNT_SITE_DOMAINS[site]);
-    if (!cookies.length) throw new Error(t('account.error.emptyCookie', lang));
+    // 编辑已有账号时允许只更新备注名：未提交新 Cookie 则沿用原登录态
+    const cookies = parsedCookies.length ? parsedCookies : existing?.cookies;
+    if (!cookies?.length) throw new Error(t('account.error.emptyCookie', lang));
 
     const now = Date.now();
-    const existing = input.id ? this.records.get(input.id) : undefined;
     const record: AccountRecord = {
       id: existing?.id || randomUUID(),
       site,
@@ -230,13 +231,13 @@ export class CredentialsManager {
     this.records.set(record.id, record);
 
     // 显式指定默认状态时以输入为准；同一站点只保留一个默认账号
-    if (input.isDefault === true) {
+    if (input.isDefault === true) record.isDefault = true;
+    else if (input.isDefault === false) delete record.isDefault;
+    // 无论默认状态来自显式输入还是已有账号（含修改站点），都要保证同站点互斥
+    if (record.isDefault) {
       for (const item of this.records.values()) {
         if (item.site === site && item.id !== record.id) item.isDefault = false;
       }
-      record.isDefault = true;
-    } else if (input.isDefault === false) {
-      delete record.isDefault;
     }
 
     const verified = await this.verify(record);
@@ -264,7 +265,7 @@ export class CredentialsManager {
     record.status = verified.status;
     record.checkedAt = Date.now();
     if (verified.nickname) record.label = verified.nickname;
-    record.updatedAt = Date.now();
+    // 校验只更新 checkedAt/status，不刷新 updatedAt：否则自动巡检会扰动「最近更新」账号选择
 
     await this.persist();
     return this.toProfile(record);

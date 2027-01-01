@@ -23,6 +23,17 @@ describe('失败原因分类', () => {
     assert.equal(diagnoseFailure({ errmsg: '有 100 个分片下载失败', tsFailed: 100, tsCount: 100 }).category, 'network');
   });
 
+  it('非致命账号告警不改变分类，全部分片失败仍归为网络问题', () => {
+    const result = diagnoseFailure({
+      errmsg: '有 100 个分片下载失败',
+      tsFailed: 100,
+      tsCount: 100,
+      warnings: ['账号「demo」登录态已过期，可能导致画质或功能降级'],
+      hasAccount: true,
+    });
+    assert.equal(result.category, 'network');
+  });
+
   it('给出建议动作，并在任务未关联账号时去掉账号引导', () => {
     assert.deepEqual(diagnoseFailure({ errmsg: '需要 ffmpeg' }).actions, ['ffmpeg', 'retry']);
     assert.deepEqual(diagnoseFailure({ errmsg: '账号登录态已过期', hasAccount: true }).actions, ['account', 'retry']);

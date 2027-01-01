@@ -206,7 +206,9 @@ export class BilibiliParser extends BaseParser {
       const warnings: string[] = [];
       if (!useWbi) warnings.push(t('bilibili.notLoggedIn', getLang()));
       if (streams.missingQualities.length) {
-        warnings.push(t('bilibili.qualityLimited', getLang(), { missing: streams.missingQualities.join('、') }));
+        warnings.push(
+          t('bilibili.qualityLimited', getLang(), { missing: streams.missingQualities.join(t('common.listSeparator', getLang())) })
+        );
       }
 
       logger.debug('[bilibili]解析结果', {

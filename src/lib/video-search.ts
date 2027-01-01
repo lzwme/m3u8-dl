@@ -2,6 +2,7 @@ import { color, cyanBright, gray, green, greenBright } from 'console-log-colors'
 import { prompt } from 'enquirer';
 import { m3u8BatchDownload } from '../m3u8-batch-download.js';
 import type { CliOptions, VideoDetails } from '../types';
+import { sanitizeOptionsForLog } from './credentials.js';
 import { apiManage } from './search-api/ApiManage';
 import { stor } from './storage.js';
 import { logger } from './utils.js';
@@ -11,7 +12,7 @@ export async function VideoSerachAndDL(
   options: { url?: string[]; apidir?: string; remoteConfigUrl?: string },
   baseOpts: CliOptions
 ): Promise<void> {
-  logger.debug(options, baseOpts);
+  logger.debug(options, sanitizeOptionsForLog(baseOpts));
   const cache = stor.get();
   const doDownload = async (info: Partial<VideoDetails>, urls: string[]) => {
     const p = await prompt<{ play: boolean }>({
