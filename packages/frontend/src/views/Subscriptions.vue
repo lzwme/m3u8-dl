@@ -28,6 +28,16 @@
             <label class="field-label">{{ $t('newDownload.saveDir') }}</label>
             <input v-model="form.saveDir" class="field" :placeholder="configStore.config.saveDir" />
           </div>
+          <div>
+            <label class="field-label">{{ $t('newDownload.account') }}</label>
+            <select v-model="form.accountId" class="field">
+              <option value="">{{ $t('newDownload.accountAuto') }}</option>
+              <option v-for="account in accountsStore.accounts" :key="account.id" :value="account.id">
+                {{ account.label }}（{{ account.site }} · {{ $t(`account.status.${account.status}`) }}）
+              </option>
+            </select>
+            <p class="field-hint">{{ $t('subscriptions.accountHint') }}</p>
+          </div>
           <div class="md:col-span-2 flex justify-end">
             <button type="submit" class="btn btn-primary" :disabled="adding || !form.url.trim()">
               {{ adding ? $t('subscriptions.adding') : $t('subscriptions.addAndCheck') }}
@@ -71,6 +81,9 @@
               <span>{{ $t('subscriptions.knownCount', { count: item.knownUrls.length }) }}</span>
               <span>{{ $t('subscriptions.lastCheck') }}: {{ formatTime(item.lastCheckAt) }}</span>
             </div>
+            <p v-if="accountLabel(item.options?.accountId)" class="text-xs text-hint">
+              {{ $t('newDownload.account') }}: {{ accountLabel(item.options?.accountId) }}
+            </p>
             <p v-if="item.lastError" class="text-xs text-status-error break-all">{{ item.lastError }}</p>
           </div>
         </div>
@@ -85,16 +98,25 @@ import { useI18n } from 'vue-i18n';
 import type { Subscription, SubscriptionCheckResult } from '@lzwme/m3u8-dl/contract';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import { useAccountsStore } from '@/stores/accounts';
 import { useConfigStore } from '@/stores/config';
 import { get, post, request } from '@/utils/request';
 import { toast } from '@/utils/toast';
 
 const { t } = useI18n();
 const configStore = useConfigStore();
+const accountsStore = useAccountsStore();
 const subscriptions = ref<Subscription[]>([]);
 const adding = ref(false);
 const checkingId = ref('');
-const form = reactive({ name: '', url: '', subUrlRegex: '', intervalMinutes: 60, saveDir: '' });
+const form = reactive({ name: '', url: '', subUrlRegex: '', intervalMinutes: 60, saveDir: '', accountId: '' });
+
+/** 账号展示名；未指定时表示按域名自动匹配 */
+function accountLabel(id?: string) {
+  if (!id) return '';
+  const account = accountsStore.accounts.find(item => item.id === id);
+  return account ? `${account.label}（${account.site}）` : id;
+}
 
 async function loadSubscriptions() {
   const result = await get<Subscription[]>('/api/subscriptions');
@@ -113,6 +135,8 @@ async function addSubscription() {
         saveDir: form.saveDir || configStore.config.saveDir,
         headers: configStore.config.headers || '',
         quality: 'best',
+        // 留空表示按域名自动匹配账号库
+        accountId: form.accountId || undefined,
       },
     });
     if (result.code || !result.data) {
@@ -161,6 +185,6 @@ function formatTime(value?: number) {
 onMounted(async () => {
   if (!configStore.config.saveDir) await configStore.loadConfig();
   form.saveDir = configStore.config.saveDir;
-  await loadSubscriptions();
+  await Promise.all([loadSubscriptions(), accountsStore.load()]);
 });
 </script>

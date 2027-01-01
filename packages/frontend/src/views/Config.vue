@@ -331,7 +331,11 @@
                 </div>
               </div>
             </div>
-            <div class="flex justify-end">
+            <div class="flex items-center justify-end gap-2">
+              <span v-if="accountForm.id" class="text-xs text-gray-500 mr-auto">{{ $t('account.editing') }}</span>
+              <button v-if="accountForm.id" type="button" class="btn btn-secondary" @click="handleCancelEditAccount">
+                {{ $t('account.cancelEdit') }}
+              </button>
               <button type="submit" class="btn btn-primary" :disabled="accountsStore.saving">{{ $t('account.save') }}</button>
             </div>
           </form>
@@ -362,6 +366,9 @@
                 </div>
               </div>
               <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-secondary" @click="handleEditAccount(account)">
+                  {{ $t('account.edit') }}
+                </button>
                 <button type="button" class="btn btn-secondary" @click="handleCheckAccount(account.id)">
                   {{ $t('account.check') }}
                 </button>
@@ -900,7 +907,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import QrcodeVue from 'qrcode.vue';
 import type { CacheCleanupResult, StorageUsage } from '@lzwme/m3u8-dl/contract';
-import type { AccountQrCode, AccountQrStatus, AccountSite, GithubMirrorPrefix } from '@/types/api';
+import type { AccountProfile, AccountQrCode, AccountQrStatus, AccountSite, GithubMirrorPrefix } from '@/types/api';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -925,7 +932,8 @@ const ffmpegStore = useFfmpegStore();
 const accountsStore = useAccountsStore();
 /** 支持保存登录态的站点 */
 const accountSites: AccountSite[] = ['bilibili', 'weibo', 'douyin'];
-const accountForm = ref<{ site: AccountSite; label: string; cookie: string }>({
+const accountForm = ref<{ id: string; site: AccountSite; label: string; cookie: string }>({
+  id: '',
   site: 'bilibili',
   label: '',
   cookie: '',
@@ -1001,6 +1009,7 @@ async function handleSaveAccount() {
   }
 
   const result = await accountsStore.save({
+    id: accountForm.value.id || undefined,
     site: accountForm.value.site,
     cookie: accountForm.value.cookie,
     label: accountForm.value.label.trim() || undefined,
@@ -1009,9 +1018,19 @@ async function handleSaveAccount() {
 
   if (!result.code) {
     // 保存成功后立即清空输入：Cookie 明文不应留在表单里
+    accountForm.value.id = '';
     accountForm.value.cookie = '';
     accountForm.value.label = '';
   }
+}
+
+/** 进入编辑态：更新已有账号的 Cookie 或备注 */
+function handleEditAccount(account: AccountProfile) {
+  accountForm.value = { id: account.id, site: account.site, label: account.label, cookie: '' };
+}
+
+function handleCancelEditAccount() {
+  accountForm.value = { id: '', site: accountForm.value.site, label: '', cookie: '' };
 }
 
 async function handleCheckAccount(id: string) {
@@ -1034,12 +1053,16 @@ async function handleImportFromBrowser() {
     }
 
     const result = await accountsStore.save({
+      id: accountForm.value.id || undefined,
       site: accountForm.value.site,
       cookies,
       label: accountForm.value.label.trim() || undefined,
     });
     toast({ text: result.message || (result.code ? t('account.saveFailed') : t('account.imported')), type: result.code ? 'error' : 'success' });
-    if (!result.code) accountForm.value.label = '';
+    if (!result.code) {
+      accountForm.value.id = '';
+      accountForm.value.label = '';
+    }
   } catch (error) {
     toast({ text: `${t('account.importFailed')}: ${(error as Error).message}`, type: 'error' });
   } finally {

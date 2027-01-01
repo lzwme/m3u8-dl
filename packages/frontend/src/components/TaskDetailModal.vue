@@ -68,6 +68,10 @@
               <span class="k">{{ $t('taskDetail.remainingTime') }}</span>
               <span class="v tnum">{{ formatTimeCost(task.remainingTime) }}</span>
             </div>
+            <div v-if="accountLabel" class="detail-row">
+              <span class="k">{{ $t('taskDetail.account') }}</span>
+              <span class="v">{{ accountLabel }}</span>
+            </div>
           </div>
 
           <div class="detail-block">
@@ -137,17 +141,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { DownloadTask } from '@/types/task';
 import { formatSize, formatTimeCost } from '@/utils/format';
 import { toast } from '@/utils/toast';
 import { copyToClipboard } from '@/utils/clipboard';
+import { useAccountsStore } from '@/stores/accounts';
 import { useOpenFolder } from '@/composables/useOpenFolder';
 import { useModalClose } from '@/composables/useModal';
 
 const { t, te } = useI18n();
 const { openFolder, isNativeApp } = useOpenFolder();
+const accountsStore = useAccountsStore();
 
 const props = defineProps<{
   visible: boolean;
@@ -189,6 +195,23 @@ const statusClass = computed(() => {
 
 /** 非致命告警：任务本身成功，仅可选步骤未完成 */
 const warnings = computed(() => props.task?.warnings || []);
+
+/** 任务使用的站点账号（仅展示名称，Cookie 不下发） */
+const accountLabel = computed(() => {
+  const id = props.task?.options?.accountId || props.task?.dlOptions?.accountId;
+  if (!id) return '';
+  const account = accountsStore.accounts.find(item => item.id === id);
+  return account ? `${account.label}（${account.site}）` : id;
+});
+
+watch(
+  () => props.visible,
+  visible => {
+    // 账号列表可能尚未加载：打开详情时补拉一次
+    if (visible && !accountsStore.accounts.length) void accountsStore.load();
+  },
+  { immediate: true }
+);
 
 function copy(text: string) {
   return copyToClipboard(text)

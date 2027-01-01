@@ -13,6 +13,7 @@ import {
   parseHeaderLines,
   REDACTED_VALUE,
   redactHeaderText,
+  resolveRequestHeaders,
   toNetscapeCookies,
 } from '../src/lib/credentials';
 
@@ -144,5 +145,42 @@ describe('请求头脱敏与合并', () => {
   it('按 key 合并对象，后者覆盖前者', () => {
     const merged = mergeHeaderObjects({ Cookie: 'a', Referer: 'https://a.com' }, { cookie: 'b' }, { 'User-Agent': 'ua' }, null);
     assert.deepEqual(merged, { cookie: 'b', referer: 'https://a.com', 'user-agent': 'ua' });
+  });
+});
+
+describe('最终请求头解析', () => {
+  const defaults = 'Referer: https://www.bilibili.com/\nCookie: SESSDATA=real';
+
+  it('任务未填写时回退默认头', () => {
+    assert.deepEqual(resolveRequestHeaders({ url: 'https://api.bilibili.com/x', defaultHeaders: defaults }), {
+      referer: 'https://www.bilibili.com/',
+      cookie: 'SESSDATA=real',
+    });
+  });
+
+  it('任务显式提供空串时不使用默认头', () => {
+    assert.deepEqual(resolveRequestHeaders({ url: 'https://api.bilibili.com/x', taskHeaders: '', defaultHeaders: defaults }), {});
+  });
+
+  it('任务头里的脱敏占位符还原为默认头的真实值', () => {
+    const resolved = resolveRequestHeaders({
+      url: 'https://api.bilibili.com/x',
+      taskHeaders: `Referer: https://other.com\nCookie: ${REDACTED_VALUE}`,
+      defaultHeaders: defaults,
+    });
+
+    assert.deepEqual(resolved, { referer: 'https://other.com', cookie: 'SESSDATA=real' });
+  });
+
+  it('账号 Cookie 只在匹配域名时注入，且任务显式 Cookie 优先', () => {
+    const cookies: CookieEntry[] = [{ name: 'SESSDATA', value: 'account', domain: '.bilibili.com', path: '/' }];
+
+    assert.deepEqual(resolveRequestHeaders({ url: 'https://api.bilibili.com/x', cookies }), { cookie: 'SESSDATA=account' });
+    // CDN 等其它域名不注入账号 Cookie
+    assert.deepEqual(resolveRequestHeaders({ url: 'https://upos-sz.bilivideo.com/v/1.m4s', cookies }), {});
+    // 任务头显式写了 Cookie 时以任务为准
+    assert.deepEqual(resolveRequestHeaders({ url: 'https://api.bilibili.com/x', taskHeaders: 'Cookie: SESSDATA=task', cookies }), {
+      cookie: 'SESSDATA=task',
+    });
   });
 });

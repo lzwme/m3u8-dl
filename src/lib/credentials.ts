@@ -9,7 +9,7 @@
  */
 
 import type { OutgoingHttpHeaders } from 'node:http';
-import { formatHeaders } from './utils.js';
+import { formatHeaders, headersToText } from './utils.js';
 
 /** 结构化 Cookie 条目，语义与 Netscape `cookies.txt` 一致 */
 export interface CookieEntry {
@@ -333,11 +333,15 @@ export interface ResolveRequestHeadersInput {
  * 解析最终生效的请求头：**账号 Cookie < 默认请求头 < 任务请求头**。
  *
  * - 任务显式提供请求头（含空串）时以任务为准，不再回退默认头（与既有契约一致）。
+ * - 任务头是文本时，客户端回显的脱敏占位符（`***`）会被还原为默认头里的真实值：
+ *   前端展示的是脱敏后的默认请求头，直接提交不能把 `***` 发给站点。
  * - 账号 Cookie 只在匹配目标 URL 的域/路径时注入，且任务头里显式写了 `Cookie` 时以任务为准。
  */
 export function resolveRequestHeaders({ url, taskHeaders, defaultHeaders, cookies }: ResolveRequestHeadersInput) {
   const source = taskHeaders !== undefined && taskHeaders !== null ? taskHeaders : defaultHeaders;
-  const resolved = Object.fromEntries(Object.entries(formatHeaders(source as OutgoingHttpHeaders)).filter(([, value]) => value));
+  const restored =
+    typeof source === 'string' ? mergeRedactedHeaderText(source, headersToText(defaultHeaders as OutgoingHttpHeaders)) : source;
+  const resolved = Object.fromEntries(Object.entries(formatHeaders(restored as OutgoingHttpHeaders)).filter(([, value]) => value));
 
   const cookie = cookies?.length ? getCookieHeaderForUrl(cookies, url) : '';
   if (cookie && !('cookie' in resolved)) resolved.cookie = cookie;
