@@ -214,6 +214,7 @@ export default {
       ffmpegCanceled: '已取消 ffmpeg 下载',
       cacheCleanupDisabled: '请先设置大于 0 的缓存保留天数',
       storageStatsFailed: '获取缓存与磁盘用量失败',
+      diagnosticsUnavailable: '诊断包导出不可用',
     },
     success: {
       configUpdated: '配置更新成功',

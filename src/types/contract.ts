@@ -695,3 +695,44 @@ export interface AccountQrPollResult {
   message?: string;
   profile?: AccountProfile;
 }
+
+/**
+ * 一键诊断包。`GET /api/diagnostics`
+ *
+ * 供排障反馈使用：环境信息 + 脱敏配置 + 工具状态 + 任务快照 + 账号概要 + 最近日志。
+ * 任何字段都不包含 Cookie / Token 明文。
+ */
+export interface DiagnosticBundle {
+  generatedAt: string;
+  app: {
+    version: string;
+    node: string;
+    platform: string;
+    arch: string;
+    release: string;
+  };
+  env: {
+    host: string;
+    port: number;
+    tokenConfigured: boolean;
+    dirs: {
+      baseDir: string;
+      cacheDir: string;
+      binDir: string;
+      logDir: string;
+      configPath: string;
+    };
+  };
+  tools: {
+    ffmpeg: FfmpegStatus;
+    ytDlp: YtDlpStatus;
+  };
+  config: Record<string, unknown> & { sensitiveHasValue?: Record<string, boolean> };
+  tasks: Record<string, unknown>[];
+  accounts: AccountProfile[];
+  logs: {
+    dir: string;
+    file: string;
+    lines: string[];
+  };
+}

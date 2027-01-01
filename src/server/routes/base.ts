@@ -1,11 +1,12 @@
 import type { Express } from 'express';
-import { redactHeaderText } from '../../lib/credentials.js';
 import { GH_PROXY_MIRRORS } from '../../lib/github-mirror.js';
 import { t } from '../../lib/i18n.js';
-import { headersToText, logger } from '../../lib/utils.js';
+import { logger } from '../../lib/utils.js';
+import type { DiagnosticBundle } from '../../types/contract.js';
 import type { M3u8DLOptions } from '../../types/m3u8.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
+import { redactServerConfig, SENSITIVE_CONFIG_KEYS } from '../diagnostics.js';
 
 export interface BaseRouterOptions {
   cfg: ServerRuntimeConfig;
@@ -18,42 +19,8 @@ export interface BaseRouterOptions {
   rebindHost: (host: string) => Promise<number>;
   /** 当前是否配置了访问密码（只用于回显布尔值） */
   getToken?: () => string | undefined;
-}
-
-/**
- * 需要脱敏的配置字段。
- *
- * 这些值一旦随 `/api/config` 明文返回，任何能访问端口的人（或一次 XSS）
- * 都能拿走 Telegram bot token、webhook 地址与 aria2 密钥。
- */
-const SENSITIVE_KEYS = new Set([
-  'notifyTelegramToken',
-  'notifyWebhookUrl',
-  'notifyBarkUrl',
-  'notifyFeishuUrl',
-  'notifyWecomUrl',
-  'aria2Secret',
-]);
-
-/**
- * 生成用于返回给前端的配置快照：敏感字段只回显是否有值。
- *
- * 前端据此显示「已配置」而不是明文；保存时若该字段为空串则保留原值。
- * 默认请求头同样脱敏：安全头白名单之外的请求头（Cookie / Authorization / 自定义密钥）只回显占位符。
- */
-function redactConfig(cfg: ServerRuntimeConfig) {
-  const data: Record<string, unknown> = {
-    ...cfg.dlOptions,
-    ...cfg.webOptions,
-    headers: redactHeaderText(headersToText(cfg.dlOptions.headers)),
-  };
-  const hasValue: Record<string, boolean> = {};
-  for (const key of SENSITIVE_KEYS) {
-    const value = data[key];
-    hasValue[key] = typeof value === 'string' ? Boolean(value.trim()) : Boolean(value);
-    data[key] = '';
-  }
-  return { data, hasValue };
+  /** 生成脱敏后的诊断包（环境、配置、工具、任务、账号概要、最近日志） */
+  getDiagnostics?: () => Promise<DiagnosticBundle>;
 }
 
 /** 健康检查与服务端配置 */
@@ -69,7 +36,7 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
     try {
       const body = req.body as M3u8DLOptions & { cacheRetentionDays?: number };
       // 敏感字段传空串表示「不修改」，保留服务端已有值
-      for (const key of SENSITIVE_KEYS) {
+      for (const key of SENSITIVE_CONFIG_KEYS) {
         if (key in body && !(body as Record<string, unknown>)[key]) {
           delete (body as Record<string, unknown>)[key];
         }
@@ -90,7 +57,7 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
   });
 
   app.get('/api/config', (_req, res) => {
-    const { data, hasValue } = redactConfig(cfg);
+    const { data, hasValue } = redactServerConfig(cfg);
     res.json({
       code: 0,
       data: {
@@ -101,6 +68,30 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
         tokenConfigured: Boolean(options.getToken?.()),
       },
     });
+  });
+
+  /**
+   * 一键导出诊断包。
+   *
+   * 汇总脱敏后的配置、环境信息、工具状态、任务快照、账号概要与最近日志，
+   * 用于用户反馈问题时直接附带，避免手工收集且不会泄露 Cookie/Token。
+   */
+  app.get('/api/diagnostics', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    if (!options.getDiagnostics) {
+      res.status(503).json({ code: 1, message: t('api.error.diagnosticsUnavailable', lang) });
+      return;
+    }
+    try {
+      const bundle = await options.getDiagnostics();
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      res.setHeader('content-disposition', `attachment; filename="m3u8-dl-diagnostics-${stamp}.json"`);
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.send(JSON.stringify(bundle, null, 2));
+    } catch (error) {
+      logger.error('[diagnostics]', (error as Error)?.message || error);
+      res.status(500).json({ code: 1, message: t('api.error.unknown', lang) });
+    }
   });
 
   /**

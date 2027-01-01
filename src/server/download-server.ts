@@ -25,6 +25,7 @@ import { CacheStorageManager } from './cache-storage.js';
 import { SERVER_DERIVED_CONFIG_KEYS, SERVER_DL_OPTION_KEYS, SERVER_WEB_OPTION_KEYS, type ServerRuntimeConfig } from './context.js';
 import { ConversionManager } from './conversion-manager.js';
 import { CredentialsManager } from './credentials-manager.js';
+import { buildDiagnosticBundle } from './diagnostics.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
 import { registerAccountRouters } from './routes/accounts.js';
@@ -787,6 +788,18 @@ export class DLServer {
       getPort: () => this.options.port || 0,
       rebindHost: host => this.rebindHost(host),
       getToken: () => this.options.token,
+      getDiagnostics: () =>
+        buildDiagnosticBundle({
+          version: this.serverInfo.version,
+          cfg: this.cfg,
+          host: this.options.host || '127.0.0.1',
+          port: this.options.port || 0,
+          tokenConfigured: Boolean(this.options.token),
+          tasks: this.taskStore.cloneForClient().map(([, item]) => item as unknown as Record<string, unknown>),
+          accounts: this.credentialsManager.list(),
+          ffmpeg: this.ffmpegManager.status,
+          ytDlp: this.ytDlpManager.status,
+        }),
     });
     // 目录汇总：便于排查「文件到底写哪了」
     app.get('/api/env', (_req, res) => {

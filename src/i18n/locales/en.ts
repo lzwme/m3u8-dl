@@ -220,6 +220,7 @@ export default {
       ffmpegCanceled: 'FFmpeg download canceled',
       cacheCleanupDisabled: 'Set cache retention to a positive number of days first',
       storageStatsFailed: 'Failed to read cache and disk usage',
+      diagnosticsUnavailable: 'Diagnostics export is unavailable',
     },
     success: {
       configUpdated: 'Config updated successfully',

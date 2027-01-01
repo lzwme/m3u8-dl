@@ -867,6 +867,12 @@ export default {
     issues: '问题反馈',
     currentVersion: '当前版本',
     checkVersion: '检测新版本',
+    diagnostics: '排查与诊断',
+    diagnosticsHint: '导出脱敏后的环境信息、配置、工具状态、任务快照与最近日志，反馈问题时直接附上即可，不包含 Cookie 或 Token 明文。',
+    exportDiagnostics: '导出诊断包',
+    exportingDiagnostics: '正在导出...',
+    exportDiagnosticsSuccess: '已导出：{filename}',
+    exportDiagnosticsFailed: '导出失败：{error}',
     newVersionFound: '发现新版本！[{version}]',
     projectDescription: '项目简介',
     projectDescriptionText:

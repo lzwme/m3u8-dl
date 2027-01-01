@@ -313,3 +313,42 @@ export async function createAccountQrCode(): Promise<ApiResponse<AccountQrCode>>
 export async function pollAccountQrCode(key: string): Promise<ApiResponse<AccountQrPollResult>> {
   return get<AccountQrPollResult>(`/api/accounts/qrcode/poll?key=${encodeURIComponent(key)}`);
 }
+
+/**
+ * 下载一键诊断包（脱敏后的配置、环境、工具、任务快照与日志）。
+ *
+ * 走 blob 下载以携带 authorization 头（直接 <a href> 无法带鉴权头）。
+ */
+export async function downloadDiagnostics(): Promise<{ ok: boolean; filename?: string; message?: string }> {
+  const token = localStorage.getItem('token') || '';
+  try {
+    const response = await fetch(addLangParam('/api/diagnostics'), {
+      headers: token ? { authorization: token } : undefined,
+    });
+    if (!response.ok) {
+      let message = `HTTP ${response.status}`;
+      try {
+        const data = (await response.json()) as ApiResponse;
+        if (data?.message) message = data.message;
+      } catch {
+        // 响应体不是 JSON 时保留状态码
+      }
+      return { ok: false, message };
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get('content-disposition') || '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    const filename = match?.[1] || 'm3u8-dl-diagnostics.json';
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    return { ok: true, filename };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : 'error' };
+  }
+}

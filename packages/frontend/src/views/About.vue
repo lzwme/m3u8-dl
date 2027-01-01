@@ -78,6 +78,27 @@
           </p>
         </div>
 
+        <div>
+          <h3 class="text-lg font-semibold text-gradient mb-2">{{ $t('about.diagnostics') }}</h3>
+          <div class="bg-gray-50 p-4 rounded-lg space-y-3">
+            <p class="text-gray-600 text-sm">{{ $t('about.diagnosticsHint') }}</p>
+            <div class="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                class="btn btn-primary inline-flex items-center gap-2"
+                :disabled="exportingDiagnostics"
+                @click="handleExportDiagnostics"
+              >
+                <AppIcon icon="fa-download" />
+                {{ exportingDiagnostics ? $t('about.exportingDiagnostics') : $t('about.exportDiagnostics') }}
+              </button>
+              <span v-if="diagnosticsMessage" class="text-sm" :class="diagnosticsOk ? 'text-green-600' : 'text-red-600'">{{
+                diagnosticsMessage
+              }}</span>
+            </div>
+          </div>
+        </div>
+
         <MobileAccess />
 
         <div>
@@ -436,21 +457,42 @@ admin</pre>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
 import MobileAccess from '@/components/MobileAccess.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { useServerStore } from '@/stores/server';
 import { useVersionCheck } from '@/composables/useVersionCheck';
 import { formatSpeed, formatSize } from '@/utils/format';
+import { downloadDiagnostics } from '@/utils/request';
 
+const { t } = useI18n();
 const serverStore = useServerStore();
 const serverInfo = computed(() => serverStore.serverInfo);
 const { checkNewVersion } = useVersionCheck();
 const localScriptUrl = computed(() => window.location.origin);
+const exportingDiagnostics = ref(false);
+const diagnosticsMessage = ref('');
+const diagnosticsOk = ref(true);
 
 async function handleCheckVersion() {
   await checkNewVersion(true);
+}
+
+async function handleExportDiagnostics() {
+  if (exportingDiagnostics.value) return;
+  exportingDiagnostics.value = true;
+  diagnosticsMessage.value = '';
+  try {
+    const result = await downloadDiagnostics();
+    diagnosticsOk.value = result.ok;
+    diagnosticsMessage.value = result.ok
+      ? t('about.exportDiagnosticsSuccess', { filename: result.filename || '' })
+      : t('about.exportDiagnosticsFailed', { error: result.message || '' });
+  } finally {
+    exportingDiagnostics.value = false;
+  }
 }
 
 onMounted(() => {

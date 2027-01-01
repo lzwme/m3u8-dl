@@ -881,6 +881,13 @@ export default {
     issues: 'Issues',
     currentVersion: 'Current Version',
     checkVersion: 'Check for Updates',
+    diagnostics: 'Troubleshooting & Diagnostics',
+    diagnosticsHint:
+      'Export redacted environment info, config, tool status, task snapshot and recent logs to attach to a bug report. Cookies and tokens are never included.',
+    exportDiagnostics: 'Export diagnostics',
+    exportingDiagnostics: 'Exporting...',
+    exportDiagnosticsSuccess: 'Exported: {filename}',
+    exportDiagnosticsFailed: 'Export failed: {error}',
     newVersionFound: 'New version found! [{version}]',
     projectDescription: 'Project Description',
     projectDescriptionText:
