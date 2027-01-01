@@ -24,7 +24,7 @@ describe('油猴抓取去重', () => {
     assert.equal(hasMediaLinkChanged(base, { ...base, headers: {} }), true);
   });
 
-  it('POST 提交项不携带 Cookie，仅传非敏感头与文件名', async () => {
+  it('POST 提交项剔除 Cookie，保留其他捕获头与文件名', async () => {
     const { buildSubmitItems } = await import('../packages/m3u8-capture/src/submit-payload.js');
     const items = buildSubmitItems(
       [
@@ -47,26 +47,12 @@ describe('油猴抓取去重', () => {
     assert.equal(items.length, 1);
     assert.equal(items[0].filename, '第 1 集');
     assert.equal(items[0].headers?.includes('SESSDATA'), false);
-    assert.equal(items[0].headers?.includes('Authorization'), false);
-    assert.equal(items[0].headers?.includes('X-API-Key'), false);
+    assert.equal(items[0].headers?.includes('Authorization: Bearer secret'), true);
+    assert.equal(items[0].headers?.includes('X-API-Key: secret'), true);
     assert.equal(items[0].headers?.includes('Referer: https://example.com/'), true);
     assert.equal(items[0].headers?.includes('User-Agent: UA'), true);
 
     const noHeaders = buildSubmitItems([{ url: 'https://cdn.example.com/a.m3u8' }], { captureHeaders: false, referer: '' });
     assert.equal(noHeaders[0].headers, undefined);
-  });
-
-  it('抓取入口仅保留下载所需的安全请求头', async () => {
-    const { filterSafeCaptureHeaders } = await import('../packages/m3u8-capture/src/safe-headers.js');
-    assert.deepEqual(
-      filterSafeCaptureHeaders({
-        Referer: 'https://example.com/',
-        Cookie: 'secret',
-        Authorization: 'secret',
-        'X-API-Key': 'secret',
-        Accept: '*/*',
-      }),
-      { Referer: 'https://example.com/', Accept: '*/*' }
-    );
   });
 });

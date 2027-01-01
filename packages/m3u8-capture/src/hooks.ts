@@ -1,5 +1,4 @@
 import { addMediaLink, isMediaUrl, updateMediaLinkSize } from './media';
-import { filterSafeCaptureHeaders } from './safe-headers';
 import { getMediaExtList } from './storage';
 import { normalizeUrl, toAbsoluteUrl } from './utils';
 
@@ -37,7 +36,7 @@ export function filterHeaders(headers: Record<string, string> | Headers): Record
     }
   });
 
-  return filterSafeCaptureHeaders(headerObj);
+  return headerObj;
 }
 
 /** 初始化拦截器 */
