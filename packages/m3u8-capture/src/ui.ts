@@ -28,9 +28,10 @@ import {
   setWebuiUrl,
 } from './storage';
 import { ICONS, UI_STYLES } from './styles';
+import { buildJumpHeadersText } from './submit-payload';
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
 import type { DragOffset, EventCoordinates, LinkData } from './types';
-import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, headersToString, isInIframeMode } from './utils';
+import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, isInIframeMode } from './utils';
 import { checkWebuiConnection, postDownloadList } from './webui';
 
 // UI 相关变量
@@ -1088,12 +1089,9 @@ function handleDownloadClick(keys: string[]): void {
     item.url + (item.title ? `|${item.title}` : '')
   )}`;
 
-  // 跳转模式只把非敏感头放进 URL hash：Cookie 由账号库注入，不进浏览器历史与地址栏
+  // 跳转模式经 URL hash 传递捕获头（含 Cookie 等认证头，仅剔除噪音头）；hash 不随 HTTP 请求发送到服务端
   if (getCaptureHeaders()) {
-    let headers = item.headers || {};
-    if (!Object.keys(headers).length) headers = { referer: window.location.href };
-    const safeHeaders = Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== 'cookie'));
-    const text = headersToString(safeHeaders, true);
+    const text = buildJumpHeadersText(item.headers, window.location.href);
     if (text) downloadUrl += `#headers=${text}`;
   }
 

@@ -24,7 +24,7 @@ describe('油猴抓取去重', () => {
     assert.equal(hasMediaLinkChanged(base, { ...base, headers: {} }), true);
   });
 
-  it('POST 提交项剔除 Cookie，保留其他捕获头与文件名', async () => {
+  it('POST 提交项保留 Cookie 等认证头，只剔除传输噪音头', async () => {
     const { buildSubmitItems } = await import('../packages/m3u8-capture/src/submit-payload.js');
     const items = buildSubmitItems(
       [
@@ -38,6 +38,9 @@ describe('油猴抓取去重', () => {
             Authorization: 'Bearer secret',
             'X-API-Key': 'secret',
             'User-Agent': 'UA',
+            Accept: '*/*',
+            'Sec-Fetch-Mode': 'cors',
+            'Content-Length': '123',
           },
         },
       ],
@@ -46,13 +49,27 @@ describe('油猴抓取去重', () => {
 
     assert.equal(items.length, 1);
     assert.equal(items[0].filename, '第 1 集');
-    assert.equal(items[0].headers?.includes('SESSDATA'), false);
-    assert.equal(items[0].headers?.includes('Authorization: Bearer secret'), true);
-    assert.equal(items[0].headers?.includes('X-API-Key: secret'), true);
-    assert.equal(items[0].headers?.includes('Referer: https://example.com/'), true);
-    assert.equal(items[0].headers?.includes('User-Agent: UA'), true);
+    assert.match(items[0].headers || '', /^cookie: .+$/m);
+    assert.equal(items[0].headers?.includes('authorization: Bearer secret'), true);
+    assert.equal(items[0].headers?.includes('x-api-key: secret'), true);
+    assert.equal(items[0].headers?.includes('referer: https://example.com/'), true);
+    assert.equal(items[0].headers?.includes('user-agent: UA'), true);
+    assert.equal(items[0].headers?.includes('accept:'), false);
+    assert.equal(items[0].headers?.includes('sec-fetch-mode'), false);
+    assert.equal(items[0].headers?.includes('content-length'), false);
 
     const noHeaders = buildSubmitItems([{ url: 'https://cdn.example.com/a.m3u8' }], { captureHeaders: false, referer: '' });
     assert.equal(noHeaders[0].headers, undefined);
+  });
+
+  it('跳转模式 URL hash 中的请求头同样保留 Cookie，只剔除噪音头', async () => {
+    const { buildJumpHeadersText } = await import('../packages/m3u8-capture/src/submit-payload.js');
+    const text = decodeURIComponent(
+      buildJumpHeadersText({ Referer: 'https://example.com/', Cookie: 'SESSDATA=secret-cookie', Accept: '*/*' }, 'https://fallback.com/')
+    );
+
+    assert.match(text, /^cookie: .+$/m);
+    assert.match(text, /^referer: https:\/\/example\.com\/$/m);
+    assert.equal(text.includes('accept:'), false);
   });
 });

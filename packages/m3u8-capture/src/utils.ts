@@ -222,13 +222,3 @@ export function isEmptyObject(obj: Record<string, unknown> | unknown[] | null | 
   if (Array.isArray(obj)) return obj.length === 0;
   return Object.keys(obj).length === 0;
 }
-
-export function headersToString(headers: Record<string, string> | undefined, urlEncode = false): string {
-  if (!headers || isEmptyObject(headers)) return '';
-
-  const result = Object.entries(headers)
-    .map(([key, value]) => `${key}: ${value}`)
-    .join('\n');
-
-  return urlEncode ? encodeURIComponent(result) : result;
-}

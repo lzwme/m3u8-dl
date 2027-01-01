@@ -1,43 +1,9 @@
 import { addMediaLink, isMediaUrl, updateMediaLinkSize } from './media';
 import { getMediaExtList } from './storage';
+import { filterHeaders } from './submit-payload';
 import { normalizeUrl, toAbsoluteUrl } from './utils';
 
-/** 过滤不必要的 headers */
-export function filterHeaders(headers: Record<string, string> | Headers): Record<string, string> {
-  const headerObj: Record<string, string> = {};
-
-  // 将 Headers 对象转换为普通对象
-  if (headers instanceof Headers) {
-    headers.forEach((value, key) => {
-      headerObj[key.toLowerCase()] = value;
-    });
-  } else {
-    Object.keys(headers).forEach(key => {
-      headerObj[key.toLowerCase()] = headers[key];
-    });
-  }
-
-  // 需要排除的 header key（小写）
-  const excludeKeys = [
-    'accept',
-    'accept-encoding',
-    'accept-language',
-    'connection',
-    'content-length',
-    'upgrade-insecure-requests',
-    // 'user-agent',
-  ];
-
-  // 过滤掉不需要的 headers
-  Object.keys(headerObj).forEach(key => {
-    // 排除 sec-* 开头的所有 headers
-    if (excludeKeys.includes(key) || key.startsWith('sec-') || headerObj[key] == null) {
-      delete headerObj[key];
-    }
-  });
-
-  return headerObj;
-}
+export { filterHeaders } from './submit-payload';
 
 /** 初始化拦截器 */
 export function initHooks(): void {

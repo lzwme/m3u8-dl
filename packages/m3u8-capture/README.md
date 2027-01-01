@@ -46,7 +46,7 @@ pnpm build:capture
 - 相对路径的媒体地址按当前页面地址解析为绝对 URL 后再收集去重。
 - 在 iframe 中抓取的链接会通过 `postMessage` 发送给顶层窗口统一展示。
 - 下载方式可在设置中切换：**跳转 WebUI**（默认，打开新建下载弹窗）或 **POST 直传**（`GM_xmlhttpRequest` 静默提交 `/api/download`，展示逐项结果与失败重试）。
-- 两种方式都**不把 Cookie 放进 URL**：Cookie 由 WebUI 账号库按站点域注入；跳转模式仅通过 URL hash 传递 Referer 等非敏感头。
+- 两种方式都会传递抓取到的请求头（含 Cookie / Authorization 等认证头，仅剔除传输噪音头）：POST 模式随任务提交，跳转模式经 URL hash 传递（hash 不随 HTTP 请求发送到服务端）。账号库没有对应登录态时也能用抓取到的请求头正常下载；账号库 Cookie 仍按站点域自动注入，任务头里显式 Cookie 优先。
 - 面板支持关键词搜索、按类型筛选、多选批量下载/删除、单条移除；列表增量渲染，重复扫描不会重排或打断点击。
 - 界面跟随浏览器语言（中文 / English）与系统深色模式；设置页提供「测试连接」校验 WebUI 地址与访问密码。
 
