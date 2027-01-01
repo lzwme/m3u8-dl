@@ -72,6 +72,8 @@ export default {
         'Specify a site account (account id or site name) to carry the login state; when omitted, the account library is matched by domain',
       accountSite: 'Account site, e.g. bilibili, weibo, douyin',
       accountCookie: 'Account cookie text, supports `Cookie: a=1; b=2` or a Netscape cookies.txt',
+      accountFromBrowser:
+        'Read this site cookies from a local browser (via yt-dlp); optionally pass a browser name such as chrome, edge or firefox (defaults to chrome)',
       accountLabel: 'Account display name; falls back to the login nickname when omitted',
       accountId: 'Account id (required for update, remove and check)',
       type: 'Specify download type. Default is auto-detect based on URL. If batch downloading multiple different URL types, do not set this. Options: m3u8, file, parser',
@@ -159,6 +161,8 @@ export default {
       unsupportedSite: 'Unsupported site',
       emptyCookie: 'No valid cookie was parsed',
       notFound: 'Account not found',
+      browserCookiesEmpty: 'No cookie for this site was read from the browser; make sure you are signed in',
+      browserCookiesTimeout: 'Reading browser cookies timed out (it may be blocked by the system keychain prompt); retry or paste the cookie instead',
     },
     success: {
       saved: 'Account saved',

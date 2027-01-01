@@ -69,6 +69,7 @@ export default {
       account: '指定站点账号（账号 id 或站点名），用于携带登录态；未指定时按域名自动匹配账号库',
       accountSite: '账号所属站点，如 bilibili、weibo、douyin',
       accountCookie: '账号 Cookie 文本，支持 `Cookie: a=1; b=2` 或 Netscape cookies.txt',
+      accountFromBrowser: '从本机浏览器读取该站点 Cookie（借助 yt-dlp），可指定浏览器名如 chrome、edge、firefox；缺省为 chrome',
       accountLabel: '账号备注名；留空时取登录昵称',
       accountId: '账号 id（更新、删除、校验时必填）',
       type: '指定下载类型。默认根据URL自动识别，如果是批量下载多个不同 URL 类型，请不要设置。可选值：m3u8, file, parser',
@@ -155,6 +156,8 @@ export default {
       unsupportedSite: '不支持的站点',
       emptyCookie: '未解析到有效的 Cookie',
       notFound: '账号不存在',
+      browserCookiesEmpty: '未从浏览器读取到该站点的 Cookie，请确认已在浏览器中登录',
+      browserCookiesTimeout: '读取浏览器 Cookie 超时（可能卡在系统钥匙串授权），请重试或改用粘贴 Cookie',
     },
     success: {
       saved: '账号已保存',

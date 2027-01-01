@@ -21,6 +21,13 @@ export const ACCOUNT_SITE_DOMAINS: Record<AccountSite, string> = {
   douyin: '.douyin.com',
 };
 
+/** 各站点的规范页面地址：读取浏览器 Cookie、打开登录页时使用 */
+export const ACCOUNT_SITE_URLS: Record<AccountSite, string> = {
+  bilibili: 'https://www.bilibili.com',
+  weibo: 'https://weibo.com',
+  douyin: 'https://www.douyin.com',
+};
+
 /** 落盘形态：Cookie 明文只存在本文件（权限 0600），对外一律只回显脱敏后的 profile */
 interface AccountRecord {
   id: string;

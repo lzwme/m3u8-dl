@@ -3,11 +3,12 @@ import { type PackageJson, readJsonFileSync } from '@lzwme/fe-utils';
 import { program } from 'commander';
 import { cyanBright } from 'console-log-colors';
 import { getCacheDir } from './lib/base-dir.js';
+import { readBrowserCookies } from './lib/browser-cookies.js';
 import { detectLanguage, getLang, type Locale, normalizeLang, setLanguage, t } from './lib/i18n.js';
 import { logger } from './lib/utils.js';
 import { VideoSerachAndDL } from './lib/video-search.js';
 import { m3u8BatchDownload } from './m3u8-batch-download';
-import { CredentialsManager } from './server/credentials-manager.js';
+import { ACCOUNT_SITE_DOMAINS, ACCOUNT_SITE_URLS, CredentialsManager } from './server/credentials-manager.js';
 import type { AccountSite, MediaLibraryOptions } from './types/contract.js';
 import type { CliOptions } from './types/m3u8';
 import { VideoParser } from './video-parser/index.js';
@@ -183,31 +184,47 @@ program
   .description(t('cli.command.account.description', initialLang))
   .option('--site <site>', t('cli.option.accountSite', initialLang))
   .option('--cookie <cookie>', t('cli.option.accountCookie', initialLang))
+  .option('--from-browser [browser]', t('cli.option.accountFromBrowser', initialLang))
   .option('--label <label>', t('cli.option.accountLabel', initialLang))
   .option('--id <id>', t('cli.option.accountId', initialLang))
   .option('--lang <lang>', t('cli.option.lang', initialLang))
-  .action(async (action: string | undefined, options: { site?: string; cookie?: string; label?: string; id?: string; lang?: string }) => {
-    const lang = getLang(options.lang);
-    if (options.lang) setLanguage(lang);
-    const manager = createCredentialsManager();
-    const verb = action || 'list';
+  .action(
+    async (
+      action: string | undefined,
+      options: { site?: string; cookie?: string; fromBrowser?: string | boolean; label?: string; id?: string; lang?: string }
+    ) => {
+      const lang = getLang(options.lang);
+      if (options.lang) setLanguage(lang);
+      const manager = createCredentialsManager();
+      const verb = action || 'list';
 
-    try {
-      switch (verb) {
-        case 'list':
-          // 只输出脱敏后的账号信息，不含 Cookie 明文
-          console.log(JSON.stringify(manager.list(), null, 2));
-          break;
-        case 'add': {
-          const profile = await manager.upsert({
-            id: options.id,
-            site: options.site as AccountSite,
-            cookie: options.cookie || '',
-            label: options.label,
-          });
-          logger.info(t('account.success.saved', lang), profile.label, profile.status);
-          break;
-        }
+      try {
+        switch (verb) {
+          case 'list':
+            // 只输出脱敏后的账号信息，不含 Cookie 明文
+            console.log(JSON.stringify(manager.list(), null, 2));
+            break;
+          case 'add': {
+            const site = options.site as AccountSite;
+            // --from-browser 走 yt-dlp 读取本机浏览器会话；否则使用粘贴的 Cookie 文本
+            const cookies = options.fromBrowser
+              ? await readBrowserCookies({
+                  browser: typeof options.fromBrowser === 'string' ? options.fromBrowser : 'chrome',
+                  url: ACCOUNT_SITE_URLS[site],
+                  domain: ACCOUNT_SITE_DOMAINS[site],
+                })
+              : undefined;
+
+            const profile = await manager.upsert({
+              id: options.id,
+              site,
+              cookie: options.cookie,
+              cookies,
+              label: options.label,
+            });
+            logger.info(t('account.success.saved', lang), profile.label, profile.status);
+            break;
+          }
         case 'remove': {
           const removed = await manager.remove(options.id || '');
           if (!removed) {
@@ -232,7 +249,8 @@ program
     }
 
     process.exit(0);
-  });
+    }
+  );
 
 program.hook('preAction', async () => {
   const options = program.opts<CliOptions>();
