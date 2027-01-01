@@ -1,5 +1,6 @@
 /// <reference path="./global.d.ts" />
 
+import { detectAccountSite, HTTP_ONLY_HINT, type ImportAccountResult, importAccountToWebUI } from './account';
 import { getMediaTitle, mediaLinks } from './media';
 import {
   getAutoCloseWebui,
@@ -10,6 +11,7 @@ import {
   getPanelPosition,
   getPanelVisible,
   getTitleReplaceRules,
+  getWebuiToken,
   getWebuiUrl,
   setAutoCloseWebui,
   setAutoStart,
@@ -19,6 +21,7 @@ import {
   setPanelPosition,
   setPanelVisible,
   setTitleReplaceRules,
+  setWebuiToken,
   setWebuiUrl,
 } from './storage';
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
@@ -269,6 +272,7 @@ function createUI(): HTMLElement | null {
                   <span id="m3u8-capture-count" class="bg-white bg-opacity-25 px-2 py-0.5 rounded-xl text-xs font-medium">0</span>
               </div>
               <div class="flex gap-1.5">
+                  <button id="m3u8-capture-account" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="导入登录态到 WebUI">🔐</button>
                   <button id="m3u8-capture-settings" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="设置">⚙️</button>
                   <button id="m3u8-capture-toggle" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="隐藏">−</button>
                   <button id="m3u8-capture-clear" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="清空">🗑️</button>
@@ -470,6 +474,20 @@ function createUI(): HTMLElement | null {
     );
   }
 
+  // 导入登录态按钮
+  const accountBtn = panel.querySelector('#m3u8-capture-account');
+  if (accountBtn) {
+    accountBtn.addEventListener(
+      'click',
+      handleButtonClick(() => void showAccountImport())
+    );
+    accountBtn.addEventListener(
+      'touchend',
+      handleButtonClick(() => void showAccountImport()),
+      { passive: false }
+    );
+  }
+
   // 如果 panel 初始状态是隐藏的，确保 toggleButton 被创建
   if (!isPanelVisible && !toggleButton) createToggleButton();
 
@@ -496,6 +514,11 @@ export function showSettings(swalRoot = shadowRoot): void {
                   <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
                       placeholder="http://localhost:6600">
+                  <label class="block text-sm font-medium text-gray-700 mb-1">WebUI 访问密码（可选）</label>
+                  <input id="swal-webui-token" type="password" value="${escapeHtml(getWebuiToken())}"
+                      class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      placeholder="对应 m3u8dl server -t <token>">
+                  <p class="text-xs text-gray-500 mb-4">仅在 WebUI 设置了访问密码时需要；仅保存在脚本自身存储中</p>
                   <label class="block text-sm font-medium text-gray-700 mb-1">媒体扩展名（每行一个，用逗号或换行分隔）</label>
                   <textarea id="swal-media-ext-list" rows="2"
                       class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -546,7 +569,9 @@ export function showSettings(swalRoot = shadowRoot): void {
         const autoStartInput = swalRoot.getElementById('swal-auto-start') as HTMLInputElement;
         const autoCloseWebuiInput = swalRoot.getElementById('swal-auto-close-webui') as HTMLInputElement;
         const captureHeadersInput = swalRoot.getElementById('swal-capture-headers') as HTMLInputElement;
+        const tokenInput = swalRoot.getElementById('swal-webui-token') as HTMLInputElement;
         const url = urlInput ? urlInput.value.trim() : '';
+        const token = tokenInput ? tokenInput.value.trim() : '';
         const excludeUrls = excludeInput ? excludeInput.value.trim() : '';
         const mediaExtText = mediaExtInput ? mediaExtInput.value.trim() : '';
         const titleReplaceRules = titleReplaceInput ? titleReplaceInput.value.trim() : '';
@@ -571,13 +596,14 @@ export function showSettings(swalRoot = shadowRoot): void {
           return false;
         }
 
-        return { url, excludeUrls, mediaExtList, titleReplaceRules, autoStart, autoCloseWebui, captureHeaders };
+        return { url, token, excludeUrls, mediaExtList, titleReplaceRules, autoStart, autoCloseWebui, captureHeaders };
       },
     })
     .then(result => {
       if (result.isConfirmed && result.value) {
         const value = result.value as {
           url: string;
+          token: string;
           excludeUrls: string;
           mediaExtList: string[];
           titleReplaceRules: string;
@@ -586,6 +612,7 @@ export function showSettings(swalRoot = shadowRoot): void {
           captureHeaders: boolean;
         };
         setWebuiUrl(value.url);
+        setWebuiToken(value.token);
         setExcludeUrls(value.excludeUrls);
         setAutoStart(value.autoStart);
         setAutoCloseWebui(value.autoCloseWebui);
@@ -621,6 +648,58 @@ export function showSettings(swalRoot = shadowRoot): void {
         }
       }
     });
+}
+
+/** 等待 Swal 就绪（面板创建时的 loadSwal 是异步的） */
+async function waitForSwal(timeout = 5000): Promise<boolean> {
+  const start = Date.now();
+  while (!window.Swal) {
+    if (Date.now() - start > timeout) return false;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return true;
+}
+
+/** 导入当前站点登录态到 WebUI 账号库 */
+export async function showAccountImport(): Promise<void> {
+  if (isInIframeMode) return;
+  // 菜单命令入口可能在面板创建前触发：确保 Shadow DOM（样式隔离）与 Swal 已就绪
+  createUI();
+  if (!(await waitForSwal())) return;
+
+  const swal = window.Swal;
+  const site = detectAccountSite();
+
+  const confirmed = await swal.fire({
+    title: '导入登录态到 WebUI',
+    html: `
+            <div class="text-left text-sm text-gray-700 space-y-2">
+                <p>当前站点：<b>${site ? `${site.label}（${escapeHtml(site.domain)}）` : '不支持（仅 B 站 / 微博 / 抖音）'}</b></p>
+                <p>目标 WebUI：<code>${escapeHtml(getWebuiUrl())}</code></p>
+                <p class="text-xs text-gray-500">将读取当前站点生效的 Cookie 并提交到账号库；Cookie 只在内存中流转，不会写入页面存储。</p>
+                <p class="text-xs text-gray-500">${escapeHtml(HTTP_ONLY_HINT)}</p>
+            </div>
+        `,
+    showCancelButton: true,
+    confirmButtonText: '导入',
+    cancelButtonText: '取消',
+    confirmButtonColor: '#3b82f6',
+    width: '520px',
+    preConfirm: () => importAccountToWebUI(),
+  });
+
+  if (!confirmed.isConfirmed || !confirmed.value) return;
+  const value = confirmed.value as ImportAccountResult;
+
+  await swal.fire({
+    icon: value.ok ? 'success' : 'error',
+    title: value.ok ? '导入成功' : '导入失败',
+    html: `<div class="text-left text-sm">${escapeHtml(value.message)}${
+      value.hint ? `<p class="text-xs text-gray-500 mt-3">${escapeHtml(value.hint)}</p>` : ''
+    }</div>`,
+    confirmButtonText: '知道了',
+    width: '520px',
+  });
 }
 
 /** 安全打开链接（处理 iframe 沙箱环境） */

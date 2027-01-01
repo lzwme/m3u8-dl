@@ -260,7 +260,7 @@ m3u8dl account default                           # list default accounts
 m3u8dl "https://www.bilibili.com/video/BVxxx" --account bilibili
 ```
 
-The WebUI (Settings → Site Accounts) supports pasting cookies and Bilibili QR login; the desktop app can also import the built-in browser session in one click.
+The WebUI (Settings → Site Accounts) supports pasting cookies and Bilibili QR login; the desktop app can also import the built-in browser session in one click, and the browser userscript (panel 🔐 button or extension menu) can import the login state of the current site as well.
 
 Full option list:
 

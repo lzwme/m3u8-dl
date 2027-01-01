@@ -8,6 +8,7 @@ import {
   STORAGE_KEY_PANEL_POS,
   STORAGE_KEY_PANEL_VISIBLE,
   STORAGE_KEY_TITLE_REPLACE_RULES,
+  STORAGE_KEY_WEBUI_TOKEN,
   STORAGE_KEY_WEBUI_URL,
 } from './config';
 import type { PanelPosition } from './types';
@@ -20,6 +21,16 @@ export function getWebuiUrl(): string {
 /** 设置 webui 地址 */
 export function setWebuiUrl(url: string): void {
   GM_setValue(STORAGE_KEY_WEBUI_URL, url.trim().replace(/\/$/, ''));
+}
+
+/** 获取 WebUI 访问密码（token）。仅在脚本自身存储中保存，不写入页面 localStorage */
+export function getWebuiToken(): string {
+  return GM_getValue(STORAGE_KEY_WEBUI_TOKEN, '').trim();
+}
+
+/** 设置 WebUI 访问密码（token） */
+export function setWebuiToken(token: string): void {
+  GM_setValue(STORAGE_KEY_WEBUI_TOKEN, token.trim());
 }
 
 /** 获取排除网址规则列表 */

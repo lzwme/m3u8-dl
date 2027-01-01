@@ -269,7 +269,7 @@ m3u8dl account default                       # 查看各站点默认账号
 m3u8dl "https://www.bilibili.com/video/BVxxx" --account bilibili
 ```
 
-WebUI「配置 → 站点账号」支持粘贴 Cookie、B 站扫码登录，桌面端还可从内置浏览器会话一键导入。
+WebUI「配置 → 站点账号」支持粘贴 Cookie、B 站扫码登录，桌面端还可从内置浏览器会话一键导入；浏览器用户脚本（面板 🔐 按钮或扩展菜单）也能把当前站点登录态导入账号库。
 
 查看完整选项：
 

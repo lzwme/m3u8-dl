@@ -1,7 +1,7 @@
 import { initHooks, observeNetworkRequests, scanPageForMedias } from './hooks';
 import { addMediaLink, mediaLinks } from './media';
 import type { LinkData } from './types';
-import { hidePanel, updateUI } from './ui';
+import { hidePanel, showAccountImport, updateUI } from './ui';
 import { isInIframeMode, shouldExcludePageUrl } from './utils';
 
 /** 初始化 */
@@ -64,6 +64,11 @@ function init(): void {
   setInterval(() => {
     if (document.body && !shouldExcludePageUrl()) scanPageForMedias();
   }, 5000);
+
+  // 扩展菜单入口：无需先打开面板即可导入登录态
+  if (!isInIframeMode && typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('导入登录态到 WebUI', () => void showAccountImport());
+  }
 }
 
 init();

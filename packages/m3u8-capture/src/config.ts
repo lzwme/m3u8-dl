@@ -1,5 +1,7 @@
 /** 配置存储键名 */
 export const STORAGE_KEY_WEBUI_URL = 'm3u8_capture_webui_url';
+/** WebUI 访问密码（token）。仅在内存中随请求发送，不写入页面存储 */
+export const STORAGE_KEY_WEBUI_TOKEN = 'm3u8_capture_webui_token';
 export const STORAGE_KEY_EXCLUDE_URLS = 'm3u8_capture_exclude_urls';
 export const STORAGE_KEY_PANEL_POS = 'm3u8_capture_panel_pos';
 export const STORAGE_KEY_PANEL_VISIBLE = 'm3u8_capture_panel_visible';

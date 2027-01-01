@@ -16,6 +16,8 @@ packages/m3u8-capture/
 │   ├── title.ts         # 页面标题解析（书名号、h1/og:title、剧集信息）
 │   ├── media.ts         # 媒体链接收集、去重与类型识别
 │   ├── hooks.ts         # XHR/fetch/Performance 网络拦截与页面扫描
+│   ├── cookies.ts       # GM_cookie 兼容读取（可含 HttpOnly）与 document.cookie 降级
+│   ├── account.ts       # 站点识别与登录态导入 WebUI 账号库
 │   ├── swal.ts          # SweetAlert2 集成
 │   └── ui.ts            # 面板、设置与交互逻辑
 ├── package.json         # version 即用户脚本 @version
@@ -44,6 +46,26 @@ pnpm build:capture
 - 相对路径的媒体地址按当前页面地址解析为绝对 URL 后再收集去重。
 - 在 iframe 中抓取的链接会通过 `postMessage` 发送给顶层窗口统一展示。
 - 下载跳转地址兼容 WebUI 的 `/page/download?from=capture&action=new` 参数格式，headers 通过 URL hash 传递。
+
+## 导入登录态到账号库
+
+面板右上角 🔐 按钮或扩展菜单「导入登录态到 WebUI」可把当前站点（B 站 / 微博 / 抖音）的 Cookie 提交到 WebUI 账号库（`POST /api/accounts`）。
+
+- **读取方式**：优先 `GM_cookie`（可含 HttpOnly Cookie），依次尝试 `{ url }` → `{ domain }` → `{}`；不可用或失败时降级为 `document.cookie` 并明确提示。
+- **只提交目标站点**：仅保留属于该站点根域（含子域）的 Cookie，其它站点的登录态不会提交。
+- **不落盘**：Cookie 只在内存中流转，脚本自身状态（WebUI 地址、访问密码）只写入 GM 存储，不污染站点 `localStorage`。
+- **权限**：需要 `@grant GM_cookie`、`@grant GM_xmlhttpRequest`（配 `@connect *`，因为 WebUI 地址由用户自行配置）。
+
+### HttpOnly Cookie 需要额外开启
+
+| 管理器 | 开启方式 |
+|---|---|
+| Tampermonkey | 设置 → 配置模式「高级」→ 安全 → 「允许脚本访问 Cookie」设为 All；且 **HttpOnly 仅 Beta 版支持** |
+| Violentmonkey | ≥ 2.35.1：扩展设置 → 高级，以及本脚本设置中开启「允许 GM_cookie 访问 HTTP-only cookies」（全局与脚本级都要开） |
+
+未开启时脚本会降级并在结果中提示「未包含 HttpOnly Cookie，登录态可能不完整」（例如 B 站的 `SESSDATA` 是 HttpOnly）。
+
+Cookie 读取的兼容封装参考 [cookie-storage-inspector](https://github.com/lzwme/violentmonkey-scripts/blob/main/scripts/cookie-storage-inspector.user.js)。
 
 ## 扩展参考
 

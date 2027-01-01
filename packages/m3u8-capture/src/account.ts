@@ -1,0 +1,128 @@
+/**
+ * 把当前站点的登录态导入 WebUI 账号库。
+ *
+ * Cookie 只在内存中流转：读取 → 过滤到目标站点域 → POST 到用户自己配置的 WebUI，
+ * 不写入页面存储，也不上传到任何第三方服务。
+ */
+import { type CapturedCookie, readSiteCookies } from './cookies';
+import { getWebuiToken, getWebuiUrl } from './storage';
+
+export interface AccountSite {
+  site: 'bilibili' | 'weibo' | 'douyin';
+  /** 站点根域：只提交属于该域（含子域）的 Cookie */
+  domain: string;
+  label: string;
+}
+
+/** 支持导入登录态的站点，与服务端账号库保持一致 */
+export const ACCOUNT_SITES: AccountSite[] = [
+  { site: 'bilibili', domain: 'bilibili.com', label: 'B 站' },
+  { site: 'weibo', domain: 'weibo.com', label: '微博' },
+  { site: 'douyin', domain: 'douyin.com', label: '抖音' },
+];
+
+export interface ImportAccountResult {
+  ok: boolean;
+  message: string;
+  /** Cookie 来源：`gm` 可能含 HttpOnly，`document` 为降级结果 */
+  source?: 'gm' | 'document';
+  httpOnlyCount?: number;
+  cookieCount?: number;
+  /** 权限不足或降级时的补充说明（HttpOnly 开关路径） */
+  hint?: string;
+}
+
+/** 未读到 HttpOnly Cookie 时的设置指引 */
+export const HTTP_ONLY_HINT =
+  'Tampermonkey：设置 → 高级 → 安全 → 「允许脚本访问 cookies」；' +
+  'Violentmonkey ≥ 2.35.1：扩展设置 → 高级 + 本脚本设置 → 「允许 GM_cookie 访问 HTTP-only cookies」。';
+
+/** 当前页面属于哪个支持账号导入的站点 */
+export function detectAccountSite(hostname: string = location.hostname): AccountSite | null {
+  const host = String(hostname || '').toLowerCase();
+  return ACCOUNT_SITES.find(item => host === item.domain || host.endsWith(`.${item.domain}`)) || null;
+}
+
+interface JsonResponse {
+  status: number;
+  text: string;
+}
+
+/** 通过 GM_xmlhttpRequest 发送 JSON（绕过页面 CORS 限制） */
+function postJson(url: string, body: unknown): Promise<JsonResponse> {
+  return new Promise((resolve, reject) => {
+    const token = getWebuiToken();
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (token) headers.authorization = token;
+
+    GM_xmlhttpRequest({
+      method: 'POST',
+      url,
+      headers,
+      data: JSON.stringify(body),
+      timeout: 15000,
+      onload: response => resolve({ status: response.status, text: response.responseText || '' }),
+      onerror: () => reject(new Error('无法连接 WebUI，请检查设置中的地址')),
+      ontimeout: () => reject(new Error('WebUI 请求超时')),
+    });
+  });
+}
+
+/**
+ * 读取当前站点 Cookie 并导入 WebUI 账号库。
+ *
+ * 登录态是否完整取决于扩展是否放行 HttpOnly Cookie：降级或读不到 HttpOnly 时会在 `hint` 中给出设置指引。
+ */
+export async function importAccountToWebUI(): Promise<ImportAccountResult> {
+  const target = detectAccountSite();
+  if (!target) return { ok: false, message: '当前站点不支持账号导入（仅支持 B 站 / 微博 / 抖音）' };
+
+  const { cookies, source, error, httpOnlyCount } = await readSiteCookies(target.domain);
+  if (!cookies.length) {
+    return {
+      ok: false,
+      message: `未读取到 ${target.label} 的 Cookie，请先在浏览器中登录${error ? `（${error}）` : ''}`,
+      source,
+      cookieCount: 0,
+      hint: source === 'document' ? HTTP_ONLY_HINT : undefined,
+    };
+  }
+
+  let response: JsonResponse;
+  try {
+    response = await postJson(`${getWebuiUrl()}/api/accounts`, { site: target.site, cookies: cookies as CapturedCookie[] });
+  } catch (e) {
+    return { ok: false, message: (e as Error)?.message || 'WebUI 请求失败', source, cookieCount: cookies.length, httpOnlyCount };
+  }
+
+  let payload: { code?: number; message?: string; data?: { label?: string; status?: string } } = {};
+  try {
+    payload = JSON.parse(response.text || '{}');
+  } catch {
+    return { ok: false, message: `WebUI 返回了无法解析的内容（HTTP ${response.status}）`, source, cookieCount: cookies.length };
+  }
+
+  if (response.status === 401) {
+    return { ok: false, message: 'WebUI 需要访问密码，请在设置中填写 token', source, cookieCount: cookies.length, httpOnlyCount };
+  }
+
+  if (payload.code !== 0 || !payload.data) {
+    return {
+      ok: false,
+      message: payload.message || `导入失败（HTTP ${response.status}）`,
+      source,
+      cookieCount: cookies.length,
+      httpOnlyCount,
+    };
+  }
+
+  const incomplete = source === 'document' || httpOnlyCount === 0;
+  return {
+    ok: true,
+    message: `已导入账号「${payload.data.label || target.label}」，共 ${cookies.length} 个 Cookie`,
+    source,
+    cookieCount: cookies.length,
+    httpOnlyCount,
+    hint: incomplete ? `未包含 HttpOnly Cookie，登录态可能不完整。${HTTP_ONLY_HINT}` : undefined,
+  };
+}
