@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process';
 import { promises as fsPromises } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { domainMatches, parseCookieText, type CookieEntry } from './credentials.js';
-import { getLang, t } from './i18n.js';
 import { resolveYtDlpExecutable } from '../video-parser/parsers/ytdlp-parser.js';
+import { type CookieEntry, domainMatches, parseCookieText } from './credentials.js';
+import { getLang, t } from './i18n.js';
 
 export interface ReadBrowserCookiesOptions {
   /** yt-dlp 的 `--cookies-from-browser` 参数，如 `chrome`、`edge`、`firefox:default` */
@@ -23,7 +23,10 @@ const DEFAULT_TIMEOUT = 30_000;
 
 /** 只保留匹配目标域的 Cookie，避免把浏览器里的其它站点登录态带入账号库 */
 export function filterCookiesByDomain(cookies: CookieEntry[], domain: string) {
-  const target = String(domain || '').trim().toLowerCase().replace(/^\./, '');
+  const target = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^\./, '');
   if (!target) return [];
   return cookies.filter(cookie => domainMatches(target, cookie.domain));
 }

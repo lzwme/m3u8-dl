@@ -162,7 +162,8 @@ export default {
       emptyCookie: 'No valid cookie was parsed',
       notFound: 'Account not found',
       browserCookiesEmpty: 'No cookie for this site was read from the browser; make sure you are signed in',
-      browserCookiesTimeout: 'Reading browser cookies timed out (it may be blocked by the system keychain prompt); retry or paste the cookie instead',
+      browserCookiesTimeout:
+        'Reading browser cookies timed out (it may be blocked by the system keychain prompt); retry or paste the cookie instead',
     },
     success: {
       saved: 'Account saved',

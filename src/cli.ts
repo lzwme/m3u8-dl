@@ -225,30 +225,30 @@ program
             logger.info(t('account.success.saved', lang), profile.label, profile.status);
             break;
           }
-        case 'remove': {
-          const removed = await manager.remove(options.id || '');
-          if (!removed) {
-            logger.error(t('account.error.notFound', lang));
-            process.exit(1);
+          case 'remove': {
+            const removed = await manager.remove(options.id || '');
+            if (!removed) {
+              logger.error(t('account.error.notFound', lang));
+              process.exit(1);
+            }
+            logger.info(t('account.success.removed', lang));
+            break;
           }
-          logger.info(t('account.success.removed', lang));
-          break;
+          case 'check': {
+            const profile = await manager.check(options.id || '');
+            logger.info(t('account.success.checked', lang), profile.label, profile.status);
+            break;
+          }
+          default:
+            logger.error(t('cli.account.unknownAction', lang), verb);
+            process.exit(1);
         }
-        case 'check': {
-          const profile = await manager.check(options.id || '');
-          logger.info(t('account.success.checked', lang), profile.label, profile.status);
-          break;
-        }
-        default:
-          logger.error(t('cli.account.unknownAction', lang), verb);
-          process.exit(1);
+      } catch (error) {
+        logger.error((error as Error).message);
+        process.exit(1);
       }
-    } catch (error) {
-      logger.error((error as Error).message);
-      process.exit(1);
-    }
 
-    process.exit(0);
+      process.exit(0);
     }
   );
 
