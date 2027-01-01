@@ -2,6 +2,7 @@
 import type { ApiResponse as BaseApiResponse, ServerInfo as BaseServerInfo } from '@lzwme/m3u8-dl/contract';
 
 export type {
+  AccountCookie,
   AccountInput,
   AccountProfile,
   AccountSite,

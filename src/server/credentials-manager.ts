@@ -112,7 +112,19 @@ export class CredentialsManager {
     const site = input?.site;
     if (!site || !ACCOUNT_SITE_DOMAINS[site]) throw new Error(t('account.error.unsupportedSite', lang));
 
-    const cookies = parseCookieText(input.cookie || '', ACCOUNT_SITE_DOMAINS[site]);
+    // 结构化 Cookie（浏览器会话导入）优先于文本，保留各自的域/路径/过期时间
+    const cookies = input.cookies?.length
+      ? input.cookies
+          .filter(cookie => cookie?.name && cookie?.value !== undefined)
+          .map(cookie => ({
+            name: String(cookie.name),
+            value: String(cookie.value),
+            domain: String(cookie.domain || ACCOUNT_SITE_DOMAINS[site]).toLowerCase(),
+            path: cookie.path || '/',
+            secure: Boolean(cookie.secure),
+            expires: Number(cookie.expires) > 0 ? Math.floor(Number(cookie.expires)) : 0,
+          }))
+      : parseCookieText(input.cookie || '', ACCOUNT_SITE_DOMAINS[site]);
     if (!cookies.length) throw new Error(t('account.error.emptyCookie', lang));
 
     const now = Date.now();

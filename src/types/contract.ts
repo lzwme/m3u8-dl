@@ -606,13 +606,36 @@ export interface AccountProfile {
   updatedAt: number;
 }
 
+/**
+ * 结构化 Cookie（传输形态）。
+ *
+ * 与服务端 `CookieEntry` 同构，供 Electron 会话导入等来源直接提交，
+ * 避免为了保留域/路径/过期信息而序列化成文本。
+ */
+export interface AccountCookie {
+  name: string;
+  value: string;
+  /** 所属域，如 `.bilibili.com` */
+  domain: string;
+  /** 路径，默认 `/` */
+  path?: string;
+  /** 仅在 https 请求中发送 */
+  secure?: boolean;
+  /** 过期时间（秒级时间戳）；0 或缺省表示会话 Cookie */
+  expires?: number;
+  /** HttpOnly Cookie，仅用于标记，不影响请求注入 */
+  httpOnly?: boolean;
+}
+
 /** 新增或更新账号的输入 */
 export interface AccountInput {
-  /** 指定 id 时更新已有账号，否则按站点新增或覆盖 */
+  /** 指定 id 时更新已有账号，否则新增一个账号 */
   id?: string;
   site: AccountSite;
   /** 用户粘贴的 Cookie 文本：`Cookie: a=1; b=2` 或 Netscape `cookies.txt` */
-  cookie: string;
+  cookie?: string;
+  /** 结构化 Cookie（优先于 `cookie` 文本），用于浏览器会话导入等场景 */
+  cookies?: AccountCookie[];
   /** 备注名；留空时取登录昵称或站点名 */
   label?: string;
 }

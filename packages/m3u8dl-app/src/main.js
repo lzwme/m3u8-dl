@@ -1,4 +1,4 @@
-const { app, ipcMain, BrowserWindow, Tray, nativeImage, Menu, shell, dialog, webContents } = require('electron');
+const { app, ipcMain, BrowserWindow, Tray, nativeImage, Menu, shell, dialog, webContents, session } = require('electron');
 const fs = require('node:fs');
 const { homedir } = require('node:os');
 const path = require('node:path');
@@ -513,6 +513,49 @@ const T = {
       console.log('web-browser:close', this.webBrowserWindow?.isDestroyed());
       if (this.webBrowserWindow && !this.webBrowserWindow.isDestroyed()) {
         this.webBrowserWindow.close();
+      }
+    });
+
+    /**
+     * 站点 → 会话 Cookie 的规范来源地址。
+     *
+     * 与账号库 `ACCOUNT_SITE_DOMAINS` 保持一致：只读取该站点的 Cookie，
+     * 不做「把整个浏览器 Cookie 库导出」的越权读取。
+     */
+    const SESSION_COOKIE_URLS = {
+      bilibili: 'https://www.bilibili.com',
+      weibo: 'https://weibo.com',
+      douyin: 'https://www.douyin.com',
+    };
+
+    // 读取内置浏览器会话中的站点 Cookie，供 WebUI 导入到账号库
+    ipcMain.on('account:session-cookies', async (event, site) => {
+      const target = SESSION_COOKIE_URLS[String(site || '')];
+      if (!target) {
+        event.reply('account:session-cookies-result', { success: false, error: `unsupported site: ${site}` });
+        return;
+      }
+
+      try {
+        // 与内置浏览器窗口共用同一分区：用户在其中登录后即可导入
+        const cookies = await session.fromPartition('web-browser').cookies.get({ url: target });
+        const now = Date.now() / 1000;
+        const list = cookies
+          .filter(cookie => !cookie.expirationDate || cookie.expirationDate > now)
+          .map(cookie => ({
+            name: cookie.name,
+            value: cookie.value,
+            domain: cookie.domain,
+            path: cookie.path || '/',
+            secure: Boolean(cookie.secure),
+            expires: cookie.expirationDate ? Math.floor(cookie.expirationDate) : 0,
+            httpOnly: Boolean(cookie.httpOnly),
+          }));
+
+        event.reply('account:session-cookies-result', { success: true, site, cookies: list });
+      } catch (error) {
+        console.error('[Main] account:session-cookies failed:', error);
+        event.reply('account:session-cookies-result', { success: false, error: error.message || String(error) });
       }
     });
 

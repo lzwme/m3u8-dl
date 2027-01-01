@@ -79,6 +79,31 @@ describe('账号库', () => {
     assert.equal(reloaded.list().length, 1);
     assert.deepEqual(reloaded.list()[0].cookieNames, ['SUB']);
   });
+
+  it('结构化 Cookie 导入保留域、路径与过期时间', async () => {
+    const profile = await manager.upsert({
+      site: 'weibo',
+      cookies: [
+        { name: 'SUB', value: 'v1', domain: '.weibo.com', path: '/', secure: true, expires: 1893456000, httpOnly: true },
+        { name: 'SUBP', value: 'v2', domain: 'weibo.com' },
+      ],
+    });
+
+    assert.deepEqual(profile.cookieNames, ['SUB', 'SUBP']);
+    assert.equal(profile.expiresAt, 1893456000);
+    assert.equal(JSON.stringify(profile).includes('v1'), false);
+
+    const file = JSON.parse(await readFile(join(base, 'accounts.json'), 'utf8'));
+    const record = file.accounts.find((item: { id: string }) => item.id === profile.id);
+    assert.equal(record.cookies[0].domain, '.weibo.com');
+    assert.equal(record.cookies[0].secure, true);
+    assert.equal(record.cookies[0].expires, 1893456000);
+    assert.equal(record.cookies[1].domain, 'weibo.com');
+    assert.equal(record.cookies[1].path, '/');
+    assert.equal(record.cookies[1].expires, 0);
+
+    await manager.remove(profile.id);
+  });
 });
 
 describe('账号接口', () => {

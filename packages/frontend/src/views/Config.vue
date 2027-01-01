@@ -308,6 +308,15 @@
                 ></textarea>
                 <p class="field-hint">{{ $t('account.cookieHint') }}</p>
               </div>
+              <div v-if="envConfig.isNativeApp" class="md:col-span-2 flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-secondary" @click="handleOpenSiteLogin">
+                  {{ $t('account.openBrowser') }}
+                </button>
+                <button type="button" class="btn btn-secondary" :disabled="importing" @click="handleImportFromBrowser">
+                  {{ importing ? $t('account.importing') : $t('account.importFromBrowser') }}
+                </button>
+                <span class="text-xs text-gray-500">{{ $t('account.importHint') }}</span>
+              </div>
             </div>
             <div class="flex justify-end">
               <button type="submit" class="btn btn-primary" :disabled="accountsStore.saving">{{ $t('account.save') }}</button>
@@ -887,6 +896,7 @@ import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useYtDlpStore } from '@/stores/ytdlp';
 import { useWebSocket } from '@/composables/useWebSocket';
+import { openSiteLogin, readSessionCookies } from '@/utils/electron-account';
 import { envConfig } from '@/utils/env';
 import { formatSize } from '@/utils/format';
 import { getHeaderTemplates, readHeaderTemplateValue } from '@/utils/headers';
@@ -906,6 +916,8 @@ const accountForm = ref<{ site: AccountSite; label: string; cookie: string }>({
   label: '',
   cookie: '',
 });
+/** 正在从内置浏览器会话导入登录态 */
+const importing = ref(false);
 
 async function handleSaveAccount() {
   if (!accountForm.value.cookie.trim()) {
@@ -930,6 +942,35 @@ async function handleSaveAccount() {
 async function handleCheckAccount(id: string) {
   const result = await accountsStore.check(id);
   toast({ text: result.message || (result.code ? t('account.checkFailed') : t('account.checked')), type: result.code ? 'error' : 'success' });
+}
+
+/** 在内置浏览器中打开所选站点的登录页（仅桌面端） */
+function handleOpenSiteLogin() {
+  openSiteLogin(accountForm.value.site);
+}
+
+/** 把内置浏览器会话中的站点 Cookie 导入账号库（仅桌面端） */
+async function handleImportFromBrowser() {
+  importing.value = true;
+  try {
+    const cookies = await readSessionCookies(accountForm.value.site);
+    if (!cookies.length) {
+      toast({ text: t('account.importEmpty'), type: 'error' });
+      return;
+    }
+
+    const result = await accountsStore.save({
+      site: accountForm.value.site,
+      cookies,
+      label: accountForm.value.label.trim() || undefined,
+    });
+    toast({ text: result.message || (result.code ? t('account.saveFailed') : t('account.imported')), type: result.code ? 'error' : 'success' });
+    if (!result.code) accountForm.value.label = '';
+  } catch (error) {
+    toast({ text: `${t('account.importFailed')}: ${(error as Error).message}`, type: 'error' });
+  } finally {
+    importing.value = false;
+  }
 }
 
 async function handleRemoveAccount(id: string) {

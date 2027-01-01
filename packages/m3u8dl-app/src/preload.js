@@ -11,6 +11,7 @@ const ipcEvents = {
     'web-browser:go-back',
     'web-browser:go-forward',
     'web-browser:reload',
+    'account:session-cookies',
     'open-folder',
   ]),
   receive: new Set([
@@ -25,6 +26,7 @@ const ipcEvents = {
     'web-browser:url-changed',
     'web-browser:closed',
     'web-browser:navigation-state',
+    'account:session-cookies-result',
     'open-folder-result',
   ]),
 };
