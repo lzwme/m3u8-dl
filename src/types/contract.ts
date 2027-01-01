@@ -736,3 +736,39 @@ export interface DiagnosticBundle {
     lines: string[];
   };
 }
+
+/**
+ * 站点规则：按站点定制标题提取、媒体识别与排除规则。
+ *
+ * 通过远程规则包（`site-rules.json`）更新，无需重新发布客户端即可适配新站点。
+ */
+export interface SiteRule {
+  /** 站点主机匹配：域名后缀（如 `bilibili.com`）或 `/regex/` */
+  host: string;
+  /** 标题优先选择器（按顺序尝试，命中即作为标题基准） */
+  titleSelectors?: string[];
+  /** 从解析出的标题中移除的正则（字符串形式） */
+  titleStripPatterns?: string[];
+  /** 额外的媒体 URL 匹配正则；命中即视为媒体链接 */
+  mediaUrlPatterns?: string[];
+  /** 额外媒体扩展名（不含点） */
+  mediaExts?: string[];
+  /** 排除页面的 URL 正则；命中则脚本不生效 */
+  excludeUrlPatterns?: string[];
+}
+
+/** 站点规则包 */
+export interface SiteRuleset {
+  version: number;
+  updatedAt?: string;
+  rules: SiteRule[];
+}
+
+/** `GET /api/site-rules` 响应 */
+export interface SiteRulesResponse {
+  ruleset: SiteRuleset;
+  /** 规则来源：内置 / 远程 / 缓存 */
+  source: 'builtin' | 'remote' | 'cache';
+  fetchedAt?: number;
+  error?: string;
+}

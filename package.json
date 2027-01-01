@@ -93,6 +93,7 @@
   "files": [
     "cjs",
     "client/",
+    "site-rules.json",
     "src/types/contract.ts",
     "!client/ariang",
     "!client/local",

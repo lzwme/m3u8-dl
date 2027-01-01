@@ -1,6 +1,7 @@
 import { initHooks, observeNetworkRequests, scanPageForMedias } from './hooks';
 import { t } from './i18n';
 import { addMediaLink, mediaLinks } from './media';
+import { initSiteRules } from './site-rules';
 import type { LinkData } from './types';
 import { hidePanel, showAccountImport, updateUI } from './ui';
 import { isInIframeMode, shouldExcludePageUrl } from './utils';
@@ -23,6 +24,11 @@ function init(): void {
 
   initHooks();
   observeNetworkRequests();
+
+  // 站点规则：先用本地缓存，后台从 WebUI 刷新；规则变化后重新扫描使新规则生效
+  void initSiteRules().then(changed => {
+    if (changed && document.body && !shouldExcludePageUrl()) scanPageForMedias();
+  });
 
   /** 等待 DOM 加载完成后创建 UI */
   const initUI = () => {

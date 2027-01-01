@@ -1,4 +1,5 @@
 import { hasMediaLinkChanged } from './link-diff';
+import { getActiveSiteRule } from './site-rules';
 import { composeMediaTitle, resolveMediaTitle } from './title';
 import type { LinkData, MediaLink } from './types';
 import { upsertMediaLink } from './ui';
@@ -90,6 +91,19 @@ export function isMediaUrl(url: string | null | undefined): boolean {
   // 特殊处理：m3u8 可能在 URL 路径中（不一定是文件扩展名）
   if (lowerUrl.includes('.m3u8')) return true;
 
+  // 站点规则：站点自定义的媒体 URL 模式与扩展名
+  const rule = getActiveSiteRule();
+  if (rule) {
+    for (const pattern of rule.mediaUrlPatterns || []) {
+      try {
+        if (new RegExp(pattern, 'i').test(absoluteUrl)) return true;
+      } catch (_e) {
+        // 忽略无效正则
+      }
+    }
+    if (rule.mediaExts?.length && new RegExp(`\\.(${rule.mediaExts.join('|')})(\\?|$|#)`, 'i').test(lowerUrl)) return true;
+  }
+
   return false;
 }
 
@@ -100,6 +114,12 @@ export function getFileType(url: string): string {
   const lowerUrl = url.toLowerCase();
   const matched = lowerUrl.match(getMediaExtReg());
   if (matched?.[1]) return matched[1].toLowerCase();
+
+  const rule = getActiveSiteRule();
+  if (rule?.mediaExts?.length) {
+    const ruleMatch = lowerUrl.match(new RegExp(`\\.(${rule.mediaExts.join('|')})(\\?|$|#)`, 'i'));
+    if (ruleMatch?.[1]) return ruleMatch[1].toLowerCase();
+  }
 
   // 特殊处理 m3u8（可能在路径中）
   if (/m3u8/i.test(lowerUrl)) return 'm3u8';

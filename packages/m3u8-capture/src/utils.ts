@@ -1,4 +1,5 @@
 import { DEFAULT_EXCLUDE_URLS } from './config';
+import { getActiveSiteRule } from './site-rules';
 import { getExcludeUrls, getMediaExtList, getTitleReplaceRules, getWebuiUrl } from './storage';
 import type { EventCoordinates } from './types';
 
@@ -46,6 +47,16 @@ export function shouldExcludePageUrl(url?: string): boolean {
 
   // 检查是否是 WEBUI_URL
   if (currentUrl.startsWith(getWebuiUrl())) return true;
+
+  // 站点规则：站点自定义的排除页面
+  const siteRule = getActiveSiteRule();
+  for (const pattern of siteRule?.excludeUrlPatterns || []) {
+    try {
+      if (new RegExp(pattern, 'i').test(currentUrl)) return true;
+    } catch (_e) {
+      // 忽略无效正则
+    }
+  }
 
   const excludeRules: string[] = [...DEFAULT_EXCLUDE_URLS];
   // 检查是否匹配排除规则列表

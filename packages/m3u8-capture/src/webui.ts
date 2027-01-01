@@ -51,7 +51,7 @@ function requestJson(method: 'GET' | 'POST', url: string, body?: unknown): Promi
   });
 }
 
-function parsePayload(text: string): { code?: number; message?: string; results?: SubmitResultEntry[] } {
+function parsePayload(text: string): { code?: number; message?: string; results?: SubmitResultEntry[]; data?: unknown } {
   try {
     return JSON.parse(text || '{}');
   } catch {
@@ -84,6 +84,20 @@ export async function postDownloadList(items: LinkData[]): Promise<SubmitRespons
     };
   } catch (error) {
     return { ok: false, status: 0, message: (error as Error).message || t('webui.genericSubmitFailed'), results: [] };
+  }
+}
+
+/** 从 WebUI 拉取站点规则包（`GET /api/site-rules`） */
+export async function fetchSiteRulesFromWebui(): Promise<{ ok: boolean; ruleset?: unknown; error?: string }> {
+  try {
+    const response = await requestJson('GET', `${getWebuiUrl()}/api/site-rules`);
+    if (response.status >= 400) return { ok: false, error: `HTTP ${response.status}` };
+    const payload = parsePayload(response.text);
+    if (payload.code !== 0) return { ok: false, error: payload.message || 'bad response' };
+    const data = (payload.data || {}) as { ruleset?: unknown };
+    return { ok: true, ruleset: data.ruleset };
+  } catch (error) {
+    return { ok: false, error: (error as Error)?.message || 'request failed' };
   }
 }
 

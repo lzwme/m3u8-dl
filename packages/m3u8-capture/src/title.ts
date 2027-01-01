@@ -1,3 +1,4 @@
+import { getSiteRuleForUrl, getSiteRulesVersion, type SiteRule } from './site-rules';
 import { cleanText, isInIframeMode } from './utils';
 
 /**
@@ -181,9 +182,30 @@ function collectCandidates(doc: Document): TitleCandidate[] {
 }
 
 /** 计算页面标题（不含用户配置的替换规则） */
-function computeMediaTitle(doc: Document): string {
+function computeMediaTitle(doc: Document, rule?: SiteRule): string {
   const docTitle = cleanText(doc.title);
-  const candidates = collectCandidates(doc).sort((a, b) => b.score - a.score);
+  const candidates = collectCandidates(doc);
+
+  // 站点规则指定的标题选择器权重高于通用候选，命中直接作为首选
+  for (const selector of rule?.titleSelectors || []) {
+    let elements: Element[] = [];
+    try {
+      elements = Array.from(doc.querySelectorAll(selector));
+    } catch (_e) {
+      continue;
+    }
+    for (const el of elements.slice(0, 4)) {
+      const text = cleanText(el.textContent);
+      if (!text || text.length > 120) continue;
+      candidates.push({
+        text,
+        score: 130 + visibilityPenalty(el) + contextPenalty(el) + lengthBonus(text),
+        splittable: false,
+      });
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
   const best = candidates[0];
 
   // 1) 《作品名》优先作为标题基准
@@ -219,6 +241,19 @@ function computeMediaTitle(doc: Document): string {
     if (episode && !base.includes(episode)) base = `${base} ${episode}`;
   }
 
+  // 4) 站点规则：移除站点后缀等噪声；清洗后为空则保留原值
+  if (rule?.titleStripPatterns?.length) {
+    const original = base;
+    for (const pattern of rule.titleStripPatterns) {
+      try {
+        base = base.replace(new RegExp(pattern, 'i'), '');
+      } catch (_e) {
+        // 忽略无效正则
+      }
+    }
+    base = cleanText(base) || original;
+  }
+
   return cleanText(base);
 }
 
@@ -243,12 +278,13 @@ function resolveSourceDocument(doc: Document): Document {
  */
 export function resolveMediaTitle(doc: Document = document): string {
   const source = resolveSourceDocument(doc);
-  const cacheKey = `${source.title}|${source.location?.href ?? ''}`;
+  const pageUrl = source.location?.href ?? '';
+  const cacheKey = `${source.title}|${pageUrl}|v${getSiteRulesVersion()}`;
 
   const cached = titleCache.get(source);
   if (cached && cached.key === cacheKey) return cached.value;
 
-  const value = computeMediaTitle(source);
+  const value = computeMediaTitle(source, getSiteRuleForUrl(pageUrl));
   titleCache.set(source, { key: cacheKey, value });
 
   return value;

@@ -14,6 +14,7 @@ import { getLang, t } from '../lib/i18n.js';
 import { initProxy } from '../lib/init-proxy.js';
 import { m3u8Download } from '../lib/m3u8-download.js';
 import { sendNotification } from '../lib/notifier.js';
+import { DEFAULT_SITE_RULES_URL, getSiteRules } from '../lib/site-rules.js';
 import { checkFileExists, headersToText, logger } from '../lib/utils.js';
 import type { ServerConfig, ServerInfo } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool } from '../types/m3u8.js';
@@ -70,6 +71,20 @@ const ACCOUNT_PATROL_INTERVAL = 6 * 60 * 60 * 1000;
 const PROGRESS_PUSH_INTERVAL = 200;
 const WEB_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_WEB_OPTION_KEYS);
 const DL_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_DL_OPTION_KEYS);
+
+/**
+ * 站点规则远程地址。
+ *
+ * 未设置 DS_SITE_RULES_URL 时使用默认 GitHub raw 地址；显式设为空串或 off/none/disabled
+ * 表示只用内置规则，不发起远程请求。
+ */
+function resolveSiteRulesRemoteUrl(): string {
+  const raw = process.env.DS_SITE_RULES_URL;
+  if (raw === undefined) return DEFAULT_SITE_RULES_URL;
+  const value = raw.trim();
+  if (!value || ['off', 'none', 'disabled', 'false', '0'].includes(value.toLowerCase())) return '';
+  return value;
+}
 
 let processGuardInstalled = false;
 
@@ -799,6 +814,12 @@ export class DLServer {
           accounts: this.credentialsManager.list(),
           ffmpeg: this.ffmpegManager.status,
           ytDlp: this.ytDlpManager.status,
+        }),
+      getSiteRules: refresh =>
+        getSiteRules({
+          forceRefresh: refresh,
+          remoteUrl: resolveSiteRulesRemoteUrl(),
+          webOptions: this.cfg.webOptions,
         }),
     });
     // 目录汇总：便于排查「文件到底写哪了」

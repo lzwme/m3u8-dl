@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "updatedAt": "2027-01-01",
+  "rules": [
+    {
+      "host": "bilibili.com",
+      "titleSelectors": ["h1.video-title", ".video-title", "h1[title]"],
+      "titleStripPatterns": ["_哔哩哔哩_bilibili$", "哔哩哔哩_bilibili$"]
+    },
+    {
+      "host": "youtube.com",
+      "titleSelectors": ["h1.ytd-watch-metadata yt-formatted-string", "h1.title"],
+      "titleStripPatterns": ["\\s*-\\s*YouTube$"]
+    },
+    {
+      "host": "douyin.com",
+      "titleSelectors": ["[data-e2e=\"video-desc\"]", "h1"]
+    },
+    {
+      "host": "weibo.com",
+      "titleSelectors": [".detail_wbtext", "h1"]
+    }
+  ]
+}

@@ -12,6 +12,8 @@ export const STORAGE_KEY_AUTO_CLOSE_WEBUI = 'm3u8_capture_auto_close_webui';
 export const STORAGE_KEY_CAPTURE_HEADERS = 'm3u8_capture_capture_headers';
 /** 下载方式：false = 跳转 WebUI（默认），true = POST 直传静默入队 */
 export const STORAGE_KEY_POST_DOWNLOAD = 'm3u8_capture_post_download';
+/** 站点规则包缓存（远程拉取后落本地） */
+export const STORAGE_KEY_SITE_RULES = 'm3u8_capture_site_rules';
 
 /** 默认媒体扩展名列表 */
 export const DEFAULT_MEDIA_EXT_LIST = [

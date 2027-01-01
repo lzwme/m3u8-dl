@@ -2,7 +2,7 @@ import type { Express } from 'express';
 import { GH_PROXY_MIRRORS } from '../../lib/github-mirror.js';
 import { t } from '../../lib/i18n.js';
 import { logger } from '../../lib/utils.js';
-import type { DiagnosticBundle } from '../../types/contract.js';
+import type { DiagnosticBundle, SiteRulesResponse } from '../../types/contract.js';
 import type { M3u8DLOptions } from '../../types/m3u8.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
@@ -21,6 +21,8 @@ export interface BaseRouterOptions {
   getToken?: () => string | undefined;
   /** 生成脱敏后的诊断包（环境、配置、工具、任务、账号概要、最近日志） */
   getDiagnostics?: () => Promise<DiagnosticBundle>;
+  /** 获取站点规则包；`refresh` 为真时忽略缓存重新拉取远程规则 */
+  getSiteRules?: (refresh: boolean) => Promise<SiteRulesResponse>;
 }
 
 /** 健康检查与服务端配置 */
@@ -68,6 +70,30 @@ export function registerBaseRouters(app: Express, options: BaseRouterOptions) {
         tokenConfigured: Boolean(options.getToken?.()),
       },
     });
+  });
+
+  /**
+   * 站点规则包：按站点定制的标题提取与媒体识别规则。
+   *
+   * 油猴脚本启动时拉取并缓存，规则更新无需重新发布脚本；`?refresh=1` 强制刷新。
+   */
+  app.get('/api/site-rules', async (req, res) => {
+    if (!options.getSiteRules) {
+      res.json({
+        code: 0,
+        data: { ruleset: { version: 0, rules: [] }, source: 'builtin' } satisfies SiteRulesResponse,
+      });
+      return;
+    }
+    try {
+      const refresh = ['1', 'true', 'yes'].includes(String(req.query.refresh || '').toLowerCase());
+      const data = await options.getSiteRules(refresh);
+      res.json({ code: 0, data });
+    } catch (error) {
+      const lang = getLangFromRequest(req);
+      logger.error('[site-rules]', (error as Error)?.message || error);
+      res.status(500).json({ code: 1, message: t('api.error.unknown', lang) });
+    }
   });
 
   /**
