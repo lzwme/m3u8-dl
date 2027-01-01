@@ -1,15 +1,17 @@
 /// <reference path="./global.d.ts" />
 import { addCssOrScript } from './utils';
 
+/** Swal 容器（Shadow DOM 内）。在 loadSwal 之前由 initSwalCSS 赋值 */
+let swalContainer: HTMLElement | null = null;
+
 /** SweetAlert2 Shadow DOM 支持 */
 export async function loadSwal(): Promise<void> {
-  let swalTarget: HTMLElement = document.body;
   const setTarget = (newTarget: HTMLElement) => {
-    swalTarget = newTarget;
+    swalContainer = newTarget;
   };
-  const getTarget = () => swalTarget;
+  const getTarget = () => swalContainer || document.body;
 
-  // 设置全局函数
+  // 设置全局函数（供魔改后的 SwalJS 使用，必须在脚本注入前就绪）
   unsafeWindow.SetSwalTarget = setTarget;
   window.SetSwalTarget = setTarget;
   unsafeWindow.GetSwalTarget = getTarget;
@@ -26,8 +28,10 @@ export async function loadSwal(): Promise<void> {
           // 从全局获取 Swal（运行时动态获取）
           const swalInstance = window.Swal || window.Sweetalert2 || unsafeWindow.Swal || unsafeWindow.Sweetalert2;
           if (swalInstance) {
-            window.Swal = swalInstance;
-            unsafeWindow.Swal = swalInstance;
+            // target 与 Swal 同时就绪，避免固定延时导致弹窗渲染到 body 上丢失样式
+            const target = swalContainer;
+            window.Swal = target ? swalInstance.mixin({ target }) : swalInstance;
+            unsafeWindow.Swal = window.Swal;
           }
         })
         .catch(err => {
@@ -40,9 +44,9 @@ export async function loadSwal(): Promise<void> {
       await addScript();
     } else {
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => addScript());
+        document.addEventListener('DOMContentLoaded', () => void addScript());
       } else {
-        setTimeout(addScript, 50);
+        setTimeout(() => void addScript(), 50);
       }
     }
   } catch (e) {
@@ -51,23 +55,16 @@ export async function loadSwal(): Promise<void> {
 }
 
 /** 初始化 SweetAlert2 CSS */
-export function initSwalCSS(shadowRoot: ShadowRoot, swalContainer: HTMLElement): void {
+export function initSwalCSS(shadowRoot: ShadowRoot, container: HTMLElement): void {
+  swalContainer = container;
   addCssOrScript(
     GM_getResourceText('SwalCSS')
       .replace(/([\d.]+)rem/g, '$1em')
-      .replace(/:root *{/, `#${swalContainer.id} {`)
+      .replace(/:root *{/, `#${container.id} {`)
       .replace(/body/g, ''),
     shadowRoot as unknown as HTMLElement,
     'css'
   );
-
-  setTimeout(() => {
-    const swalInstance = window.Swal;
-    if (typeof window.SetSwalTarget === 'function' && swalInstance) {
-      window.SetSwalTarget(swalContainer);
-      window.Swal = swalInstance.mixin({ target: swalContainer });
-    }
-  }, 500);
 }
 
 export function initTailwindCSS(shadowRoot: ShadowRoot): void {

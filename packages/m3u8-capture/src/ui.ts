@@ -25,7 +25,7 @@ import {
   setWebuiUrl,
 } from './storage';
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
-import type { DragOffset, EventCoordinates } from './types';
+import type { DragOffset, EventCoordinates, LinkData } from './types';
 import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, headersToString, isInIframeMode } from './utils';
 
 // UI 相关变量
@@ -43,6 +43,9 @@ let toggleButtonClickStartPos: EventCoordinates = { x: 0, y: 0 };
 let toggleButtonHasMoved = false;
 let toggleButtonAnimationFrame: number | null = null;
 const toggleButtonCurrentPos: EventCoordinates = { x: 0, y: 0 };
+/** 已渲染的列表项 DOM，按归一化 URL 索引；增量更新避免整表重建导致滚动跳动与点击落空 */
+const renderedItems = new Map<string, HTMLElement>();
+let renderScheduled = false;
 
 /** 创建 Shadow DOM 容器（样式隔离） */
 function createShadowHost(): ShadowRoot | null {
@@ -334,9 +337,6 @@ function createUI(): HTMLElement | null {
       panel.style.left = `${finalX}px`;
       panel.style.top = `${finalY}px`;
       panel.style.right = 'auto';
-
-      // 保存位置
-      setPanelPosition({ x: finalX, y: finalY });
     }
 
     // 处理按钮拖动
@@ -380,7 +380,12 @@ function createUI(): HTMLElement | null {
   const handleEnd = (e: MouseEvent | TouchEvent) => {
     if (isDragging) {
       isDragging = false;
-      if (panelElement) panelElement.style.cursor = 'default';
+      if (panelElement) {
+        panelElement.style.cursor = 'default';
+        // 拖动结束时才落盘，避免 mousemove 每帧同步写扩展存储
+        const rect = panelElement.getBoundingClientRect();
+        setPanelPosition({ x: rect.left, y: rect.top });
+      }
       e.preventDefault();
     }
     if (isToggleButtonDragging) {
@@ -764,6 +769,151 @@ function safeOpenUrl(targetUrl: string): boolean {
   return false;
 }
 
+/** 媒体链接变化时请求增量渲染（rAF 合批，避免一次扫描重建多次 DOM） */
+export function upsertMediaLink(_key: string, _item?: LinkData): void {
+  scheduleRender();
+}
+
+function scheduleRender(): void {
+  if (renderScheduled) return;
+  renderScheduled = true;
+  requestAnimationFrame(() => {
+    renderScheduled = false;
+    updateUI();
+  });
+}
+
+function typeBadgeClass(type: string): string {
+  if (type === 'M3U8' || type === 'M3U') return 'bg-blue-500';
+  if (['MP4', 'MKV', 'AVI', 'MOV', 'WMV', 'FLV', 'WEBM', 'M4V', 'TS'].includes(type)) return 'bg-green-500';
+  if (['MP3', 'M4A', 'AAC', 'FLAC', 'APE', 'WAV', 'OGG', 'WMA'].includes(type)) return 'bg-purple-500';
+  return 'bg-gray-500';
+}
+
+/** 创建单条列表项 DOM 并绑定事件；仅创建一次，后续只做局部更新 */
+function createMediaItemElement(key: string, item: LinkData): HTMLElement {
+  const itemDiv = document.createElement('div');
+  itemDiv.className =
+    'm3u8-capture-item border border-gray-200 rounded-lg p-3 bg-white transition-all duration-200 shadow-sm hover:bg-gray-50 hover:shadow-md';
+  itemDiv.setAttribute('data-key', key);
+  itemDiv.innerHTML = `
+            <div class="flex justify-between items-start gap-2 mb-2">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5 mb-1.5">
+                        <span class="m3u8-capture-title font-semibold text-[13px] text-gray-900 overflow-hidden text-ellipsis whitespace-nowrap"></span>
+                        <span class="m3u8-capture-type text-white px-2 py-0.5 rounded-xl text-[10px] font-bold"></span>
+                    </div>
+                    <div class="m3u8-capture-url text-[11px] text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap leading-snug max-w-[320px]"></div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button class="m3u8-capture-download-btn flex-1 bg-blue-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-blue-600 hover:-translate-y-0.5">跳转下载</button>
+                <button class="m3u8-capture-preview-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-green-600">预览</button>
+                <button class="m3u8-capture-copy-btn bg-gray-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200 hover:bg-gray-600">复制</button>
+            </div>
+        `;
+  updateMediaItemElement(itemDiv, item);
+
+  const downloadBtn = itemDiv.querySelector<HTMLButtonElement>('.m3u8-capture-download-btn');
+  downloadBtn?.addEventListener('click', (e: Event) => {
+    e.stopPropagation();
+    handleDownloadClick([key]);
+  });
+
+  itemDiv.querySelector('.m3u8-capture-preview-btn')?.addEventListener('click', (e: Event) => {
+    e.stopPropagation();
+    const current = mediaLinks.get(key);
+    if (!current) return;
+    const title = current.title || applyTitleReplaceRules(getMediaTitle()).trim();
+    const previewUrl = `https://m3u8-player.lzw.me?from=capture&title=${encodeURIComponent(title)}&url=${encodeURIComponent(current.url)}`;
+    safeOpenUrl(previewUrl);
+  });
+
+  itemDiv.querySelector('.m3u8-capture-copy-btn')?.addEventListener('click', async (e: Event) => {
+    e.stopPropagation();
+    const current = mediaLinks.get(key);
+    if (!current) return;
+    const btn = e.currentTarget as HTMLButtonElement;
+    const originalText = btn.textContent;
+    const originalClassName = btn.className;
+
+    try {
+      await copyToClipboard(current.url);
+      btn.textContent = '已复制';
+      btn.className =
+        'm3u8-capture-copy-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200';
+      setTimeout(() => {
+        btn.textContent = originalText;
+        btn.className = originalClassName;
+      }, 2000);
+    } catch (_err) {
+      const swal = window.Swal;
+      if (!swal) return;
+      swal.fire({
+        icon: 'error',
+        title: '复制失败',
+        text: '请手动复制链接',
+        html: `<code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(current.url)}</code>`,
+        confirmButtonText: '确定',
+      });
+    }
+  });
+
+  return itemDiv;
+}
+
+/** 仅更新文本与 data 属性，不重建按钮节点 */
+function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
+  const title = item.title || '';
+  const type = item.type.toUpperCase();
+  const titleEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-title');
+  const typeEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-type');
+  const urlEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-url');
+  if (titleEl) {
+    titleEl.textContent = title || '未命名媒体';
+    titleEl.setAttribute('title', title);
+  }
+  if (typeEl) {
+    typeEl.textContent = type;
+    typeEl.className = `m3u8-capture-type ${typeBadgeClass(type)} text-white px-2 py-0.5 rounded-xl text-[10px] font-bold`;
+  }
+  if (urlEl) {
+    urlEl.textContent = item.url;
+    urlEl.setAttribute('title', item.url);
+  }
+  const downloadBtn = itemDiv.querySelector<HTMLButtonElement>('.m3u8-capture-download-btn');
+  if (downloadBtn) {
+    downloadBtn.setAttribute('data-url', encodeURIComponent(item.url));
+    downloadBtn.setAttribute('data-title', encodeURIComponent(title));
+    downloadBtn.setAttribute('data-headers', headersToString(item.headers, true));
+  }
+}
+
+/** 跳转模式下载：默认行为，保留 WebUI 新建下载弹窗流程 */
+function handleDownloadClick(keys: string[]): void {
+  const items = keys.map(key => mediaLinks.get(key)).filter(Boolean) as LinkData[];
+  if (items.length !== 1) return;
+
+  const item = items[0];
+  const autoStart = getAutoStart() ? '&autoStart=1' : '';
+  const autoCloseWebui = autoStart && getAutoCloseWebui() ? '&autoClose=1' : '';
+  let downloadUrl = `${getWebuiUrl()}/page/download?from=capture&action=new${autoStart}${autoCloseWebui}&url=${encodeURIComponent(
+    item.url + (item.title ? `|${item.title}` : '')
+  )}`;
+
+  // 跳转模式只把非敏感头放进 URL hash：Cookie 由账号库注入，不进浏览器历史与地址栏
+  if (getCaptureHeaders()) {
+    let headers = item.headers || {};
+    if (!Object.keys(headers).length) headers = { referer: window.location.href };
+    const safeHeaders = Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== 'cookie'));
+    const text = headersToString(safeHeaders, true);
+    if (text) downloadUrl += `#headers=${text}`;
+  }
+
+  safeOpenUrl(downloadUrl);
+}
+
+/** 增量同步列表 DOM：只对新增/变化的项操作，保留滚动位置与进行中的按钮状态 */
 export function updateUI(): void {
   if (import.meta.env.DEV) console.log('updateUI', isInIframeMode, mediaLinks, panelElement);
   if (isInIframeMode || !mediaLinks) return;
@@ -782,137 +932,37 @@ export function updateUI(): void {
   if (mediaLinks.size === 0) {
     list.classList.add('hidden');
     empty.classList.remove('hidden');
+    for (const el of renderedItems.values()) el.remove();
+    renderedItems.clear();
     return;
   }
 
   list.classList.remove('hidden');
   empty.classList.add('hidden');
 
-  // 清空列表
-  list.innerHTML = '';
+  // 按时间倒序（重复抓取不刷新 timestamp，顺序保持稳定）
+  const linksArray = Array.from(mediaLinks.entries()).sort((a, b) => b[1].timestamp - a[1].timestamp);
+  const activeKeys = new Set(linksArray.map(([key]) => key));
 
-  // 按时间倒序显示
-  const linksArray = Array.from(mediaLinks.values()).sort((a, b) => b.timestamp - a.timestamp);
+  for (const [key, el] of renderedItems) {
+    if (!activeKeys.has(key)) {
+      el.remove();
+      renderedItems.delete(key);
+    }
+  }
 
-  linksArray.forEach(item => {
-    const itemDiv = document.createElement('div');
-    itemDiv.className =
-      'border border-gray-200 rounded-lg p-3 bg-white transition-all duration-200 shadow-sm hover:bg-gray-50 hover:shadow-md';
-
-    const title = item.title || '';
-    const type = item.type.toUpperCase();
-    // 转义后的标题，用于插入 HTML（避免引号等字符破坏结构）
-    const safeTitle = escapeHtml(title);
-    const safeUrl = escapeHtml(item.url);
-
-    // 根据类型设置徽章颜色
-    let typeBadgeClass = 'bg-gray-500';
-    if (type === 'M3U8' || type === 'M3U') {
-      typeBadgeClass = 'bg-blue-500';
-    } else if (['MP4', 'MKV', 'AVI', 'MOV', 'WMV', 'FLV', 'WEBM', 'M4V', 'TS'].includes(type)) {
-      typeBadgeClass = 'bg-green-500';
-    } else if (['MP3', 'M4A', 'AAC', 'FLAC', 'APE', 'WAV', 'OGG', 'WMA'].includes(type)) {
-      typeBadgeClass = 'bg-purple-500';
+  linksArray.forEach(([key, item], index) => {
+    let el = renderedItems.get(key);
+    if (!el) {
+      el = createMediaItemElement(key, item);
+      renderedItems.set(key, el);
+    } else {
+      updateMediaItemElement(el, item);
     }
 
-    itemDiv.innerHTML = `
-              <div class="flex justify-between items-start gap-2 mb-2">
-                  <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-1.5 mb-1.5">
-                          <span class="font-semibold text-[13px] text-gray-900 overflow-hidden text-ellipsis whitespace-nowrap" title="${safeTitle}">${safeTitle || '未命名媒体'}</span>
-                          <span class="${typeBadgeClass} text-white px-2 py-0.5 rounded-xl text-[10px] font-bold">${type}</span>
-                      </div>
-                      <div class="text-[11px] text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap leading-snug max-w-[320px]" title="${safeUrl}">${safeUrl}</div>
-                  </div>
-              </div>
-              <div class="flex gap-2">
-                  <button class="m3u8-capture-download-btn flex-1 bg-blue-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-blue-600 hover:-translate-y-0.5"
-                  data-url="${encodeURIComponent(item.url)}"
-                  data-title="${encodeURIComponent(title)}"
-                  data-headers="${headersToString(item.headers, true)}">
-                      跳转下载
-                  </button>
-                  <button class="m3u8-capture-preview-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-green-600"
-                  data-url="${encodeURIComponent(item.url)}"
-                  data-title="${encodeURIComponent(title)}">
-                      预览
-                  </button>
-                  <button class="m3u8-capture-copy-btn bg-gray-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200 hover:bg-gray-600" data-url="${encodeURIComponent(item.url)}">
-                      复制
-                  </button>
-              </div>
-          `;
-
-    list.appendChild(itemDiv);
-  });
-
-  // 绑定下载按钮事件
-  panelElement.querySelectorAll<HTMLButtonElement>('.m3u8-capture-download-btn').forEach(btn => {
-    btn.addEventListener('click', (e: Event) => {
-      e.stopPropagation();
-      const url = decodeURIComponent(btn.getAttribute('data-url') || '');
-      const title = decodeURIComponent(btn.getAttribute('data-title') || '');
-
-      const autoStart = getAutoStart() ? '&autoStart=1' : '';
-      const autoCloseWebui = autoStart && getAutoCloseWebui() ? '&autoClose=1' : '';
-      let downloadUrl = `${getWebuiUrl()}/page/download?from=capture&action=new${autoStart}${autoCloseWebui}&url=${encodeURIComponent(url + (title ? `|${title}` : ''))}`;
-      // 如果有 headers，将其放到 hash 中
-      // 如果启用了抓取 header 且 header 为空，则读取 cookie 和 referer
-      if (getCaptureHeaders()) {
-        let headers = btn.getAttribute('data-headers');
-
-        if (!headers) {
-          headers = headersToString({ referer: window.location.href, cookie: document.cookie }, true);
-        }
-
-        if (headers) downloadUrl += `#headers=${headers}`;
-      }
-
-      safeOpenUrl(downloadUrl);
-    });
-  });
-
-  // 绑定在线播放按钮事件
-  panelElement.querySelectorAll('.m3u8-capture-preview-btn').forEach(btn => {
-    btn.addEventListener('click', (e: Event) => {
-      e.stopPropagation();
-      const url = decodeURIComponent((btn as HTMLElement).getAttribute('data-url') || '');
-      // 标题优先取列表项记录的标题，缺失时回退到当前页面标题
-      const title =
-        decodeURIComponent((btn as HTMLElement).getAttribute('data-title') || '') || applyTitleReplaceRules(getMediaTitle()).trim();
-      const previewUrl = `https://m3u8-player.lzw.me?from=capture&title=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`;
-      safeOpenUrl(previewUrl);
-    });
-  });
-
-  // 绑定复制按钮事件
-  panelElement.querySelectorAll('.m3u8-capture-copy-btn').forEach(btn => {
-    btn.addEventListener('click', async (e: Event) => {
-      e.stopPropagation();
-      const url = decodeURIComponent((btn as HTMLElement).getAttribute('data-url') || '');
-      const originalText = btn.textContent;
-      const originalClassName = btn.className;
-
-      try {
-        await copyToClipboard(url);
-        btn.textContent = '已复制';
-        btn.className =
-          'm3u8-capture-copy-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200';
-        setTimeout(() => {
-          btn.textContent = originalText;
-          btn.className = originalClassName;
-        }, 2000);
-      } catch (_err) {
-        const swal = window.Swal;
-        if (!swal) return;
-        swal.fire({
-          icon: 'error',
-          title: '复制失败',
-          text: '请手动复制链接',
-          html: `<code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(url)}</code>`,
-          confirmButtonText: '确定',
-        });
-      }
-    });
+    // 仅在顺序真的不对时移动已有节点，不重建 DOM
+    if (list.children[index] !== el) {
+      list.insertBefore(el, list.children[index] || null);
+    }
   });
 }

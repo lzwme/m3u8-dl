@@ -1,12 +1,13 @@
+import { hasMediaLinkChanged } from './link-diff';
 import { composeMediaTitle, resolveMediaTitle } from './title';
 import type { LinkData, MediaLink } from './types';
-import { updateUI } from './ui';
+import { upsertMediaLink } from './ui';
 import { applyTitleReplaceRules, getMediaExtReg, isInIframeMode, normalizeUrl, shouldExcludePageUrl, toAbsoluteUrl } from './utils';
 
-/** 存储抓取的媒体链接 Map */
+/** 存储抓取的媒体链接 Map，键为归一化 URL */
 export const mediaLinks = new Map<string, MediaLink>();
 
-/** 添加媒体链接 */
+/** 添加媒体链接；重复抓取且内容未变时不更新时间戳、不触发重渲染 */
 export function addMediaLink(url: string, title = '', headers: Record<string, string> = {}): void {
   const absoluteUrl = toAbsoluteUrl(url);
   if (!absoluteUrl) return;
@@ -17,13 +18,22 @@ export function addMediaLink(url: string, title = '', headers: Record<string, st
   const item = mediaLinks.get(normalizedUrl) || ({} as MediaLink);
   // 显式标题 > 页面标题 > 历史标题；替换规则只在此处统一应用一次
   const finalTitle = composeMediaTitle(title, resolveMediaTitle(), item.title);
+  const mergedHeaders = { ...(item.headers || {}), ...headers };
+  const nextTitle = applyTitleReplaceRules(finalTitle).trim();
+  const nextType = getFileType(url) || item.type || '';
+
+  if (!hasMediaLinkChanged(item, { url, title: nextTitle, type: nextType, headers: mergedHeaders })) {
+    return;
+  }
+
   const linkData: LinkData = {
-    timestamp: Date.now(),
+    // 仅首次发现时设置时间戳，避免定时重复扫描打乱列表顺序
+    timestamp: item.timestamp || Date.now(),
     url: url,
     pageUrl: window.location.href,
-    title: applyTitleReplaceRules(finalTitle).trim(),
-    type: getFileType(url) || item.type || '',
-    headers: { ...(item.headers || {}), ...headers },
+    title: nextTitle,
+    type: nextType,
+    headers: mergedHeaders,
   };
 
   // 如果在 iframe 模式，发送给 top 窗口
@@ -44,7 +54,19 @@ export function addMediaLink(url: string, title = '', headers: Record<string, st
   }
 
   mediaLinks.set(normalizedUrl, linkData);
-  updateUI();
+  upsertMediaLink(normalizedUrl, linkData);
+}
+
+/** 删除单条媒体链接 */
+export function removeMediaLink(normalizedUrl: string): boolean {
+  if (!mediaLinks.delete(normalizedUrl)) return false;
+  upsertMediaLink(normalizedUrl, undefined);
+  return true;
+}
+
+/** 获取单条媒体链接的归一化键 */
+export function getMediaLinkKey(url: string): string {
+  return normalizeUrl(url);
 }
 
 /** 判断是否为媒体链接 */
