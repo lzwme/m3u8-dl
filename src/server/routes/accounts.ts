@@ -8,15 +8,18 @@ import type { CredentialsManager } from '../credentials-manager.js';
 
 export interface AccountRouterOptions {
   credentialsManager: CredentialsManager;
+  /** 账号变更后广播最新（脱敏）账号列表，让所有打开的页面即时同步 */
+  wsSend?: (type?: string, data?: unknown) => void;
 }
 
 /**
- * 站点账号（登录态）管理：列表、保存、校验、删除。
+ * 站点账号（登录态）管理：列表、保存、校验、删除、默认账号与扫码登录。
  *
- * 所有响应都只包含 `AccountProfile`，Cookie 明文不会离开服务端。
+ * 所有响应与广播都只包含 `AccountProfile`，Cookie 明文不会离开服务端。
  */
 export function registerAccountRouters(app: Express, deps: AccountRouterOptions) {
-  const { credentialsManager } = deps;
+  const { credentialsManager, wsSend } = deps;
+  const broadcast = () => wsSend?.('accounts', credentialsManager.list());
 
   app.get('/api/accounts', (_req, res) => {
     res.json({ code: 0, data: credentialsManager.list() });
@@ -26,6 +29,7 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
     const lang = getLangFromRequest(req);
     try {
       const profile = await credentialsManager.upsert(req.body as AccountInput);
+      broadcast();
       res.json({ code: 0, message: t('account.success.saved', lang), data: profile });
     } catch (error) {
       const message = (error as Error)?.message || t('api.error.unknown', lang);
@@ -38,6 +42,7 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
     const lang = getLangFromRequest(req);
     try {
       const profile = await credentialsManager.check(String(req.body?.id || ''));
+      broadcast();
       res.json({ code: 0, message: t('account.success.checked', lang), data: profile });
     } catch (error) {
       const message = (error as Error)?.message || t('api.error.unknown', lang);
@@ -50,6 +55,7 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
     const lang = getLangFromRequest(req);
     try {
       const profile = await credentialsManager.setDefault(String(req.body?.id || ''), req.body?.isDefault !== false);
+      broadcast();
       res.json({ code: 0, message: t('account.success.defaultUpdated', lang), data: profile });
     } catch (error) {
       const message = (error as Error)?.message || t('api.error.unknown', lang);
@@ -65,6 +71,7 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
         res.status(404).json({ code: 1, message: t('account.error.notFound', lang) });
         return;
       }
+      broadcast();
       res.json({ code: 0, message: t('account.success.removed', lang) });
     } catch (error) {
       const message = (error as Error)?.message || t('api.error.unknown', lang);
@@ -105,6 +112,7 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
       }
 
       const profile = await credentialsManager.upsert({ site: 'bilibili', cookies: result.cookies });
+      broadcast();
       res.json({ code: 0, message: t('account.success.saved', lang), data: { status: 'success', profile } });
     } catch (error) {
       const message = (error as Error)?.message || t('api.error.unknown', lang);

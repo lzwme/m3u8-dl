@@ -344,6 +344,7 @@
         <div class="card p-6">
           <h2 class="text-base font-semibold mb-2">{{ $t('account.list') }}</h2>
           <p class="text-sm text-gray-600 mb-4">{{ $t('account.defaultHint') }}</p>
+          <p v-if="accountAlerts.length" class="text-sm text-status-error mb-4">{{ accountAlerts.join('；') }}</p>
           <p v-if="!accountsStore.accounts.length" class="text-sm text-gray-500">{{ $t('account.empty') }}</p>
           <ul v-else class="space-y-3">
             <li
@@ -365,6 +366,8 @@
                 </div>
                 <div class="text-xs text-gray-500 mt-1">
                   {{ $t('account.cookieNames', { names: account.cookieNames.join(', ') || '-' }) }}
+                  · {{ $t('account.expiresAt') }}: {{ formatTimestamp(account.expiresAt) }}
+                  · {{ $t('account.checkedAt') }}: {{ formatTime(account.checkedAt) }}
                 </div>
               </div>
               <div class="flex items-center gap-2">
@@ -945,6 +948,34 @@ const accountForm = ref<{ id: string; site: AccountSite; label: string; cookie: 
 });
 /** 正在从内置浏览器会话导入登录态 */
 const importing = ref(false);
+
+/** 账号到期预警阈值（天） */
+const ACCOUNT_EXPIRING_DAYS = 7;
+
+/** 秒级时间戳（Cookie 过期时间）转本地时间；无值时显示 - */
+function formatTimestamp(seconds?: number) {
+  return seconds ? new Date(seconds * 1000).toLocaleString() : '-';
+}
+
+/** 毫秒级时间戳（校验时间）转本地时间；无值时显示 - */
+function formatTime(ms?: number) {
+  return ms ? new Date(ms).toLocaleString() : '-';
+}
+
+/** 已过期或即将过期的账号提示：巡检与推送负责更新状态，这里只负责展示 */
+const accountAlerts = computed(() => {
+  const now = Date.now();
+  return accountsStore.accounts.flatMap(account => {
+    const expiresAt = account.expiresAt ? account.expiresAt * 1000 : 0;
+    if (account.status === 'expired' || (expiresAt && expiresAt <= now)) {
+      return [t('account.alertExpired', { label: account.label })];
+    }
+    if (expiresAt && expiresAt - now <= ACCOUNT_EXPIRING_DAYS * 24 * 60 * 60 * 1000) {
+      return [t('account.alertExpiring', { label: account.label, days: Math.max(1, Math.ceil((expiresAt - now) / 86400000)) })];
+    }
+    return [];
+  });
+});
 
 /** B 站扫码登录 */
 const qrCode = ref<AccountQrCode | null>(null);

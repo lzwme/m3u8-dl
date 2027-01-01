@@ -826,6 +826,10 @@ export default {
     defaultFailed: 'Failed to update the default account',
     defaultHint:
       'Each site has at most one default account; tasks that do not specify an account use it first, otherwise the most recently updated account is used',
+    expiresAt: 'Cookie expires',
+    checkedAt: 'Last verified',
+    alertExpired: 'The login state of account "{label}" has expired, please sign in again',
+    alertExpiring: 'The login state of account "{label}" expires in {days} day(s)',
     openBrowser: 'Sign in with the built-in browser',
     importFromBrowser: 'Import from built-in browser',
     importing: 'Importing...',

@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { useAccountsStore } from '@/stores/accounts';
 import { useConversionStore } from '@/stores/conversion';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useServerStore } from '@/stores/server';
@@ -141,6 +142,10 @@ function _connect(token: string) {
           break;
         case 'ytdlpStatus':
           if (data) useYtDlpStore().applyStatus(data);
+          break;
+        // 账号状态：服务端变更或巡检后广播（脱敏列表，不含 Cookie 值）
+        case 'accounts':
+          if (Array.isArray(data)) useAccountsStore().setAccounts(data);
           break;
       }
     } catch (error) {

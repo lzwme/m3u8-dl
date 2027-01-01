@@ -28,6 +28,11 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
   }
 
+  /** 直接应用服务端广播的账号列表（WS `accounts` 消息） */
+  function setAccounts(list: AccountProfile[]) {
+    accounts.value = Array.isArray(list) ? list : [];
+  }
+
   async function save(input: AccountInput) {
     saving.value = true;
     try {
@@ -57,5 +62,5 @@ export const useAccountsStore = defineStore('accounts', () => {
     return result;
   }
 
-  return { accounts, loading, saving, bySite, defaultFor, load, save, check, setDefault, remove };
+  return { accounts, loading, saving, bySite, defaultFor, load, setAccounts, save, check, setDefault, remove };
 });

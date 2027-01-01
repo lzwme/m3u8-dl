@@ -270,6 +270,51 @@ export class CredentialsManager {
     return this.toProfile(record);
   }
 
+  /**
+   * 低频巡检：把「登录态已失效」在用户发现画质降级之前暴露出来。
+   *
+   * 1. Cookie 自身已过期 → 直接标记 `expired`（无需网络）
+   * 2. 即将过期（默认 7 天内）或从未校验过的 B 站账号 → 重新校验登录态
+   *
+   * `minIntervalMs` 限制同一账号的校验频率，避免定时任务反复打站点接口。
+   * 返回 `changed` 供调用方决定是否广播账号状态。
+   */
+  async patrol({
+    now = Date.now(),
+    withinDays = 7,
+    minIntervalMs = 12 * 60 * 60 * 1000,
+  } = {}): Promise<{ changed: boolean; checked: string[] }> {
+    let changed = false;
+    const due: AccountRecord[] = [];
+
+    for (const record of this.records.values()) {
+      const expiresAt = getEarliestExpiry(record.cookies);
+      if (expiresAt && expiresAt * 1000 <= now && record.status !== 'expired') {
+        record.status = 'expired';
+        changed = true;
+      }
+
+      // 仅 B 站提供登录态校验接口，其它站点只依据 Cookie 过期时间
+      if (record.site !== 'bilibili') continue;
+      if (record.checkedAt && now - record.checkedAt < minIntervalMs) continue;
+      if (!record.checkedAt || (expiresAt && expiresAt * 1000 - now <= withinDays * 24 * 60 * 60 * 1000)) due.push(record);
+    }
+
+    if (changed) await this.persist();
+
+    const checked: string[] = [];
+    for (const record of due) {
+      try {
+        await this.check(record.id);
+        checked.push(record.id);
+      } catch (error) {
+        logger.warn('[accounts]巡检校验失败:', (error as Error)?.message || error);
+      }
+    }
+
+    return { changed: changed || checked.length > 0, checked };
+  }
+
   private toProfile(record: AccountRecord): AccountProfile {
     return {
       id: record.id,

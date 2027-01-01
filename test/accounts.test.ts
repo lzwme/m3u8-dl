@@ -245,6 +245,64 @@ describe('账号告警', () => {
   });
 });
 
+describe('账号巡检', () => {
+  let base: string;
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), 'm3u8dl-accounts-patrol-'));
+  });
+
+  after(async () => {
+    await rm(base, { recursive: true, force: true });
+  });
+
+  const writeAccounts = async (file: string, accounts: unknown[]) => {
+    await writeFile(join(base, file), JSON.stringify({ version: 1, accounts }));
+    const manager = new CredentialsManager(join(base, file));
+    manager.load();
+    return manager;
+  };
+
+  it('Cookie 已过期时直接标记为过期，无需网络', async () => {
+    const manager = await writeAccounts('expired-cookie.json', [
+      {
+        id: 'w1',
+        site: 'weibo',
+        label: 'WB',
+        status: 'active',
+        createdAt: 1,
+        updatedAt: 1,
+        cookies: [{ name: 'SUB', value: 'v', domain: '.weibo.com', path: '/', expires: Math.floor(Date.now() / 1000) - 60 }],
+      },
+    ]);
+
+    const result = await manager.patrol();
+    assert.equal(result.changed, true);
+    assert.equal(manager.list()[0].status, 'expired');
+  });
+
+  it('刚校验过的账号不会被重复校验', async () => {
+    const manager = await writeAccounts('fresh.json', [
+      {
+        id: 'b1',
+        site: 'bilibili',
+        label: 'Bili',
+        status: 'active',
+        checkedAt: Date.now(),
+        createdAt: 1,
+        updatedAt: 1,
+        // 会话 Cookie：没有过期时间，不触发重新校验
+        cookies: [{ name: 'SESSDATA', value: 'v', domain: '.bilibili.com', path: '/' }],
+      },
+    ]);
+
+    const result = await manager.patrol();
+    assert.deepEqual(result.checked, []);
+    assert.equal(result.changed, false);
+    assert.equal(manager.list()[0].status, 'active');
+  });
+});
+
 describe('账号接口', () => {
   let base: string;
   let server: import('node:http').Server;

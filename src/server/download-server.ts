@@ -63,6 +63,8 @@ interface DLServerOptions {
 
 const rootDir = resolve(__dirname, '../..');
 const CACHE_CLEANUP_INTERVAL = 6 * 60 * 60 * 1000;
+/** 账号登录态巡检间隔：Cookie 到期与 B 站登录态校验都是低频变化 */
+const ACCOUNT_PATROL_INTERVAL = 6 * 60 * 60 * 1000;
 /** 进度推送节流间隔：每任务最多 5 次/秒 */
 const PROGRESS_PUSH_INTERVAL = 200;
 const WEB_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_WEB_OPTION_KEYS);
@@ -298,6 +300,19 @@ export class DLServer {
     runCacheCleanup();
     const cacheCleanupTimer = setInterval(runCacheCleanup, CACHE_CLEANUP_INTERVAL);
     cacheCleanupTimer.unref();
+
+    // 账号巡检：Cookie 到期直接标记过期，即将到期/未校验的 B 站账号重新校验，状态变化时广播
+    const runAccountPatrol = () => {
+      void this.credentialsManager
+        .patrol()
+        .then(result => {
+          if (result.changed) this.wsSend('accounts', this.credentialsManager.list());
+        })
+        .catch(error => logger.error('[accounts:patrol]', (error as Error)?.message || error));
+    };
+    runAccountPatrol();
+    const accountPatrolTimer = setInterval(runAccountPatrol, ACCOUNT_PATROL_INTERVAL);
+    accountPatrolTimer.unref();
 
     const dirs = getDirSummary();
     logger.info('Server initialized', 'cacheSize:', this.taskStore.items.size);
@@ -775,6 +790,7 @@ export class DLServer {
     });
     registerAccountRouters(app, {
       credentialsManager: this.credentialsManager,
+      wsSend: (type, data) => this.wsSend(type, data),
     });
     registerSubscriptionRouters(app, {
       subscriptionManager: this.subscriptionManager,
