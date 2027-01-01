@@ -106,6 +106,7 @@ export default {
     requestFailed: 'Notification request failed [{status}] {body}',
     requestTimeout: 'Notification request timed out',
     responseError: 'Notification failed: {message}',
+    digestTitle: '[m3u8-dl] Daily notification digest ({count})',
   },
   subscription: {
     urlInvalid: 'Subscription URL must use HTTP/HTTPS',

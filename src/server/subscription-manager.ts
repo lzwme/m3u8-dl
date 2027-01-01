@@ -19,6 +19,8 @@ export interface SubscriptionNotice {
   message: string;
   url?: string;
   error?: string;
+  /** 通知级别：告警（如账号即将过期）为 warning，扫描失败为 error */
+  level?: 'warning' | 'error';
 }
 
 interface SubscriptionManagerOptions {
@@ -47,7 +49,7 @@ export class SubscriptionManager {
   constructor(private options: SubscriptionManagerOptions) {}
 
   /** 发送异常通知（去重 + 失败不影响扫描） */
-  private async notifyOnce(item: Subscription, title: string, message: string) {
+  private async notifyOnce(item: Subscription, title: string, message: string, level: 'warning' | 'error' = 'error') {
     if (!this.options.notify) return;
 
     const last = this.notified.get(item.id);
@@ -55,7 +57,7 @@ export class SubscriptionManager {
     this.notified.set(item.id, { message, at: Date.now() });
 
     try {
-      await this.options.notify({ title, message, url: item.url, error: message });
+      await this.options.notify({ title, message, url: item.url, error: message, level });
     } catch (error) {
       logger.error('[subscription] 发送通知失败:', (error as Error)?.message || error);
     }
@@ -168,7 +170,7 @@ export class SubscriptionManager {
       if (context.warnings.length) {
         const message = context.warnings.join('；');
         item.lastError = message;
-        await this.notifyOnce(item, t('subscription.notifyWarning', getLang(), { name: item.name }), message);
+        await this.notifyOnce(item, t('subscription.notifyWarning', getLang(), { name: item.name }), message, 'warning');
       } else {
         delete item.lastError;
         this.notified.delete(item.id);
@@ -180,7 +182,7 @@ export class SubscriptionManager {
       item.lastCheckAt = Date.now();
       item.lastError = (error as Error).message || String(error);
       this.save();
-      await this.notifyOnce(item, t('subscription.notifyFailed', getLang(), { name: item.name }), item.lastError);
+      await this.notifyOnce(item, t('subscription.notifyFailed', getLang(), { name: item.name }), item.lastError, 'error');
       throw error;
     } finally {
       this.scanning.delete(id);

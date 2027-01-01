@@ -243,6 +243,13 @@ export interface ServerConfig {
   notifyType: '' | 'webhook' | 'bark' | 'telegram' | 'feishu' | 'wecom';
   /** 触发通知的任务事件 */
   notifyEvents: 'all' | 'success' | 'error';
+  /**
+   * 通知聚合方式。
+   *
+   * - `off`：即时通知（默认）
+   * - `daily`：非错误通知按天合并为一条汇总，错误仍即时发送，避免批量任务刷屏
+   */
+  notifyDigest?: 'off' | 'daily';
   /** 通用 Webhook 地址，以 POST JSON 发送任务信息 */
   notifyWebhookUrl: string;
   /** Bark 服务地址，需包含设备 Key，如 https://api.day.app/device-key */

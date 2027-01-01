@@ -15,13 +15,17 @@ export type NotificationConfig = Pick<
   | 'notifyWecomUrl'
 >;
 
+/** 通知级别：决定渠道卡片颜色，也用于「每日汇总」判断是否即时发送 */
+export type NotificationLevel = 'info' | 'warning' | 'error';
+
 export interface NotificationPayload {
-  event: 'test' | 'success' | 'error';
+  event: 'test' | 'success' | 'error' | 'digest';
   title: string;
   message: string;
   url?: string;
   localVideo?: string;
   error?: string;
+  level?: NotificationLevel;
 }
 
 /**
@@ -121,7 +125,8 @@ export async function sendNotification(config: NotificationConfig, payload: Noti
   if (config.notifyType === 'feishu') {
     const url = config.notifyFeishuUrl?.trim();
     if (!url) throw new Error(t('notifier.feishuUrlRequired', lang));
-    const template = payload.event === 'success' ? 'green' : payload.event === 'error' ? 'red' : 'blue';
+    const level = payload.level || (payload.event === 'error' ? 'error' : 'info');
+    const template = level === 'error' ? 'red' : level === 'warning' ? 'orange' : 'green';
     const responseBody = await requestNotification(url, 'POST', {
       msg_type: 'interactive',
       card: {
@@ -140,7 +145,8 @@ export async function sendNotification(config: NotificationConfig, payload: Noti
   if (config.notifyType === 'wecom') {
     const url = config.notifyWecomUrl?.trim();
     if (!url) throw new Error(t('notifier.wecomUrlRequired', lang));
-    const color = payload.event === 'success' ? 'info' : payload.event === 'error' ? 'warning' : 'comment';
+    const level = payload.level || (payload.event === 'error' ? 'error' : 'info');
+    const color = level === 'error' || level === 'warning' ? 'warning' : 'info';
     const content = [`### <font color="${color}">${payload.title}</font>`, payload.message].filter(Boolean).join('\n');
     const responseBody = await requestNotification(url, 'POST', {
       msgtype: 'markdown',

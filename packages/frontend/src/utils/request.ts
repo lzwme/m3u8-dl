@@ -309,9 +309,10 @@ export async function createAccountQrCode(): Promise<ApiResponse<AccountQrCode>>
   return post<AccountQrCode>('/api/accounts/qrcode', {});
 }
 
-/** 轮询扫码结果；登录成功后服务端直接写入账号库 */
-export async function pollAccountQrCode(key: string): Promise<ApiResponse<AccountQrPollResult>> {
-  return get<AccountQrPollResult>(`/api/accounts/qrcode/poll?key=${encodeURIComponent(key)}`);
+/** 轮询扫码结果；登录成功后服务端直接写入账号库。传入 accountId 时更新该账号 */
+export async function pollAccountQrCode(key: string, accountId?: string): Promise<ApiResponse<AccountQrPollResult>> {
+  const suffix = accountId ? `&accountId=${encodeURIComponent(accountId)}` : '';
+  return get<AccountQrPollResult>(`/api/accounts/qrcode/poll?key=${encodeURIComponent(key)}${suffix}`);
 }
 
 /**

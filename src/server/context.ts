@@ -12,6 +12,7 @@ export type ServerWebOptions = Pick<
   | 'ffmpegMirrorPrefix'
   | 'notifyType'
   | 'notifyEvents'
+  | 'notifyDigest'
   | 'notifyWebhookUrl'
   | 'notifyBarkUrl'
   | 'notifyTelegramToken'
@@ -37,6 +38,7 @@ export const SERVER_WEB_OPTION_KEYS = [
   'ffmpegMirrorPrefix',
   'notifyType',
   'notifyEvents',
+  'notifyDigest',
   'notifyWebhookUrl',
   'notifyBarkUrl',
   'notifyTelegramToken',

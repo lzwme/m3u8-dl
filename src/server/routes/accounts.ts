@@ -111,7 +111,14 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
         return;
       }
 
-      const profile = await credentialsManager.upsert({ site: 'bilibili', cookies: result.cookies });
+      // 支持从账号条目发起「重新登录」：更新已有账号而不是新建重复条目
+      const accountId = String(req.query.accountId || '').trim();
+      const existing = accountId ? credentialsManager.get(accountId) : undefined;
+      const profile = await credentialsManager.upsert({
+        id: existing?.site === 'bilibili' ? existing.id : undefined,
+        site: 'bilibili',
+        cookies: result.cookies,
+      });
       broadcast();
       res.json({ code: 0, message: t('account.success.saved', lang), data: { status: 'success', profile } });
     } catch (error) {

@@ -13,7 +13,8 @@ import { GH_PROXY_MIRRORS } from '../lib/github-mirror.js';
 import { getLang, t } from '../lib/i18n.js';
 import { initProxy } from '../lib/init-proxy.js';
 import { m3u8Download } from '../lib/m3u8-download.js';
-import { sendNotification } from '../lib/notifier.js';
+import { NotificationDigest } from '../lib/notification-digest.js';
+import { type NotificationPayload, sendNotification } from '../lib/notifier.js';
 import { DEFAULT_SITE_RULES_URL, getSiteRules } from '../lib/site-rules.js';
 import { checkFileExists, headersToText, logger } from '../lib/utils.js';
 import type { ServerConfig, ServerInfo } from '../types/contract.js';
@@ -69,6 +70,9 @@ const CACHE_CLEANUP_INTERVAL = 6 * 60 * 60 * 1000;
 const ACCOUNT_PATROL_INTERVAL = 6 * 60 * 60 * 1000;
 /** 进度推送节流间隔：每任务最多 5 次/秒 */
 const PROGRESS_PUSH_INTERVAL = 200;
+/** 每日通知汇总周期与检查间隔 */
+const NOTIFY_DIGEST_INTERVAL = 24 * 60 * 60 * 1000;
+const NOTIFY_DIGEST_CHECK_INTERVAL = 10 * 60 * 1000;
 const WEB_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_WEB_OPTION_KEYS);
 const DL_OPTION_KEY_SET: ReadonlySet<string> = new Set(SERVER_DL_OPTION_KEYS);
 
@@ -152,6 +156,7 @@ export class DLServer {
       /** 任务完成/失败通知 */
       notifyType: (process.env.DS_NOTIFY_TYPE || '') as ServerConfig['notifyType'],
       notifyEvents: (process.env.DS_NOTIFY_EVENTS || 'all') as ServerConfig['notifyEvents'],
+      notifyDigest: process.env.DS_NOTIFY_DIGEST === 'daily' ? 'daily' : 'off',
       notifyWebhookUrl: process.env.DS_NOTIFY_WEBHOOK_URL || '',
       notifyBarkUrl: process.env.DS_NOTIFY_BARK_URL || '',
       notifyTelegramToken: process.env.DS_NOTIFY_TELEGRAM_TOKEN || '',
@@ -194,6 +199,8 @@ export class DLServer {
   private searchApiManager: SearchApiManager;
   /** 站点账号库：登录态（Cookie）的持久化与按域注入 */
   private credentialsManager: CredentialsManager;
+  /** 每日通知汇总队列（notifyDigest=daily 时启用） */
+  private notifyDigestQueue: NotificationDigest;
   /** 正在下载的任务数量 */
   private get downloading() {
     return Array.from(this.taskStore.items.values()).filter(item => item.status === 'resume').length;
@@ -246,6 +253,17 @@ export class DLServer {
       onProgress: (id, percent) => this.wsSend('conversionProgress', { id, percent }),
       onRemove: id => this.wsSend('conversionDelete', id),
     });
+    this.notifyDigestQueue = new NotificationDigest({
+      intervalMs: NOTIFY_DIGEST_INTERVAL,
+      flush: async (items, summary) => {
+        if (!this.cfg.webOptions.notifyType) return;
+        await sendNotification(this.cfg.webOptions, {
+          event: 'digest',
+          level: items.some(item => item.level === 'warning') ? 'warning' : 'info',
+          ...summary,
+        });
+      },
+    });
     installProcessGuard();
     process.on('exit', () => this.taskStore.flushSync());
     process.once('SIGINT', () => {
@@ -292,9 +310,14 @@ export class DLServer {
       notify: notice => {
         const { notifyType, notifyEvents } = this.cfg.webOptions;
         if (!notifyType || !['all', 'error'].includes(notifyEvents)) return;
-        void sendNotification(this.cfg.webOptions, { event: 'error', ...notice }).catch(error =>
-          logger.error('[subscription][notify]', error?.message || error)
-        );
+        this.dispatchNotification({
+          event: 'error',
+          level: notice.level || 'error',
+          title: notice.title,
+          message: notice.message,
+          url: notice.url,
+          error: notice.error,
+        });
       },
     });
     this.subscriptionManager.load();
@@ -313,6 +336,10 @@ export class DLServer {
     // 重启后 pending 任务无人触发：主动调度一次，后续由完成回调接力（issue #47）
     this.startNextPending();
     this.subscriptionManager.startScheduler();
+
+    // 每日通知汇总：周期检查队列是否到期
+    const digestTimer = setInterval(() => void this.notifyDigestQueue.flushIfDue(), NOTIFY_DIGEST_CHECK_INTERVAL);
+    digestTimer.unref();
 
     const runCacheCleanup = () => {
       if (this.cfg.webOptions.cacheRetentionDays <= 0) return;
@@ -662,18 +689,17 @@ export class DLServer {
       this.startNextPending();
 
       const event = item.status === 'done' ? 'success' : 'error';
-      if (this.cfg.webOptions.notifyType && ['all', event].includes(this.cfg.webOptions.notifyEvents)) {
-        const title = t(event === 'success' ? 'download.status.completed' : 'download.status.failed', getLang());
-        const message = item.options?.filename || item.dlOptions?.filename || item.url;
-        void sendNotification(this.cfg.webOptions, {
-          event,
-          title: `[m3u8-dl] ${title}`,
-          message: event === 'success' ? message : `${message}\n${item.errmsg || ''}`,
-          url: item.url,
-          localVideo: item.localVideo,
-          error: item.errmsg,
-        }).catch(error => logger.error('[notification]', error?.message || error));
-      }
+      const title = t(event === 'success' ? 'download.status.completed' : 'download.status.failed', getLang());
+      const message = item.options?.filename || item.dlOptions?.filename || item.url;
+      this.dispatchNotification({
+        event,
+        level: event === 'error' ? 'error' : item.warnings?.length ? 'warning' : 'info',
+        title: `[m3u8-dl] ${title}`,
+        message: event === 'success' ? message : `${message}\n${item.errmsg || ''}`,
+        url: item.url,
+        localVideo: item.localVideo,
+        error: item.errmsg,
+      });
     };
 
     try {
@@ -787,6 +813,31 @@ export class DLServer {
     wss.clients.forEach(client => {
       if (client.readyState === 1) client.send(JSON.stringify({ type, data }));
     });
+  }
+
+  /**
+   * 统一发送通知（含每日汇总与级别过滤）。
+   *
+   * - 错误级别始终即时发送；
+   * - `notifyDigest=daily` 时，info/warning 级别进入每日汇总队列，避免批量任务刷屏。
+   */
+  private dispatchNotification(payload: NotificationPayload) {
+    const { notifyType, notifyEvents, notifyDigest } = this.cfg.webOptions;
+    if (!notifyType) return;
+    if (!['test', 'digest'].includes(payload.event) && !['all', payload.event].includes(notifyEvents)) return;
+
+    const level = payload.level || (payload.event === 'error' ? 'error' : 'info');
+    if (notifyDigest === 'daily' && level !== 'error' && !['test', 'digest'].includes(payload.event)) {
+      this.notifyDigestQueue.add({
+        level: level === 'warning' ? 'warning' : 'info',
+        title: payload.title,
+        message: payload.message,
+        url: payload.url,
+      });
+      return;
+    }
+
+    void sendNotification(this.cfg.webOptions, payload).catch(error => logger.error('[notification]', error?.message || error));
   }
   /**
    * 注册全部 REST 路由。

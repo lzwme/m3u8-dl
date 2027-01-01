@@ -318,17 +318,10 @@
                 <span class="text-xs text-gray-500">{{ $t('account.importHint') }}</span>
               </div>
               <div v-if="accountForm.site === 'bilibili'" class="md:col-span-2 flex flex-wrap items-center gap-2">
-                <button type="button" class="btn btn-secondary" :disabled="qrLoading" @click="handleStartQrLogin">
+                <button type="button" class="btn btn-secondary" :disabled="qrLoading" @click="handleStartQrLogin()">
                   {{ $t('account.qrLogin') }}
                 </button>
                 <span class="text-xs text-gray-500">{{ $t('account.qrHint') }}</span>
-              </div>
-              <div v-if="qrCode" class="md:col-span-2 flex flex-wrap items-center gap-4 rounded-lg bg-gray-50 p-4">
-                <QrcodeVue :value="qrCode.url" :size="168" level="M" render-as="svg" :margin="2" />
-                <div class="space-y-2">
-                  <p class="text-sm">{{ qrStatusText }}</p>
-                  <button type="button" class="btn btn-secondary" @click="handleCloseQrLogin">{{ $t('account.qrClose') }}</button>
-                </div>
               </div>
             </div>
             <div class="flex items-center justify-end gap-2">
@@ -341,9 +334,43 @@
           </form>
         </div>
 
+        <!-- 扫码登录（表单与账号条目「重新登录」共用） -->
+        <div v-if="qrCode" id="account-qr-panel" class="card p-6">
+          <div class="flex flex-wrap items-center gap-4">
+            <QrcodeVue :value="qrCode.url" :size="168" level="M" render-as="svg" :margin="2" />
+            <div class="space-y-2">
+              <p class="text-sm font-medium">{{ qrTargetLabel }}</p>
+              <p class="text-sm">{{ qrStatusText }}</p>
+              <button type="button" class="btn btn-secondary" @click="handleCloseQrLogin">{{ $t('account.qrClose') }}</button>
+            </div>
+          </div>
+        </div>
+
         <div class="card p-6">
-          <h2 class="text-base font-semibold mb-2">{{ $t('account.list') }}</h2>
+          <h2 class="text-base font-semibold mb-2">{{ $t('account.healthTitle') }}</h2>
           <p class="text-sm text-gray-600 mb-4">{{ $t('account.defaultHint') }}</p>
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('account.health.total') }}</div>
+              <div class="text-lg font-semibold tnum">{{ accountHealth.total }}</div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('account.health.active') }}</div>
+              <div class="text-lg font-semibold tnum">{{ accountHealth.active }}</div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('account.health.expiring') }}</div>
+              <div class="text-lg font-semibold tnum">{{ accountHealth.expiring }}</div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('account.health.expired') }}</div>
+              <div class="text-lg font-semibold tnum">{{ accountHealth.expired }}</div>
+            </div>
+            <div class="rounded-lg bg-gray-50 p-4">
+              <div class="text-xs text-hint mb-1">{{ $t('account.health.unknown') }}</div>
+              <div class="text-lg font-semibold tnum">{{ accountHealth.unknown }}</div>
+            </div>
+          </div>
           <p v-if="accountAlerts.length" class="text-sm text-status-error mb-4">{{ accountAlerts.join('；') }}</p>
           <p v-if="!accountsStore.accounts.length" class="text-sm text-gray-500">{{ $t('account.empty') }}</p>
           <ul v-else class="space-y-3">
@@ -358,11 +385,24 @@
                   <span class="text-xs text-gray-500 ml-2">{{ account.site }}</span>
                   <span
                     class="text-xs ml-2"
-                    :class="account.status === 'active' ? 'text-status-active' : account.status === 'expired' ? 'text-status-error' : 'text-gray-500'"
+                    :class="
+                      displayAccountStatus(account) === 'active'
+                        ? 'text-status-active'
+                        : displayAccountStatus(account) === 'expired'
+                          ? 'text-status-error'
+                          : 'text-gray-500'
+                    "
                   >
-                    {{ $t(`account.status.${account.status}`) }}
+                    {{ $t(`account.status.${displayAccountStatus(account)}`) }}
                   </span>
                   <span v-if="account.isDefault" class="badge badge-active ml-2">{{ $t('account.defaultBadge') }}</span>
+                  <span
+                    v-if="accountExpiryTag(account)"
+                    class="text-xs ml-2"
+                    :class="accountExpiryTag(account)?.tone === 'error' ? 'text-status-error' : 'text-status-pending'"
+                  >
+                    {{ accountExpiryTag(account)?.text }}
+                  </span>
                 </div>
                 <div class="text-xs text-gray-500 mt-1">
                   {{ $t('account.cookieNames', { names: account.cookieNames.join(', ') || '-' }) }}
@@ -371,6 +411,14 @@
                 </div>
               </div>
               <div class="flex items-center gap-2">
+                <button
+                  v-if="account.status === 'expired' || displayAccountStatus(account) === 'expired'"
+                  type="button"
+                  class="btn btn-primary"
+                  @click="handleReloginAccount(account)"
+                >
+                  {{ $t('account.relogin') }}
+                </button>
                 <button type="button" class="btn btn-secondary" @click="handleToggleDefaultAccount(account)">
                   {{ account.isDefault ? $t('account.unsetDefault') : $t('account.setDefault') }}
                 </button>
@@ -486,6 +534,14 @@
                   <option value="success">{{ $t('config.notification.eventsSuccess') }}</option>
                   <option value="error">{{ $t('config.notification.eventsError') }}</option>
                 </select>
+              </div>
+              <div v-if="configStore.config.notifyType">
+                <label class="field-label">{{ $t('config.notification.digest') }}</label>
+                <select v-model="configStore.config.notifyDigest" class="field">
+                  <option value="off">{{ $t('config.notification.digestOff') }}</option>
+                  <option value="daily">{{ $t('config.notification.digestDaily') }}</option>
+                </select>
+                <p class="field-hint">{{ $t('config.notification.digestHint') }}</p>
               </div>
               <div v-if="configStore.config.notifyType === 'webhook'" class="md:col-span-2">
                 <label class="field-label">
@@ -977,13 +1033,55 @@ const accountAlerts = computed(() => {
   });
 });
 
+/** 账号健康看板统计：总数 / 正常 / 即将过期 / 已过期 / 未校验 */
+const accountHealth = computed(() => {
+  const now = Date.now();
+  const expiringWindow = ACCOUNT_EXPIRING_DAYS * 24 * 60 * 60 * 1000;
+  let active = 0;
+  let expired = 0;
+  let unknown = 0;
+  let expiring = 0;
+  for (const account of accountsStore.accounts) {
+    const expiresAt = account.expiresAt ? account.expiresAt * 1000 : 0;
+    if (account.status === 'expired' || (expiresAt && expiresAt <= now)) expired++;
+    else if (account.status === 'unknown') unknown++;
+    else active++;
+    if (expiresAt > now && expiresAt - now <= expiringWindow) expiring++;
+  }
+  return { total: accountsStore.accounts.length, active, expiring, expired, unknown };
+});
+
+/** 结合 Cookie 到期时间推导展示状态（巡检尚未落盘时也能准确提示） */
+function displayAccountStatus(account: AccountProfile): AccountProfile['status'] {
+  const expiresAt = account.expiresAt ? account.expiresAt * 1000 : 0;
+  if (account.status === 'expired' || (expiresAt && expiresAt <= Date.now())) return 'expired';
+  return account.status;
+}
+
+/** 账号到期倒计时标签 */
+function accountExpiryTag(account: AccountProfile): { text: string; tone: 'error' | 'warning' } | null {
+  if (!account.expiresAt) return null;
+  const remaining = account.expiresAt * 1000 - Date.now();
+  if (remaining <= 0) return { text: t('account.health.expiredTag'), tone: 'error' };
+  if (remaining > ACCOUNT_EXPIRING_DAYS * 24 * 60 * 60 * 1000) return null;
+  const days = Math.max(1, Math.ceil(remaining / 86400000));
+  return { text: t('account.health.expiringTag', { days }), tone: 'warning' };
+}
+
 /** B 站扫码登录 */
 const qrCode = ref<AccountQrCode | null>(null);
 const qrStatus = ref<AccountQrStatus>('pending');
 const qrLoading = ref(false);
+/** 从账号条目发起重新登录时，扫码成功后要更新的账号 id */
+const qrAccountId = ref<string | null>(null);
 let qrTimer: number | null = null;
 
 const qrStatusText = computed(() => t(`account.qrStatus.${qrStatus.value}`));
+const qrTargetLabel = computed(() => {
+  if (!qrAccountId.value) return t('account.qrLogin');
+  const target = accountsStore.accounts.find(account => account.id === qrAccountId.value);
+  return target ? t('account.qrReloginTarget', { label: target.label }) : t('account.qrLogin');
+});
 
 function stopQrPolling() {
   if (qrTimer !== null) {
@@ -992,7 +1090,7 @@ function stopQrPolling() {
   }
 }
 
-async function handleStartQrLogin() {
+async function handleStartQrLogin(accountId?: string) {
   qrLoading.value = true;
   stopQrPolling();
   try {
@@ -1002,9 +1100,12 @@ async function handleStartQrLogin() {
       return;
     }
 
+    qrAccountId.value = accountId || null;
     qrCode.value = result.data;
     qrStatus.value = 'pending';
     qrTimer = window.setInterval(() => void handlePollQrCode(), 2000);
+    await nextTick();
+    document.getElementById('account-qr-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } finally {
     qrLoading.value = false;
   }
@@ -1012,7 +1113,7 @@ async function handleStartQrLogin() {
 
 async function handlePollQrCode() {
   if (!qrCode.value) return;
-  const result = await pollAccountQrCode(qrCode.value.key);
+  const result = await pollAccountQrCode(qrCode.value.key, qrAccountId.value || undefined);
   if (result.code !== 0 || !result.data) {
     qrStatus.value = 'error';
     stopQrPolling();
@@ -1024,6 +1125,7 @@ async function handlePollQrCode() {
     // Cookie 由服务端直接写入账号库，前端只刷新账号列表
     stopQrPolling();
     qrCode.value = null;
+    qrAccountId.value = null;
     await accountsStore.load();
     toast({ text: t('account.qrSuccess'), type: 'success' });
   } else if (['expired', 'error'].includes(result.data.status)) {
@@ -1031,9 +1133,21 @@ async function handlePollQrCode() {
   }
 }
 
+/** 重新登录：B 站走扫码并更新原账号；其他站点切回表单重新粘贴 Cookie */
+async function handleReloginAccount(account: AccountProfile) {
+  if (account.site === 'bilibili') {
+    await handleStartQrLogin(account.id);
+    return;
+  }
+  handleEditAccount(account);
+  await nextTick();
+  document.getElementById('config-panel-accounts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function handleCloseQrLogin() {
   stopQrPolling();
   qrCode.value = null;
+  qrAccountId.value = null;
 }
 
 onUnmounted(() => stopQrPolling());

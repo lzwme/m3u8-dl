@@ -101,6 +101,7 @@ export default {
     requestFailed: '通知请求失败 [{status}] {body}',
     requestTimeout: '通知请求超时',
     responseError: '通知发送失败：{message}',
+    digestTitle: '[m3u8-dl] 每日通知汇总（{count} 条）',
   },
   subscription: {
     urlInvalid: '订阅地址必须是 HTTP/HTTPS URL',
