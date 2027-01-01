@@ -27,6 +27,7 @@ import {
   setWebuiToken,
   setWebuiUrl,
 } from './storage';
+import { ICONS, UI_STYLES } from './styles';
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
 import type { DragOffset, EventCoordinates, LinkData } from './types';
 import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, headersToString, isInIframeMode } from './utils';
@@ -73,34 +74,13 @@ function createShadowHost(): ShadowRoot | null {
   swalContainer.id = 'm3u8-capture-swal-container';
   shadowRoot.appendChild(swalContainer);
 
-  // 添加基础样式重置（确保 Shadow DOM 内的样式不影响外部）
-  const style = document.createElement('style');
-  style.textContent = [
-    ':host { all: initial; font-family: system-ui, -apple-system, sans-serif; font-size: 14px }',
-    '* { box-sizing: border-box; }',
-    '.hidden { display: none !important; }',
-    `#${swalContainer.id},`,
-    `#${swalContainer.id} * { pointer-events: auto !important; }`,
-    // 深色模式：覆盖编译后的浅色 Tailwind 类，避免刺眼
-    `@media (prefers-color-scheme: dark) {
-      #m3u8-capture-panel, #m3u8-capture-toolbar, .m3u8-capture-item { background-color: #1f2937 !important; border-color: #374151 !important; color: #f3f4f6 !important; }
-      #m3u8-capture-panel { border-color: #60a5fa !important; }
-      #m3u8-capture-content { background-color: #111827 !important; }
-      .m3u8-capture-item:hover { background-color: #273449 !important; }
-      .m3u8-capture-title, #m3u8-capture-header { color: #f9fafb !important; }
-      .m3u8-capture-url, #m3u8-capture-empty, #m3u8-capture-empty-hint, #m3u8-capture-batch { color: #9ca3af !important; }
-      #m3u8-capture-search, #m3u8-capture-type-filter, #m3u8-capture-select-all, #swal-test-connection { background-color: #111827 !important; border-color: #4b5563 !important; color: #f3f4f6 !important; }
-      #m3u8-capture-batch-download, #m3u8-capture-batch-delete, .swal2-popup { background-color: #1f2937 !important; color: #f3f4f6 !important; }
-      .swal2-title, .swal2-html-container, .swal2-input, .swal2-textarea, .swal2-select { color: #f3f4f6 !important; }
-      .swal2-input, .swal2-textarea, .swal2-select { background-color: #111827 !important; border-color: #4b5563 !important; }
-      #m3u8-capture-toast { background: #0f172a; color: #f8fafc; border: 1px solid #334155; }
-    }`,
-    '#m3u8-capture-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 8px 16px; border-radius: 8px; background: #1f2937; color: #fff; font-size: 13px; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 1060; box-shadow: 0 4px 12px rgba(0,0,0,.2); }',
-    '#m3u8-capture-toast.show { opacity: 1; }',
-  ].join('\n');
-  shadowRoot.appendChild(style);
   initSwalCSS(shadowRoot!, swalContainer);
   initTailwindCSS(shadowRoot!);
+
+  // 设计系统在 Tailwind 与 SweetAlert2 之后注入，统一覆盖其默认外观
+  const style = document.createElement('style');
+  style.textContent = UI_STYLES;
+  shadowRoot.appendChild(style);
   loadSwal();
 
   const toastEl = document.createElement('div');
@@ -131,25 +111,18 @@ export function createToggleButton(): void {
 
   toggleButton = document.createElement('div');
   toggleButton.id = 'm3u8-capture-toggle-btn';
-  toggleButton.style.cssText =
-    'position: fixed; bottom: 30vh; right: 20px; width: 50px; height: 50px; pointer-events: auto; z-index: 99998; will-change: transform;';
-  toggleButton.className = `fixed bottom-10 right-5 w-[50px] h-[50px] bg-blue-500 rounded-full flex items-center justify-center cursor-move shadow-lg text-2xl transition-all duration-200 hover:scale-110 hover:shadow-xl select-none touch-none ${isPanelVisible ? 'hidden' : 'flex'}`;
+  toggleButton.style.cssText = 'bottom: 30vh; right: 20px; z-index: 99998;';
+  toggleButton.className = `mc-fab ${isPanelVisible ? 'hidden' : ''}`;
   toggleButton.setAttribute('role', 'button');
   toggleButton.setAttribute('tabindex', '0');
   toggleButton.setAttribute('aria-label', t('ui.toggleHint'));
-
-  // 添加图标
-  const icon = document.createElement('span');
-  icon.textContent = '🎬';
-  toggleButton.appendChild(icon);
+  toggleButton.innerHTML = ICONS.brand;
 
   // 创建数量徽章
   toggleButtonBadge = document.createElement('span');
   toggleButtonBadge.id = 'm3u8-capture-toggle-badge';
-  toggleButtonBadge.style.cssText =
-    'position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; background: #ef4444; color: white; border-radius: 9px; font-size: 11px; font-weight: bold; display: flex; align-items: center; justify-content: center; padding: 0 4px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); line-height: 1;';
+  toggleButtonBadge.className = 'mc-fab-badge hidden';
   toggleButtonBadge.textContent = '0';
-  toggleButtonBadge.classList.add('hidden');
   toggleButton.appendChild(toggleButtonBadge);
 
   // 统一的拖动开始处理（支持鼠标和触摸）
@@ -177,7 +150,7 @@ export function createToggleButton(): void {
       toggleButton.style.bottom = 'auto';
     }
 
-    toggleButton.style.cursor = 'move';
+    toggleButton.classList.add('is-dragging');
     toggleButton.style.transition = 'none'; // 拖动时禁用过渡动画
     e.preventDefault();
     e.stopPropagation();
@@ -222,13 +195,18 @@ export function updateToggleButtonBadge(): void {
   if (!toggleButtonBadge || isInIframeMode || !mediaLinks) return;
 
   const count = mediaLinks.size;
+  const text = count > 0 ? (count > 99 ? '99+' : count.toString()) : '';
+  if (text === toggleButtonBadge.textContent && !toggleButtonBadge.classList.contains('hidden')) return;
+  toggleButtonBadge.textContent = text;
+  toggleButtonBadge.classList.toggle('hidden', count === 0);
   if (count > 0) {
-    toggleButtonBadge.textContent = count > 99 ? '99+' : count.toString();
-    toggleButtonBadge.classList.remove('hidden');
-  } else {
-    toggleButtonBadge.classList.add('hidden');
+    toggleButtonBadge.classList.remove('pop');
+    void toggleButtonBadge.offsetWidth;
+    toggleButtonBadge.classList.add('pop');
   }
 }
+
+let panelLeaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** 显示面板 */
 export function showPanel(): void {
@@ -236,7 +214,16 @@ export function showPanel(): void {
 
   isPanelVisible = true;
   setPanelVisible(true);
-  if (panelElement) panelElement.style.display = 'flex';
+  if (panelLeaveTimer) {
+    clearTimeout(panelLeaveTimer);
+    panelLeaveTimer = null;
+  }
+  if (panelElement) {
+    panelElement.style.display = 'flex';
+    panelElement.classList.remove('panel-leave', 'panel-enter');
+    void panelElement.offsetWidth;
+    panelElement.classList.add('panel-enter');
+  }
   if (toggleButton) toggleButton.classList.add('hidden');
 }
 
@@ -245,7 +232,15 @@ export function hidePanel(): void {
   if (isInIframeMode) return;
   isPanelVisible = false;
   setPanelVisible(false);
-  if (panelElement) panelElement.style.display = 'none';
+  if (panelElement) {
+    panelElement.classList.remove('panel-enter');
+    panelElement.classList.add('panel-leave');
+    if (panelLeaveTimer) clearTimeout(panelLeaveTimer);
+    panelLeaveTimer = setTimeout(() => {
+      if (!isPanelVisible && panelElement) panelElement.style.display = 'none';
+      panelLeaveTimer = null;
+    }, 200);
+  }
 
   if (toggleButton) toggleButton.classList.remove('hidden');
   else createToggleButton();
@@ -265,7 +260,6 @@ export function clearList(): void {
       showCancelButton: true,
       confirmButtonText: t('ui.ok'),
       cancelButtonText: t('ui.cancel'),
-      confirmButtonColor: '#3b82f6',
     })
     .then((result: { isConfirmed: boolean }) => {
       if (result.isConfirmed && mediaLinks) {
@@ -301,15 +295,9 @@ function createUI(): HTMLElement | null {
           top: '30vh',
         };
 
-  // 应用 Tailwind 类，同时保留动态位置样式
-  panel.className =
-    'fixed w-[420px] max-w-[90vw] max-h-[85vh] bg-white border-2 border-blue-500 rounded-xl shadow-2xl font-sans flex flex-col';
+  panel.className = isPanelVisible ? 'panel-enter' : '';
   panel.style.cssText = `
           position: fixed;
-          width: 420px;
-          max-width: 90vw;
-          max-height: 85vh;
-          pointer-events: auto;
           z-index: 1059;
           ${defaultStyle.left ? `left: ${defaultStyle.left};` : ''}
           ${defaultStyle.top ? `top: ${defaultStyle.top};` : ''}
@@ -319,46 +307,44 @@ function createUI(): HTMLElement | null {
 
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', t('ui.panelTitle'));
-  const headerBtnClass =
-    'bg-white bg-opacity-20 border-none text-white min-h-[36px] min-w-[36px] px-2 py-2 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation';
 
   panel.innerHTML = `
-          <div id="m3u8-capture-header" class="bg-gradient-to-br from-blue-500 to-blue-600 text-white px-4 py-3 rounded-t-lg flex justify-between items-center gap-2 cursor-move select-none touch-none">
-              <div class="font-semibold text-[15px] flex items-center gap-2 min-w-0">
-                  <span>🎬</span>
-                  <span class="truncate">${t('ui.panelTitle')}</span>
-                  <span id="m3u8-capture-count" aria-live="polite" class="bg-white bg-opacity-25 px-2 py-0.5 rounded-xl text-xs font-medium">0</span>
+          <div id="m3u8-capture-header" class="mc-header">
+              <div class="mc-brand">
+                  <span class="mc-brand-icon">${ICONS.brand}</span>
+                  <span class="mc-brand-title">${t('ui.panelTitle')}</span>
+                  <span id="m3u8-capture-count" class="mc-count" aria-live="polite">0</span>
               </div>
-              <div class="flex gap-1 shrink-0">
-                  <button type="button" id="m3u8-capture-select" class="${headerBtnClass}" title="${t('ui.btnSelect')}" aria-label="${t('ui.btnSelect')}">☑️</button>
-                  <button type="button" id="m3u8-capture-account" class="${headerBtnClass}" title="${t('ui.btnAccount')}" aria-label="${t('ui.btnAccount')}">🔐</button>
-                  <button type="button" id="m3u8-capture-settings" class="${headerBtnClass}" title="${t('ui.btnSettings')}" aria-label="${t('ui.btnSettings')}">⚙️</button>
-                  <button type="button" id="m3u8-capture-toggle" class="${headerBtnClass}" title="${t('ui.btnHide')}" aria-label="${t('ui.btnHide')}">−</button>
-                  <button type="button" id="m3u8-capture-clear" class="${headerBtnClass}" title="${t('ui.btnClear')}" aria-label="${t('ui.btnClear')}">🗑️</button>
+              <div class="mc-header-actions">
+                  <button type="button" id="m3u8-capture-select" class="mc-icon-btn" title="${t('ui.btnSelect')}" aria-label="${t('ui.btnSelect')}">${ICONS.select}</button>
+                  <button type="button" id="m3u8-capture-account" class="mc-icon-btn" title="${t('ui.btnAccount')}" aria-label="${t('ui.btnAccount')}">${ICONS.lock}</button>
+                  <button type="button" id="m3u8-capture-settings" class="mc-icon-btn" title="${t('ui.btnSettings')}" aria-label="${t('ui.btnSettings')}">${ICONS.settings}</button>
+                  <button type="button" id="m3u8-capture-toggle" class="mc-icon-btn" title="${t('ui.btnHide')}" aria-label="${t('ui.btnHide')}">${ICONS.minimize}</button>
+                  <button type="button" id="m3u8-capture-clear" class="mc-icon-btn" title="${t('ui.btnClear')}" aria-label="${t('ui.btnClear')}">${ICONS.trash}</button>
               </div>
           </div>
-          <div id="m3u8-capture-toolbar" class="p-2 bg-white border-b border-gray-200 flex flex-col gap-2">
-              <div class="flex gap-1.5">
-                  <input id="m3u8-capture-search" type="search" aria-label="${t('ui.searchPlaceholder')}" class="flex-1 min-w-0 px-2.5 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="${t('ui.searchPlaceholder')}">
-                  <select id="m3u8-capture-type-filter" aria-label="${t('ui.allTypes')}" class="px-2 py-2 text-xs border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <div id="m3u8-capture-toolbar" class="mc-toolbar">
+              <div class="mc-filter-row">
+                  <input id="m3u8-capture-search" type="search" aria-label="${t('ui.searchPlaceholder')}" class="mc-search" placeholder="${t('ui.searchPlaceholder')}">
+                  <select id="m3u8-capture-type-filter" aria-label="${t('ui.allTypes')}" class="mc-select">
                       <option value="">${t('ui.allTypes')}</option>
                   </select>
               </div>
-              <div id="m3u8-capture-batch" class="hidden items-center justify-between gap-2 text-xs text-gray-600">
+              <div id="m3u8-capture-batch" class="mc-batch-bar hidden">
                   <span id="m3u8-capture-selected-label">${t('ui.selected', { count: 0 })}</span>
-                  <div class="flex gap-1.5">
-                      <button type="button" id="m3u8-capture-select-all" class="px-2 py-1.5 rounded border border-gray-300 bg-gray-50 hover:bg-gray-100 cursor-pointer">${t('ui.selectAll')}</button>
-                      <button type="button" id="m3u8-capture-batch-download" class="px-2 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600 cursor-pointer">${t('ui.batchDownload')}</button>
-                      <button type="button" id="m3u8-capture-batch-delete" class="px-2 py-1.5 rounded bg-gray-500 text-white hover:bg-gray-600 cursor-pointer">${t('ui.deleteSelected')}</button>
+                  <div class="mc-batch-actions">
+                      <button type="button" id="m3u8-capture-select-all" class="mc-chip-btn">${t('ui.selectAll')}</button>
+                      <button type="button" id="m3u8-capture-batch-download" class="mc-chip-btn primary">${t('ui.batchDownload')}</button>
+                      <button type="button" id="m3u8-capture-batch-delete" class="mc-chip-btn danger">${t('ui.deleteSelected')}</button>
                   </div>
               </div>
           </div>
-          <div id="m3u8-capture-content" class="p-3 overflow-y-auto flex-1 bg-gray-50">
-              <div id="m3u8-capture-list" class="flex flex-col gap-2.5"></div>
-              <div id="m3u8-capture-empty" class="text-center text-gray-400 py-10 px-5 hidden">
-                  <div class="text-5xl mb-3">📹</div>
-                  <div id="m3u8-capture-empty-title" class="text-sm">${t('ui.emptyTitle')}</div>
-                  <div id="m3u8-capture-empty-hint" class="text-xs text-gray-400 mt-2">${t('ui.emptyHint')}</div>
+          <div id="m3u8-capture-content" class="mc-content">
+              <div id="m3u8-capture-list" class="mc-list"></div>
+              <div id="m3u8-capture-empty" class="mc-empty hidden">
+                  <div class="mc-empty-icon">${ICONS.empty}</div>
+                  <div id="m3u8-capture-empty-title" class="mc-empty-title">${t('ui.emptyTitle')}</div>
+                  <div id="m3u8-capture-empty-hint" class="mc-empty-hint">${t('ui.emptyHint')}</div>
               </div>
           </div>
       `;
@@ -383,7 +369,7 @@ function createUI(): HTMLElement | null {
     const rect = panel.getBoundingClientRect();
     dragOffset.x = coords.x - rect.left;
     dragOffset.y = coords.y - rect.top;
-    panel.style.cursor = 'move';
+    panel.classList.add('is-dragging');
     e.preventDefault();
     e.stopPropagation();
   };
@@ -453,7 +439,7 @@ function createUI(): HTMLElement | null {
     if (isDragging) {
       isDragging = false;
       if (panelElement) {
-        panelElement.style.cursor = 'default';
+        panelElement.classList.remove('is-dragging');
         // 拖动结束时才落盘，避免 mousemove 每帧同步写扩展存储
         const rect = panelElement.getBoundingClientRect();
         setPanelPosition({ x: rect.left, y: rect.top });
@@ -472,7 +458,7 @@ function createUI(): HTMLElement | null {
       }
 
       if (toggleButton) {
-        toggleButton.style.cursor = 'move';
+        toggleButton.classList.remove('is-dragging');
         // 恢复过渡动画
         toggleButton.style.transition = '';
 
@@ -557,6 +543,7 @@ function createUI(): HTMLElement | null {
     const toggleSelection = () => {
       selectionMode = !selectionMode;
       if (!selectionMode) selectedKeys.clear();
+      selectBtn.classList.toggle('active', selectionMode);
       scheduleRender();
     };
     selectBtn.addEventListener('click', handleButtonClick(toggleSelection));
@@ -629,81 +616,55 @@ export function showSettings(swalRoot = shadowRoot): void {
   const titleReplaceRules = getTitleReplaceRules();
   const autoCloseWebui = getAutoCloseWebui();
   const captureHeaders = getCaptureHeaders();
-  const groupClass = 'border border-gray-200 rounded-lg mb-2.5 overflow-hidden';
-  const summaryClass = 'cursor-pointer px-3 py-2 text-sm font-semibold bg-gray-50 select-none';
-  const bodyClass = 'p-3';
-
   swal
     .fire({
       title: t('settings.title'),
       html: `
               <div class="text-left">
-                  <details open class="${groupClass}">
-                      <summary class="${summaryClass}">${t('settings.groupConnection')}</summary>
-                      <div class="${bodyClass}">
-                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.webuiUrl')}</label>
-                          <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}"
-                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="http://localhost:6600">
-                          <div class="flex items-center gap-2 mb-3">
-                              <button type="button" id="swal-test-connection" class="px-2.5 py-1 text-xs border border-blue-500 text-blue-600 rounded-md hover:bg-blue-50 cursor-pointer">${t('settings.testConnection')}</button>
-                              <span id="swal-connection-result" class="text-xs text-gray-500"></span>
+                  <details open class="mc-details">
+                      <summary>${t('settings.groupConnection')}</summary>
+                      <div class="mc-details-body">
+                          <label class="mc-field-label" for="swal-webui-url">${t('settings.webuiUrl')}</label>
+                          <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}" class="mc-field" placeholder="http://localhost:6600">
+                          <div style="display:flex;align-items:center;gap:8px;margin:8px 0 4px;">
+                              <button type="button" id="swal-test-connection" class="mc-inline-btn">${t('settings.testConnection')}</button>
+                              <span id="swal-connection-result" class="mc-hint"></span>
                           </div>
-                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.webuiToken')}</label>
-                          <input id="swal-webui-token" type="password" value="${escapeHtml(getWebuiToken())}"
-                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="${t('settings.webuiTokenPlaceholder')}">
-                          <p class="text-xs text-gray-500">${t('settings.webuiTokenHint')}</p>
+                          <label class="mc-field-label" for="swal-webui-token">${t('settings.webuiToken')}</label>
+                          <input id="swal-webui-token" type="password" value="${escapeHtml(getWebuiToken())}" class="mc-field" placeholder="${t('settings.webuiTokenPlaceholder')}">
+                          <p class="mc-hint">${t('settings.webuiTokenHint')}</p>
                       </div>
                   </details>
-                  <details class="${groupClass}">
-                      <summary class="${summaryClass}">${t('settings.groupCapture')}</summary>
-                      <div class="${bodyClass}">
-                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.mediaExt')}</label>
-                          <textarea id="swal-media-ext-list" rows="2"
-                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="${t('settings.mediaExtPlaceholder')}">${escapeHtml(mediaExtList.join(', '))}</textarea>
-                          <p class="text-xs text-gray-500 mb-3">${t('settings.mediaExtHint')}</p>
-                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.excludeUrls')}</label>
-                          <textarea id="swal-exclude-urls" rows="2"
-                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="${t('settings.excludePlaceholder')}">${escapeHtml(excludeUrls)}</textarea>
-                          <p class="text-xs text-gray-500 mb-3">${t('settings.excludeHint')}</p>
-                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.titleRules')}</label>
-                          <textarea id="swal-title-replace-rules" rows="2"
-                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              placeholder="${t('settings.titleRulesPlaceholder')}">${escapeHtml(titleReplaceRules)}</textarea>
-                          <p class="text-xs text-gray-500 mb-1">${t('settings.titleRulesHint')}</p>
-                          <p class="text-xs text-gray-500">${t('settings.titlePriority')}</p>
+                  <details class="mc-details">
+                      <summary>${t('settings.groupCapture')}</summary>
+                      <div class="mc-details-body">
+                          <label class="mc-field-label" for="swal-media-ext-list">${t('settings.mediaExt')}</label>
+                          <textarea id="swal-media-ext-list" rows="2" class="mc-field" placeholder="${t('settings.mediaExtPlaceholder')}">${escapeHtml(mediaExtList.join(', '))}</textarea>
+                          <p class="mc-hint">${t('settings.mediaExtHint')}</p>
+                          <label class="mc-field-label" for="swal-exclude-urls">${t('settings.excludeUrls')}</label>
+                          <textarea id="swal-exclude-urls" rows="2" class="mc-field" placeholder="${t('settings.excludePlaceholder')}">${escapeHtml(excludeUrls)}</textarea>
+                          <p class="mc-hint">${t('settings.excludeHint')}</p>
+                          <label class="mc-field-label" for="swal-title-replace-rules">${t('settings.titleRules')}</label>
+                          <textarea id="swal-title-replace-rules" rows="2" class="mc-field" placeholder="${t('settings.titleRulesPlaceholder')}">${escapeHtml(titleReplaceRules)}</textarea>
+                          <p class="mc-hint">${t('settings.titleRulesHint')}</p>
+                          <p class="mc-hint">${t('settings.titlePriority')}</p>
                       </div>
                   </details>
-                  <details open class="${groupClass}">
-                      <summary class="${summaryClass}">${t('settings.groupDownload')}</summary>
-                      <div class="${bodyClass}">
-                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.downloadMode')}</label>
-                          <select id="swal-download-mode" class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <details open class="mc-details">
+                      <summary>${t('settings.groupDownload')}</summary>
+                      <div class="mc-details-body">
+                          <label class="mc-field-label" for="swal-download-mode">${t('settings.downloadMode')}</label>
+                          <select id="swal-download-mode" class="mc-field">
                               <option value="jump" ${getPostDownload() ? '' : 'selected'}>${t('settings.modeJump')}</option>
                               <option value="post" ${getPostDownload() ? 'selected' : ''}>${t('settings.modePost')}</option>
                           </select>
-                          <p class="text-xs text-gray-500 mb-3">${t('settings.modeHint')}</p>
-                          <div class="flex items-center mb-1">
-                              <input id="swal-auto-start" type="checkbox" ${autoStart ? 'checked' : ''}
-                                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                              <label for="swal-auto-start" class="ml-2 text-sm font-medium text-gray-700">${t('settings.autoStart')}</label>
-                          </div>
-                          <p class="text-xs text-gray-500 mb-3">${t('settings.autoStartHint')}</p>
-                          <div class="flex items-center mb-1">
-                              <input id="swal-auto-close-webui" type="checkbox" ${autoCloseWebui ? 'checked' : ''}
-                                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                              <label for="swal-auto-close-webui" class="ml-2 text-sm font-medium text-gray-700">${t('settings.autoClose')}</label>
-                          </div>
-                          <p class="text-xs text-gray-500 mb-3">${t('settings.autoCloseHint')}</p>
-                          <div class="flex items-center mb-1">
-                              <input id="swal-capture-headers" type="checkbox" ${captureHeaders ? 'checked' : ''}
-                                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                              <label for="swal-capture-headers" class="ml-2 text-sm font-medium text-gray-700">${t('settings.captureHeaders')}</label>
-                          </div>
-                          <p class="text-xs text-gray-500">${t('settings.captureHeadersHint')}</p>
+                          <p class="mc-hint">${t('settings.modeHint')}</p>
+                          <label class="mc-check-row"><input id="swal-auto-start" type="checkbox" ${autoStart ? 'checked' : ''}><span>${t('settings.autoStart')}</span></label>
+                          <p class="mc-hint">${t('settings.autoStartHint')}</p>
+                          <label class="mc-check-row"><input id="swal-auto-close-webui" type="checkbox" ${autoCloseWebui ? 'checked' : ''}><span>${t('settings.autoClose')}</span></label>
+                          <p class="mc-hint">${t('settings.autoCloseHint')}</p>
+                          <label class="mc-check-row"><input id="swal-capture-headers" type="checkbox" ${captureHeaders ? 'checked' : ''}><span>${t('settings.captureHeaders')}</span></label>
+                          <p class="mc-hint">${t('settings.captureHeadersHint')}</p>
                       </div>
                   </details>
               </div>
@@ -711,7 +672,6 @@ export function showSettings(swalRoot = shadowRoot): void {
       showCancelButton: true,
       confirmButtonText: t('settings.save'),
       cancelButtonText: t('ui.cancel'),
-      confirmButtonColor: '#3b82f6',
       width: '600px',
       didRender: () => {
         const btn = swalRoot?.getElementById('swal-test-connection');
@@ -728,7 +688,7 @@ export function showSettings(swalRoot = shadowRoot): void {
           btn.textContent = t('settings.retest');
           if (resultEl) {
             resultEl.textContent = result.message;
-            resultEl.className = `text-xs ${result.ok ? 'text-green-600' : 'text-red-600'}`;
+            resultEl.className = `mc-hint ${result.ok ? 'ok' : 'err'}`;
           }
         });
       },
@@ -827,17 +787,16 @@ export async function showAccountImport(): Promise<void> {
   const confirmed = await swal.fire({
     title: t('account.title'),
     html: `
-            <div class="text-left text-sm text-gray-700 space-y-2">
-                <p>${t('account.currentSite', { site: '' })}<b>${site ? `${site.label}（${escapeHtml(site.domain)}）` : t('account.unsupportedSite')}</b></p>
-                <p>${t('account.targetWebui', { url: escapeHtml(getWebuiUrl()) })}</p>
-                <p class="text-xs text-gray-500">${t('account.privacyHint')}</p>
-                <p class="text-xs text-gray-500">${escapeHtml(t('account.httpOnlyHint'))}</p>
+            <div class="text-left">
+                <p class="mc-hint" style="margin-top:0">${t('account.currentSite', { site: '' })}<b style="color:var(--mc-text)">${site ? `${site.label}（${escapeHtml(site.domain)}）` : t('account.unsupportedSite')}</b></p>
+                <p class="mc-hint">${t('account.targetWebui', { url: escapeHtml(getWebuiUrl()) })}</p>
+                <p class="mc-hint">${t('account.privacyHint')}</p>
+                <p class="mc-hint">${escapeHtml(t('account.httpOnlyHint'))}</p>
             </div>
         `,
     showCancelButton: true,
     confirmButtonText: t('account.import'),
     cancelButtonText: t('ui.cancel'),
-    confirmButtonColor: '#3b82f6',
     width: '520px',
     preConfirm: () => importAccountToWebUI(),
   });
@@ -848,8 +807,8 @@ export async function showAccountImport(): Promise<void> {
   await swal.fire({
     icon: value.ok ? 'success' : 'error',
     title: value.ok ? t('account.imported') : t('account.importFailed'),
-    html: `<div class="text-left text-sm">${escapeHtml(value.message)}${
-      value.hint ? `<p class="text-xs text-gray-500 mt-3">${escapeHtml(value.hint)}</p>` : ''
+    html: `<div class="text-left">${escapeHtml(value.message)}${
+      value.hint ? `<p class="mc-hint" style="margin-top:10px">${escapeHtml(value.hint)}</p>` : ''
     }</div>`,
     confirmButtonText: t('ui.gotIt'),
     width: '520px',
@@ -893,7 +852,7 @@ function safeOpenUrl(targetUrl: string): boolean {
     swal.fire({
       icon: 'info',
       title: t('ui.savedCopiedTitle'),
-      html: `${t('ui.savedCopiedText')}<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code><br><br>${t('ui.openManually')}`,
+      html: `${t('ui.savedCopiedText')}<br><br><code class="mc-code">${escapeHtml(targetUrl)}</code><br><br>${t('ui.openManually')}`,
       timer: 4000,
       showConfirmButton: true,
       confirmButtonText: t('ui.ok'),
@@ -910,7 +869,7 @@ function safeOpenUrl(targetUrl: string): boolean {
       swal.fire({
         icon: 'warning',
         title: t('ui.cannotCopyTitle'),
-        html: `${t('ui.cannotCopyText')}<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code>`,
+        html: `${t('ui.cannotCopyText')}<br><br><code class="mc-code">${escapeHtml(targetUrl)}</code>`,
         confirmButtonText: t('ui.ok'),
       });
     });
@@ -945,47 +904,43 @@ function formatBytes(bytes: number): string {
 }
 
 function typeBadgeClass(type: string): string {
-  if (type === 'M3U8' || type === 'M3U') return 'bg-blue-500';
-  if (['MP4', 'MKV', 'AVI', 'MOV', 'WMV', 'FLV', 'WEBM', 'M4V', 'TS'].includes(type)) return 'bg-green-500';
-  if (['MP3', 'M4A', 'AAC', 'FLAC', 'APE', 'WAV', 'OGG', 'WMA'].includes(type)) return 'bg-purple-500';
-  return 'bg-gray-500';
+  if (type === 'M3U8' || type === 'M3U') return 'mc-tag m3u8';
+  if (['MP4', 'MKV', 'AVI', 'MOV', 'WMV', 'FLV', 'WEBM', 'M4V', 'TS'].includes(type)) return 'mc-tag video';
+  if (['MP3', 'M4A', 'AAC', 'FLAC', 'APE', 'WAV', 'OGG', 'WMA'].includes(type)) return 'mc-tag audio';
+  return 'mc-tag';
 }
 
 /** 创建单条列表项 DOM 并绑定事件；仅创建一次，后续只做局部更新 */
 function createMediaItemElement(key: string, item: LinkData): HTMLElement {
   const itemDiv = document.createElement('div');
-  itemDiv.className =
-    'm3u8-capture-item border border-gray-200 rounded-lg p-3 bg-white transition-all duration-200 shadow-sm hover:bg-gray-50 hover:shadow-md';
+  itemDiv.className = 'mc-item enter';
   itemDiv.setAttribute('data-key', key);
   itemDiv.innerHTML = `
-            <div class="flex justify-between items-start gap-2 mb-2">
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 mb-1.5">
-                        <input type="checkbox" class="m3u8-capture-check hidden w-4 h-4 accent-blue-500 shrink-0">
-                        <span class="m3u8-capture-title font-semibold text-[13px] text-gray-900 overflow-hidden text-ellipsis whitespace-nowrap"></span>
-                        <span class="m3u8-capture-type text-white px-2 py-0.5 rounded-xl text-[10px] font-bold"></span>
-                        <span class="m3u8-capture-size text-[10px] text-gray-400"></span>
-                        <button type="button" class="m3u8-capture-remove-btn ml-auto border-none bg-transparent text-gray-400 hover:text-red-500 cursor-pointer text-xs leading-none p-1" title="${t('ui.removeItem')}" aria-label="${t('ui.removeItem')}">✕</button>
-                    </div>
-                    <div class="m3u8-capture-url text-[11px] text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap leading-snug max-w-[320px]"></div>
-                </div>
+            <div class="mc-item-head">
+                <input type="checkbox" class="mc-check hidden">
+                <span class="mc-item-title"></span>
+                <span class="mc-tag"></span>
+                <span class="mc-item-size"></span>
+                <button type="button" class="mc-remove-btn" title="${t('ui.removeItem')}" aria-label="${t('ui.removeItem')}">${ICONS.close}</button>
             </div>
-            <div class="flex gap-2">
-                <button class="m3u8-capture-download-btn flex-1 bg-blue-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-blue-600 hover:-translate-y-0.5">${t('ui.download')}</button>
-                <button class="m3u8-capture-preview-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-green-600">${t('ui.preview')}</button>
-                <button class="m3u8-capture-copy-btn bg-gray-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200 hover:bg-gray-600">${t('ui.copy')}</button>
+            <div class="mc-item-url"></div>
+            <div class="mc-actions">
+                <button class="mc-btn primary m3u8-capture-download-btn">${ICONS.download}<span class="mc-btn-label">${t('ui.download')}</span></button>
+                <button class="mc-btn m3u8-capture-preview-btn">${ICONS.play}<span>${t('ui.preview')}</span></button>
+                <button class="mc-btn m3u8-capture-copy-btn">${ICONS.copy}<span class="mc-copy-label">${t('ui.copy')}</span></button>
             </div>
         `;
+  setTimeout(() => itemDiv.classList.remove('enter'), 320);
   updateMediaItemElement(itemDiv, item);
 
-  itemDiv.querySelector<HTMLInputElement>('.m3u8-capture-check')?.addEventListener('change', e => {
+  itemDiv.querySelector<HTMLInputElement>('.mc-check')?.addEventListener('change', e => {
     const checked = (e.target as HTMLInputElement).checked;
     if (checked) selectedKeys.add(key);
     else selectedKeys.delete(key);
     updateSelectionBar();
   });
 
-  itemDiv.querySelector('.m3u8-capture-remove-btn')?.addEventListener('click', (e: Event) => {
+  itemDiv.querySelector('.mc-remove-btn')?.addEventListener('click', (e: Event) => {
     e.stopPropagation();
     removeMediaLink(key);
   });
@@ -1010,17 +965,16 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
     const current = mediaLinks.get(key);
     if (!current) return;
     const btn = e.currentTarget as HTMLButtonElement;
-    const originalText = btn.textContent;
-    const originalClassName = btn.className;
+    const label = btn.querySelector<HTMLElement>('.mc-copy-label');
+    const originalText = label?.textContent || t('ui.copy');
 
     try {
       await copyToClipboard(current.url);
-      btn.textContent = t('ui.copied');
-      btn.className =
-        'm3u8-capture-copy-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200';
+      if (label) label.textContent = t('ui.copied');
+      btn.classList.add('copied');
       setTimeout(() => {
-        btn.textContent = originalText;
-        btn.className = originalClassName;
+        if (label) label.textContent = originalText;
+        btn.classList.remove('copied');
       }, 2000);
     } catch (_err) {
       const swal = window.Swal;
@@ -1029,7 +983,7 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
         icon: 'error',
         title: t('ui.copyFailed'),
         text: t('ui.copyManually'),
-        html: `<code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(current.url)}</code>`,
+        html: `<code class="mc-code">${escapeHtml(current.url)}</code>`,
         confirmButtonText: t('ui.ok'),
       });
     }
@@ -1042,31 +996,34 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
 function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
   const title = item.title || '';
   const type = item.type.toUpperCase();
-  const titleEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-title');
-  const typeEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-type');
-  const urlEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-url');
+  const titleEl = itemDiv.querySelector<HTMLElement>('.mc-item-title');
+  const typeEl = itemDiv.querySelector<HTMLElement>('.mc-tag');
+  const urlEl = itemDiv.querySelector<HTMLElement>('.mc-item-url');
   if (titleEl) {
     titleEl.textContent = title || t('ui.unnamed');
     titleEl.setAttribute('title', title);
   }
   if (typeEl) {
     typeEl.textContent = type;
-    typeEl.className = `m3u8-capture-type ${typeBadgeClass(type)} text-white px-2 py-0.5 rounded-xl text-[10px] font-bold`;
+    typeEl.className = typeBadgeClass(type);
   }
   if (urlEl) {
     urlEl.textContent = item.url;
     urlEl.setAttribute('title', item.url);
   }
-  const sizeEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-size');
+  const sizeEl = itemDiv.querySelector<HTMLElement>('.mc-item-size');
   if (sizeEl) sizeEl.textContent = formatBytes(item.size || 0);
   const downloadBtn = itemDiv.querySelector<HTMLButtonElement>('.m3u8-capture-download-btn');
   if (downloadBtn) {
     downloadBtn.setAttribute('data-url', encodeURIComponent(item.url));
     downloadBtn.setAttribute('data-title', encodeURIComponent(title));
     downloadBtn.setAttribute('data-headers', headersToString(item.headers, true));
-    downloadBtn.textContent = getPostDownload() ? t('ui.addToQueue') : t('ui.download');
+    const label = downloadBtn.querySelector<HTMLElement>('.mc-btn-label');
+    const text = getPostDownload() ? t('ui.addToQueue') : t('ui.download');
+    if (label) label.textContent = text;
+    else downloadBtn.textContent = text;
   }
-  const check = itemDiv.querySelector<HTMLInputElement>('.m3u8-capture-check');
+  const check = itemDiv.querySelector<HTMLInputElement>('.mc-check');
   if (check) {
     check.classList.toggle('hidden', !selectionMode);
     check.checked = selectedKeys.has(itemDiv.getAttribute('data-key') || '');
@@ -1089,7 +1046,6 @@ function updateSelectionBar(): void {
   const batch = panelElement.querySelector('#m3u8-capture-batch');
   const label = panelElement.querySelector('#m3u8-capture-selected-label');
   batch?.classList.toggle('hidden', !selectionMode);
-  batch?.classList.toggle('flex', selectionMode);
   if (label) label.textContent = t('ui.selected', { count: selectedKeys.size });
 }
 
@@ -1168,23 +1124,22 @@ async function submitByPost(keys: string[]): Promise<void> {
     .slice(0, 8)
     .map(
       ({ entry }) =>
-        `<li class="text-left"><code>${escapeHtml(entry.url)}</code><br><span class="text-red-600">${escapeHtml(entry.error || t('ui.unknownError'))}</span></li>`
+        `<li><code>${escapeHtml(entry.url)}</code><br><span style="color:var(--mc-danger)">${escapeHtml(entry.error || t('ui.unknownError'))}</span></li>`
     )
     .join('');
-  const more = failedEntries.length > 8 ? `${t('ui.moreFailed', { count: failedEntries.length - 8 })}` : '';
+  const more = failedEntries.length > 8 ? `<p class="mc-hint">${t('ui.moreFailed', { count: failedEntries.length - 8 })}</p>` : '';
 
   const result = await swal.fire({
     icon: failedCount ? 'warning' : 'success',
     title: failedCount ? t('ui.partialFailed', { failed: failedCount, total: items.length }) : t('ui.submitted', { count: items.length }),
-    html: `<div class="text-sm space-y-2">
+    html: `<div>
       <p>${escapeHtml(response.message)}</p>
-      ${details ? `<ul class="list-disc pl-5 space-y-1 text-xs max-h-40 overflow-y-auto">${details}</ul>` : ''}
+      ${details ? `<ul style="max-height:10em;overflow-y:auto;padding-left:1.25em;list-style:disc;margin-top:10px;font-size:12px;">${details}</ul>` : ''}
       ${more}
     </div>`,
     confirmButtonText: t('ui.gotIt'),
     showCancelButton: failedCount > 0,
     cancelButtonText: t('ui.retryFailed'),
-    confirmButtonColor: '#3b82f6',
     width: '560px',
   });
 
@@ -1209,7 +1164,13 @@ export function updateUI(): void {
 
   if (!list || !empty || !count) return;
 
-  count.textContent = mediaLinks.size.toString();
+  const nextCount = mediaLinks.size.toString();
+  if (count.textContent !== nextCount) {
+    count.textContent = nextCount;
+    count.classList.remove('pop');
+    void count.offsetWidth;
+    count.classList.add('pop');
+  }
   updateSelectionBar();
 
   // 同步类型筛选选项（不重建 select，避免打断选择）
