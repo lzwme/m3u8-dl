@@ -10,6 +10,7 @@ import {
   getMediaExtList,
   getPanelPosition,
   getPanelVisible,
+  getPostDownload,
   getTitleReplaceRules,
   getWebuiToken,
   getWebuiUrl,
@@ -20,6 +21,7 @@ import {
   setMediaExtList,
   setPanelPosition,
   setPanelVisible,
+  setPostDownload,
   setTitleReplaceRules,
   setWebuiToken,
   setWebuiUrl,
@@ -27,6 +29,7 @@ import {
 import { initSwalCSS, initTailwindCSS, loadSwal } from './swal';
 import type { DragOffset, EventCoordinates, LinkData } from './types';
 import { applyTitleReplaceRules, copyToClipboard, escapeHtml, getEventCoordinates, headersToString, isInIframeMode } from './utils';
+import { postDownloadList } from './webui';
 
 // UI 相关变量
 let shadowHost: HTMLElement | null = null;
@@ -558,6 +561,12 @@ export function showSettings(swalRoot = shadowRoot): void {
                       <label for="swal-capture-headers" class="ml-2 text-sm font-medium text-gray-700">携带请求 header</label>
                   </div>
                   <p class="text-xs text-gray-500">启用后，跳转下载时会携带请求 header。在需要登录、防盗链等场景下，可以提高成功率</p>
+                  <label class="block text-sm font-medium text-gray-700 mb-1 mt-4">下载方式</label>
+                  <select id="swal-download-mode" class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="jump" ${getPostDownload() ? '' : 'selected'}>跳转 WebUI（默认，打开新建下载弹窗）</option>
+                      <option value="post" ${getPostDownload() ? 'selected' : ''}>POST 直传（静默入队，不打开新标签页）</option>
+                  </select>
+                  <p class="text-xs text-gray-500">POST 模式通过脚本直接提交任务并显示结果，支持只重试失败项；登录态由 WebUI 账号库自动注入</p>
               </div>
           `,
       showCancelButton: true,
@@ -574,6 +583,7 @@ export function showSettings(swalRoot = shadowRoot): void {
         const autoStartInput = swalRoot.getElementById('swal-auto-start') as HTMLInputElement;
         const autoCloseWebuiInput = swalRoot.getElementById('swal-auto-close-webui') as HTMLInputElement;
         const captureHeadersInput = swalRoot.getElementById('swal-capture-headers') as HTMLInputElement;
+        const downloadModeInput = swalRoot.getElementById('swal-download-mode') as HTMLSelectElement;
         const tokenInput = swalRoot.getElementById('swal-webui-token') as HTMLInputElement;
         const url = urlInput ? urlInput.value.trim() : '';
         const token = tokenInput ? tokenInput.value.trim() : '';
@@ -583,6 +593,7 @@ export function showSettings(swalRoot = shadowRoot): void {
         const autoStart = autoStartInput ? autoStartInput.checked : false;
         const autoCloseWebui = autoCloseWebuiInput ? autoCloseWebuiInput.checked : false;
         const captureHeaders = captureHeadersInput ? captureHeadersInput.checked : false;
+        const postDownload = downloadModeInput ? downloadModeInput.value === 'post' : false;
 
         const swal = window.Swal;
         if (!url) {
@@ -601,7 +612,7 @@ export function showSettings(swalRoot = shadowRoot): void {
           return false;
         }
 
-        return { url, token, excludeUrls, mediaExtList, titleReplaceRules, autoStart, autoCloseWebui, captureHeaders };
+        return { url, token, excludeUrls, mediaExtList, titleReplaceRules, autoStart, autoCloseWebui, captureHeaders, postDownload };
       },
     })
     .then(result => {
@@ -615,6 +626,7 @@ export function showSettings(swalRoot = shadowRoot): void {
           autoStart: boolean;
           autoCloseWebui: boolean;
           captureHeaders: boolean;
+          postDownload: boolean;
         };
         setWebuiUrl(value.url);
         setWebuiToken(value.token);
@@ -623,6 +635,7 @@ export function showSettings(swalRoot = shadowRoot): void {
         setAutoCloseWebui(value.autoCloseWebui);
         setTitleReplaceRules(value.titleReplaceRules);
         setCaptureHeaders(value.captureHeaders);
+        setPostDownload(value.postDownload);
         const savedExtList = setMediaExtList(value.mediaExtList);
 
         const swal = window.Swal;
@@ -889,12 +902,17 @@ function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
   }
 }
 
-/** 跳转模式下载：默认行为，保留 WebUI 新建下载弹窗流程 */
+/** 下载入口：默认跳转 WebUI；开启 POST 直传模式时静默入队 */
 function handleDownloadClick(keys: string[]): void {
-  const items = keys.map(key => mediaLinks.get(key)).filter(Boolean) as LinkData[];
-  if (items.length !== 1) return;
+  if (!keys.length) return;
+  if (getPostDownload()) {
+    void submitByPost(keys);
+    return;
+  }
+  if (keys.length !== 1) return;
 
-  const item = items[0];
+  const item = mediaLinks.get(keys[0]);
+  if (!item) return;
   const autoStart = getAutoStart() ? '&autoStart=1' : '';
   const autoCloseWebui = autoStart && getAutoCloseWebui() ? '&autoClose=1' : '';
   let downloadUrl = `${getWebuiUrl()}/page/download?from=capture&action=new${autoStart}${autoCloseWebui}&url=${encodeURIComponent(
@@ -911,6 +929,60 @@ function handleDownloadClick(keys: string[]): void {
   }
 
   safeOpenUrl(downloadUrl);
+}
+
+/** POST 直传模式：静默入队并就地展示逐项结果，支持只重试失败项 */
+async function submitByPost(keys: string[]): Promise<void> {
+  const items = keys.map(key => mediaLinks.get(key)).filter(Boolean) as LinkData[];
+  if (!items.length) return;
+
+  const swal = window.Swal;
+  const response = await postDownloadList(items);
+  if (!swal) return;
+
+  const failedEntries = response.results.map((entry, index) => ({ entry, key: keys[index] })).filter(({ entry }) => !entry.ok);
+  const failedKeys = failedEntries.map(({ key }) => key).filter(Boolean);
+  // 网络/鉴权错误没有逐项结果，允许整体重试
+  const retryKeys = response.results.length ? failedKeys : keys;
+  const failedCount = response.results.length ? failedEntries.length : items.length;
+
+  if (!response.ok && !failedKeys.length) {
+    await swal.fire({
+      icon: 'error',
+      title: '提交失败',
+      text: response.message,
+      confirmButtonText: '知道了',
+    });
+    return;
+  }
+
+  const details = failedEntries
+    .slice(0, 8)
+    .map(
+      ({ entry }) =>
+        `<li class="text-left"><code>${escapeHtml(entry.url)}</code><br><span class="text-red-600">${escapeHtml(entry.error || '未知错误')}</span></li>`
+    )
+    .join('');
+  const more = failedEntries.length > 8 ? `<p class="text-xs text-gray-500">另有 ${failedEntries.length - 8} 条失败</p>` : '';
+
+  const result = await swal.fire({
+    icon: failedCount ? 'warning' : 'success',
+    title: failedCount ? `部分提交失败（${failedCount}/${items.length}）` : `已加入下载队列（${items.length}）`,
+    html: `<div class="text-sm space-y-2">
+      <p>${escapeHtml(response.message)}</p>
+      ${details ? `<ul class="list-disc pl-5 space-y-1 text-xs max-h-40 overflow-y-auto">${details}</ul>` : ''}
+      ${more}
+    </div>`,
+    confirmButtonText: '知道了',
+    showCancelButton: failedCount > 0,
+    cancelButtonText: '重试失败项',
+    confirmButtonColor: '#3b82f6',
+    width: '560px',
+  });
+
+  if (failedCount > 0 && result.isDismissed && result.dismiss === swal.DismissReason?.cancel) {
+    await submitByPost(retryKeys);
+  }
 }
 
 /** 增量同步列表 DOM：只对新增/变化的项操作，保留滚动位置与进行中的按钮状态 */

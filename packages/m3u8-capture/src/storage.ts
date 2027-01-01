@@ -7,6 +7,7 @@ import {
   STORAGE_KEY_MEDIA_EXT_LIST,
   STORAGE_KEY_PANEL_POS,
   STORAGE_KEY_PANEL_VISIBLE,
+  STORAGE_KEY_POST_DOWNLOAD,
   STORAGE_KEY_TITLE_REPLACE_RULES,
   STORAGE_KEY_WEBUI_TOKEN,
   STORAGE_KEY_WEBUI_URL,
@@ -140,4 +141,14 @@ export function getCaptureHeaders(): boolean {
 /** 设置是否抓取请求 header */
 export function setCaptureHeaders(capture: boolean): void {
   GM_setValue(STORAGE_KEY_CAPTURE_HEADERS, capture);
+}
+
+/** 是否使用 POST 直传下载（默认 false，保留跳转 WebUI 模式） */
+export function getPostDownload(): boolean {
+  return GM_getValue(STORAGE_KEY_POST_DOWNLOAD, false);
+}
+
+/** 设置下载方式 */
+export function setPostDownload(enabled: boolean): void {
+  GM_setValue(STORAGE_KEY_POST_DOWNLOAD, enabled);
 }

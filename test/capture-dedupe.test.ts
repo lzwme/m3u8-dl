@@ -23,4 +23,28 @@ describe('油猴抓取去重', () => {
     assert.equal(hasMediaLinkChanged(base, { ...base, headers: { referer: 'https://other.com/' } }), true);
     assert.equal(hasMediaLinkChanged(base, { ...base, headers: {} }), true);
   });
+
+  it('POST 提交项不携带 Cookie，仅传非敏感头与文件名', async () => {
+    const { buildSubmitItems } = await import('../packages/m3u8-capture/src/submit-payload.js');
+    const items = buildSubmitItems(
+      [
+        {
+          url: 'https://cdn.example.com/a.m3u8',
+          title: '第 1 集',
+          pageUrl: 'https://example.com/play/1',
+          headers: { Referer: 'https://example.com/', Cookie: 'SESSDATA=secret', 'User-Agent': 'UA' },
+        },
+      ],
+      { captureHeaders: true, referer: 'https://example.com/' }
+    );
+
+    assert.equal(items.length, 1);
+    assert.equal(items[0].filename, '第 1 集');
+    assert.equal(items[0].headers?.includes('SESSDATA'), false);
+    assert.equal(items[0].headers?.includes('Referer: https://example.com/'), true);
+    assert.equal(items[0].headers?.includes('User-Agent: UA'), true);
+
+    const noHeaders = buildSubmitItems([{ url: 'https://cdn.example.com/a.m3u8' }], { captureHeaders: false, referer: '' });
+    assert.equal(noHeaders[0].headers, undefined);
+  });
 });
