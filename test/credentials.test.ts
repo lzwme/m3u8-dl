@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  type CookieEntry,
   getCookieHeaderForUrl,
+  getCookieNames,
   getCookiesForUrl,
   getEarliestExpiry,
-  getCookieNames,
   isSafeHeader,
   mergeHeaderObjects,
   mergeRedactedHeaderText,
   parseCookieText,
   parseHeaderLines,
-  redactHeaderText,
   REDACTED_VALUE,
+  redactHeaderText,
   toNetscapeCookies,
-  type CookieEntry,
 } from '../src/lib/credentials';
 
 const BILI = '.bilibili.com';
@@ -72,10 +72,19 @@ describe('Cookie 作用域匹配', () => {
 
   it('过期、secure 与路径限制生效', () => {
     const matched = getCookiesForUrl(cookies, 'https://www.bilibili.com/video/BV1');
-    assert.deepEqual(matched.map(item => item.name), ['SESSDATA', 'secureOnly', 'scoped']);
+    assert.deepEqual(
+      matched.map(item => item.name),
+      ['SESSDATA', 'secureOnly', 'scoped']
+    );
 
-    assert.deepEqual(getCookiesForUrl(cookies, 'http://www.bilibili.com/').map(item => item.name), ['SESSDATA']);
-    assert.deepEqual(getCookiesForUrl(cookies, 'https://www.bilibili.com/x').map(item => item.name), ['SESSDATA', 'secureOnly']);
+    assert.deepEqual(
+      getCookiesForUrl(cookies, 'http://www.bilibili.com/').map(item => item.name),
+      ['SESSDATA']
+    );
+    assert.deepEqual(
+      getCookiesForUrl(cookies, 'https://www.bilibili.com/x').map(item => item.name),
+      ['SESSDATA', 'secureOnly']
+    );
   });
 
   it('非法 URL 返回空', () => {
@@ -110,12 +119,18 @@ describe('请求头脱敏与合并', () => {
 
   it('占位符或空值保存时保留服务端原值', () => {
     const existing = 'Referer: https://a.com\nCookie: SESSDATA=abc';
-    assert.equal(mergeRedactedHeaderText(`Referer: https://b.com\nCookie: ${REDACTED_VALUE}`, existing), 'Referer: https://b.com\nCookie: SESSDATA=abc');
+    assert.equal(
+      mergeRedactedHeaderText(`Referer: https://b.com\nCookie: ${REDACTED_VALUE}`, existing),
+      'Referer: https://b.com\nCookie: SESSDATA=abc'
+    );
     assert.equal(mergeRedactedHeaderText('Referer: https://b.com\nCookie:', existing), 'Referer: https://b.com\nCookie: SESSDATA=abc');
   });
 
   it('显式删除某行时私密头随之删除', () => {
-    assert.equal(mergeRedactedHeaderText('Referer: https://a.com', 'Referer: https://a.com\nCookie: SESSDATA=abc'), 'Referer: https://a.com');
+    assert.equal(
+      mergeRedactedHeaderText('Referer: https://a.com', 'Referer: https://a.com\nCookie: SESSDATA=abc'),
+      'Referer: https://a.com'
+    );
   });
 
   it('提交新值时覆盖原值', () => {

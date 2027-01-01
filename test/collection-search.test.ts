@@ -14,8 +14,8 @@ import {
   searchCollectionSites,
 } from '../src/lib/collection-search.js';
 import { setLanguage } from '../src/lib/i18n.js';
-import { registerSearchRouters } from '../src/server/routes/search.js';
 import { CredentialsManager } from '../src/server/credentials-manager.js';
+import { registerSearchRouters } from '../src/server/routes/search.js';
 import { SearchApiManager } from '../src/server/search-api-manager.js';
 
 let server: Server;

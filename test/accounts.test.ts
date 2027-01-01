@@ -7,7 +7,7 @@ import express from 'express';
 import { REDACTED_VALUE } from '../src/lib/credentials';
 import { CredentialsManager } from '../src/server/credentials-manager';
 import { registerAccountRouters } from '../src/server/routes/accounts';
-import { sanitizeTaskItem, type CacheItem } from '../src/server/task-store';
+import { type CacheItem, sanitizeTaskItem } from '../src/server/task-store';
 import type { AccountProfile } from '../src/types/contract';
 
 describe('账号库', () => {

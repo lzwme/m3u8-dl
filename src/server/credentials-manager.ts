@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, promises as fsPromises, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { mkdirp } from '@lzwme/fe-utils';
-import { domainMatches, getCookieHeaderForUrl, getCookieNames, getEarliestExpiry, parseCookieText, type CookieEntry } from '../lib/credentials.js';
+import {
+  type CookieEntry,
+  domainMatches,
+  getCookieHeaderForUrl,
+  getCookieNames,
+  getEarliestExpiry,
+  parseCookieText,
+} from '../lib/credentials.js';
 import { getLang, t } from '../lib/i18n.js';
 import { getRetry, logger } from '../lib/utils.js';
 import type { AccountInput, AccountProfile, AccountSite, AccountStatus } from '../types/contract.js';

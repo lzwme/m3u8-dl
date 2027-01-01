@@ -175,11 +175,7 @@ describe('配置脱敏', () => {
     };
 
     // 前端回显的脱敏文本原样提交：安全头更新，私密头保留服务端原值
-    await DLServer.prototype.saveConfig.call(
-      fakeThis as never,
-      { headers: 'Referer: https://b.com\nCookie: ***' } as never,
-      configPath
-    );
+    await DLServer.prototype.saveConfig.call(fakeThis as never, { headers: 'Referer: https://b.com\nCookie: ***' } as never, configPath);
     assert.equal(fakeCfg.dlOptions.headers, 'Referer: https://b.com\nCookie: SESSDATA=abc');
 
     // 显式删除 Cookie 行后，私密头随之删除

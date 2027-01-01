@@ -180,12 +180,7 @@ export async function renameDownload(url: string, newFilename: string): Promise<
  * @param accountId 站点账号 id（可选），用于携带登录态抓取页面
  * @returns M3U8 URLs 数组，格式为 [url, filename] 的元组数组
  */
-export async function getM3u8Urls(
-  url: string,
-  headers?: string,
-  subUrlRegex?: string,
-  accountId?: string
-): Promise<M3u8UrlsResponse> {
+export async function getM3u8Urls(url: string, headers?: string, subUrlRegex?: string, accountId?: string): Promise<M3u8UrlsResponse> {
   return post<Array<[string, string]>>('/api/getM3u8Urls', { url, headers, subUrlRegex, accountId }) as Promise<M3u8UrlsResponse>;
 }
 

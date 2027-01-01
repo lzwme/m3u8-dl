@@ -31,22 +31,18 @@ export interface CookieEntry {
  * 与 mediago 的 `sensitiveDiscoveryHeader` 保持同一思路：只有这些头是「安全」的，
  * 其余（Cookie / Authorization / 自定义 API Key 等）全部按私密处理。
  */
-const SAFE_HEADER_NAMES = new Set([
-  'user-agent',
-  'referer',
-  'origin',
-  'accept',
-  'accept-language',
-  'accept-encoding',
-  'range',
-]);
+const SAFE_HEADER_NAMES = new Set(['user-agent', 'referer', 'origin', 'accept', 'accept-language', 'accept-encoding', 'range']);
 
 /** 私密请求头的脱敏占位值。保存时提交该值（或空值）表示「不修改」 */
 export const REDACTED_VALUE = '***';
 
 /** 判断请求头是否属于可明文回显的安全头 */
 export function isSafeHeader(name: string) {
-  return SAFE_HEADER_NAMES.has(String(name || '').trim().toLowerCase());
+  return SAFE_HEADER_NAMES.has(
+    String(name || '')
+      .trim()
+      .toLowerCase()
+  );
 }
 
 /** 单条请求头。key 保留原始大小写用于展示，比较时统一转小写 */
@@ -180,10 +176,14 @@ function parseNetscapeLine(line: string): CookieEntry | null {
  */
 export function parseCookieText(text: string, defaultDomain: string): CookieEntry[] {
   const entries: CookieEntry[] = [];
-  const normalized = String(text || '').replace(/\r\n/g, '\n').trim();
+  const normalized = String(text || '')
+    .replace(/\r\n/g, '\n')
+    .trim();
   if (!normalized) return entries;
 
-  const domain = String(defaultDomain || '').trim().toLowerCase();
+  const domain = String(defaultDomain || '')
+    .trim()
+    .toLowerCase();
   const lines = normalized.split('\n');
 
   // 存在制表符分隔的 7 列行时按 Netscape 解析，逐行处理可与普通行混排
@@ -238,8 +238,13 @@ export function toNetscapeCookies(cookies: CookieEntry[]) {
 
 /** Cookie 域是否匹配目标主机（含子域） */
 export function domainMatches(host: string, domain: string) {
-  const target = String(host || '').trim().toLowerCase();
-  const source = String(domain || '').trim().toLowerCase().replace(/^\./, '');
+  const target = String(host || '')
+    .trim()
+    .toLowerCase();
+  const source = String(domain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^\./, '');
   if (!target || !source) return false;
   return target === source || target.endsWith(`.${source}`);
 }

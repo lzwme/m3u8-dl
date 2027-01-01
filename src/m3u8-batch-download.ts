@@ -9,8 +9,8 @@
 import { existsSync, promises } from 'node:fs';
 import { basename } from 'node:path';
 import { gray, red } from 'console-log-colors';
-import { applyEpisodeNumbering } from './lib/episode-numbering';
 import { resolveRequestHeaders } from './lib/credentials';
+import { applyEpisodeNumbering } from './lib/episode-numbering';
 import { fileDownload } from './lib/file-download';
 import { formatOptions } from './lib/format-options';
 import { m3u8Download, preDownLoad, workPollPublic } from './lib/m3u8-download';

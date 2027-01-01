@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, promises as fsPromises } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseCookieText, toNetscapeCookies, type CookieEntry } from '../../lib/credentials.js';
+import { type CookieEntry, parseCookieText, toNetscapeCookies } from '../../lib/credentials.js';
 import { getLang, t } from '../../lib/i18n.js';
 import { isSupportFfmpeg } from '../../lib/utils.js';
 import { getManagedYtDlpPath } from '../../lib/ytdlp-manager.js';

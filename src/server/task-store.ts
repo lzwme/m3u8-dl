@@ -43,7 +43,9 @@ export function sanitizeTaskItem(item: CacheItem, { redact = false }: { redact?:
     const options: M3u8DLOptions = { ...rest2 };
     if (redact && options.headers) {
       options.headers =
-        typeof options.headers === 'string' ? redactHeaderText(options.headers) : (redactHeadersObject(options.headers) as M3u8DLOptions['headers']);
+        typeof options.headers === 'string'
+          ? redactHeaderText(options.headers)
+          : (redactHeadersObject(options.headers) as M3u8DLOptions['headers']);
     }
     result[key] = options;
   }

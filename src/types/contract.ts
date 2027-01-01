@@ -616,4 +616,3 @@ export interface AccountInput {
   /** 备注名；留空时取登录昵称或站点名 */
   label?: string;
 }
-
