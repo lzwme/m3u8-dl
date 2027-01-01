@@ -5,6 +5,7 @@
  * 不写入页面存储，也不上传到任何第三方服务。
  */
 import { type CapturedCookie, readSiteCookies } from './cookies';
+import { t } from './i18n';
 import { getWebuiToken, getWebuiUrl } from './storage';
 
 export interface AccountSite {
@@ -16,9 +17,9 @@ export interface AccountSite {
 
 /** 支持导入登录态的站点，与服务端账号库保持一致 */
 export const ACCOUNT_SITES: AccountSite[] = [
-  { site: 'bilibili', domain: 'bilibili.com', label: 'B 站' },
-  { site: 'weibo', domain: 'weibo.com', label: '微博' },
-  { site: 'douyin', domain: 'douyin.com', label: '抖音' },
+  { site: 'bilibili', domain: 'bilibili.com', label: t('account.siteBilibili') },
+  { site: 'weibo', domain: 'weibo.com', label: t('account.siteWeibo') },
+  { site: 'douyin', domain: 'douyin.com', label: t('account.siteDouyin') },
 ];
 
 export interface ImportAccountResult {
@@ -33,9 +34,7 @@ export interface ImportAccountResult {
 }
 
 /** 未读到 HttpOnly Cookie 时的设置指引 */
-export const HTTP_ONLY_HINT =
-  'Tampermonkey：设置 → 高级 → 安全 → 「允许脚本访问 cookies」；' +
-  'Violentmonkey ≥ 2.35.1：扩展设置 → 高级 + 本脚本设置 → 「允许 GM_cookie 访问 HTTP-only cookies」。';
+export const HTTP_ONLY_HINT = t('account.httpOnlyHint');
 
 /** 当前页面属于哪个支持账号导入的站点 */
 export function detectAccountSite(hostname: string = location.hostname): AccountSite | null {
@@ -62,8 +61,8 @@ function postJson(url: string, body: unknown): Promise<JsonResponse> {
       data: JSON.stringify(body),
       timeout: 15000,
       onload: response => resolve({ status: response.status, text: response.responseText || '' }),
-      onerror: () => reject(new Error('无法连接 WebUI，请检查设置中的地址')),
-      ontimeout: () => reject(new Error('WebUI 请求超时')),
+      onerror: () => reject(new Error(t('webui.connectFailed'))),
+      ontimeout: () => reject(new Error(t('webui.timeout'))),
     });
   });
 }
@@ -75,13 +74,13 @@ function postJson(url: string, body: unknown): Promise<JsonResponse> {
  */
 export async function importAccountToWebUI(): Promise<ImportAccountResult> {
   const target = detectAccountSite();
-  if (!target) return { ok: false, message: '当前站点不支持账号导入（仅支持 B 站 / 微博 / 抖音）' };
+  if (!target) return { ok: false, message: t('account.siteUnsupported') };
 
   const { cookies, source, error, httpOnlyCount } = await readSiteCookies(target.domain);
   if (!cookies.length) {
     return {
       ok: false,
-      message: `未读取到 ${target.label} 的 Cookie，请先在浏览器中登录${error ? `（${error}）` : ''}`,
+      message: t('account.noCookie', { site: target.label, error: error ? ` (${error})` : '' }),
       source,
       cookieCount: 0,
       hint: source === 'document' ? HTTP_ONLY_HINT : undefined,
@@ -92,24 +91,30 @@ export async function importAccountToWebUI(): Promise<ImportAccountResult> {
   try {
     response = await postJson(`${getWebuiUrl()}/api/accounts`, { site: target.site, cookies: cookies as CapturedCookie[] });
   } catch (e) {
-    return { ok: false, message: (e as Error)?.message || 'WebUI 请求失败', source, cookieCount: cookies.length, httpOnlyCount };
+    return {
+      ok: false,
+      message: (e as Error)?.message || t('account.webuiRequestFailed'),
+      source,
+      cookieCount: cookies.length,
+      httpOnlyCount,
+    };
   }
 
   let payload: { code?: number; message?: string; data?: { label?: string; status?: string } } = {};
   try {
     payload = JSON.parse(response.text || '{}');
   } catch {
-    return { ok: false, message: `WebUI 返回了无法解析的内容（HTTP ${response.status}）`, source, cookieCount: cookies.length };
+    return { ok: false, message: t('account.badResponse', { status: response.status }), source, cookieCount: cookies.length };
   }
 
   if (response.status === 401) {
-    return { ok: false, message: 'WebUI 需要访问密码，请在设置中填写 token', source, cookieCount: cookies.length, httpOnlyCount };
+    return { ok: false, message: t('account.tokenRequired'), source, cookieCount: cookies.length, httpOnlyCount };
   }
 
   if (payload.code !== 0 || !payload.data) {
     return {
       ok: false,
-      message: payload.message || `导入失败（HTTP ${response.status}）`,
+      message: payload.message || t('account.importFailedWithStatus', { status: response.status }),
       source,
       cookieCount: cookies.length,
       httpOnlyCount,
@@ -119,10 +124,10 @@ export async function importAccountToWebUI(): Promise<ImportAccountResult> {
   const incomplete = source === 'document' || httpOnlyCount === 0;
   return {
     ok: true,
-    message: `已导入账号「${payload.data.label || target.label}」，共 ${cookies.length} 个 Cookie`,
+    message: t('account.importedMessage', { label: payload.data.label || target.label, count: cookies.length }),
     source,
     cookieCount: cookies.length,
     httpOnlyCount,
-    hint: incomplete ? `未包含 HttpOnly Cookie，登录态可能不完整。${HTTP_ONLY_HINT}` : undefined,
+    hint: incomplete ? t('account.incompleteHint', { hint: HTTP_ONLY_HINT }) : undefined,
   };
 }

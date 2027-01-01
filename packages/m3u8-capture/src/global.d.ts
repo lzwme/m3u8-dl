@@ -24,11 +24,14 @@ interface SwalOptions {
   timer?: number;
   showConfirmButton?: boolean;
   preConfirm?: () => unknown | false;
+  didRender?: () => void;
   target?: HTMLElement;
 }
 
 interface SwalResult {
   isConfirmed: boolean;
+  isDismissed?: boolean;
+  dismiss?: string;
   value?: unknown;
 }
 
@@ -37,6 +40,7 @@ interface SwalStatic {
   fire(title: string, text?: string, icon?: SwalOptions['icon']): Promise<SwalResult>;
   mixin(options: SwalOptions): SwalStatic;
   showValidationMessage(message: string): void;
+  DismissReason?: { cancel: string };
 }
 
 declare global {

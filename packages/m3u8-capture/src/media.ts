@@ -57,6 +57,14 @@ export function addMediaLink(url: string, title = '', headers: Record<string, st
   upsertMediaLink(normalizedUrl, linkData);
 }
 
+/** 由 PerformanceResourceTiming 补充资源大小；仅在变化时触发局部更新 */
+export function updateMediaLinkSize(normalizedUrl: string, size: number): void {
+  const item = mediaLinks.get(normalizedUrl);
+  if (!item || !size || item.size === size) return;
+  item.size = size;
+  upsertMediaLink(normalizedUrl, item);
+}
+
 /** 删除单条媒体链接 */
 export function removeMediaLink(normalizedUrl: string): boolean {
   if (!mediaLinks.delete(normalizedUrl)) return false;

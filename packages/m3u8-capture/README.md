@@ -45,7 +45,10 @@ pnpm build:capture
 - 脚本在 `document-start` 注入，尽早拦截 XHR / fetch 请求，并用 PerformanceObserver 补扫资源条目。
 - 相对路径的媒体地址按当前页面地址解析为绝对 URL 后再收集去重。
 - 在 iframe 中抓取的链接会通过 `postMessage` 发送给顶层窗口统一展示。
-- 下载跳转地址兼容 WebUI 的 `/page/download?from=capture&action=new` 参数格式，headers 通过 URL hash 传递。
+- 下载方式可在设置中切换：**跳转 WebUI**（默认，打开新建下载弹窗）或 **POST 直传**（`GM_xmlhttpRequest` 静默提交 `/api/download`，展示逐项结果与失败重试）。
+- 两种方式都**不把 Cookie 放进 URL**：Cookie 由 WebUI 账号库按站点域注入；跳转模式仅通过 URL hash 传递 Referer 等非敏感头。
+- 面板支持关键词搜索、按类型筛选、多选批量下载/删除、单条移除；列表增量渲染，重复扫描不会重排或打断点击。
+- 界面跟随浏览器语言（中文 / English）与系统深色模式；设置页提供「测试连接」校验 WebUI 地址与访问密码。
 
 ## 导入登录态到账号库
 

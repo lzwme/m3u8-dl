@@ -1,6 +1,6 @@
-import { addMediaLink, isMediaUrl } from './media';
+import { addMediaLink, isMediaUrl, updateMediaLinkSize } from './media';
 import { getMediaExtList } from './storage';
-import { toAbsoluteUrl } from './utils';
+import { normalizeUrl, toAbsoluteUrl } from './utils';
 
 /** 过滤不必要的 headers */
 function filterHeaders(headers: Record<string, string> | Headers): Record<string, string> {
@@ -137,22 +137,25 @@ export function initHooks(): void {
 export function observeNetworkRequests(): void {
   if (typeof PerformanceObserver === 'undefined') return;
 
-  // Performance API 无法获取请求 headers，只记录 URL
-  const handleResourceUrl = (name: string) => {
-    const url = toAbsoluteUrl(name);
-    if (url && isMediaUrl(url)) addMediaLink(url);
+  // Performance API 无法获取请求 headers，但可补充资源大小
+  const handleResource = (entry: PerformanceResourceTiming) => {
+    const url = toAbsoluteUrl(entry.name);
+    if (!url || !isMediaUrl(url)) return;
+    addMediaLink(url);
+    const size = entry.encodedBodySize || entry.transferSize;
+    if (size > 0) updateMediaLinkSize(normalizeUrl(url), size);
   };
 
   // 先补扫脚本注入前已加载完成的资源（document-start 下通常为空，作为兜底）
   try {
-    performance.getEntriesByType('resource').forEach(entry => handleResourceUrl(entry.name));
+    performance.getEntriesByType('resource').forEach(entry => handleResource(entry as PerformanceResourceTiming));
   } catch (_e) {
     // ignore
   }
 
   const observer = new PerformanceObserver(list => {
     for (const entry of list.getEntries()) {
-      handleResourceUrl(entry.name);
+      handleResource(entry as PerformanceResourceTiming);
     }
   });
 

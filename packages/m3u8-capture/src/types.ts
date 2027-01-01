@@ -5,6 +5,8 @@ export interface MediaLink {
   type: string;
   pageUrl: string;
   timestamp: number;
+  /** 资源大小（字节），由 PerformanceResourceTiming 补充 */
+  size?: number;
   headers?: Record<string, string>;
 }
 

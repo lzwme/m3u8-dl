@@ -1,6 +1,7 @@
 /// <reference path="./global.d.ts" />
 
-import { detectAccountSite, HTTP_ONLY_HINT, type ImportAccountResult, importAccountToWebUI } from './account';
+import { detectAccountSite, type ImportAccountResult, importAccountToWebUI } from './account';
+import { t } from './i18n';
 import { getMediaTitle, mediaLinks, removeMediaLink } from './media';
 import {
   getAutoCloseWebui,
@@ -80,13 +81,45 @@ function createShadowHost(): ShadowRoot | null {
     '.hidden { display: none !important; }',
     `#${swalContainer.id},`,
     `#${swalContainer.id} * { pointer-events: auto !important; }`,
+    // 深色模式：覆盖编译后的浅色 Tailwind 类，避免刺眼
+    `@media (prefers-color-scheme: dark) {
+      #m3u8-capture-panel, #m3u8-capture-toolbar, .m3u8-capture-item { background-color: #1f2937 !important; border-color: #374151 !important; color: #f3f4f6 !important; }
+      #m3u8-capture-panel { border-color: #60a5fa !important; }
+      #m3u8-capture-content { background-color: #111827 !important; }
+      .m3u8-capture-item:hover { background-color: #273449 !important; }
+      .m3u8-capture-title, #m3u8-capture-header { color: #f9fafb !important; }
+      .m3u8-capture-url, #m3u8-capture-empty, #m3u8-capture-empty-hint, #m3u8-capture-batch { color: #9ca3af !important; }
+      #m3u8-capture-search, #m3u8-capture-type-filter, #m3u8-capture-select-all, #swal-test-connection { background-color: #111827 !important; border-color: #4b5563 !important; color: #f3f4f6 !important; }
+      #m3u8-capture-batch-download, #m3u8-capture-batch-delete, .swal2-popup { background-color: #1f2937 !important; color: #f3f4f6 !important; }
+      .swal2-title, .swal2-html-container, .swal2-input, .swal2-textarea, .swal2-select { color: #f3f4f6 !important; }
+      .swal2-input, .swal2-textarea, .swal2-select { background-color: #111827 !important; border-color: #4b5563 !important; }
+      #m3u8-capture-toast { background: #0f172a; color: #f8fafc; border: 1px solid #334155; }
+    }`,
+    '#m3u8-capture-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 8px 16px; border-radius: 8px; background: #1f2937; color: #fff; font-size: 13px; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 1060; box-shadow: 0 4px 12px rgba(0,0,0,.2); }',
+    '#m3u8-capture-toast.show { opacity: 1; }',
   ].join('\n');
   shadowRoot.appendChild(style);
   initSwalCSS(shadowRoot!, swalContainer);
   initTailwindCSS(shadowRoot!);
   loadSwal();
 
+  const toastEl = document.createElement('div');
+  toastEl.id = 'm3u8-capture-toast';
+  toastEl.setAttribute('role', 'status');
+  shadowRoot.appendChild(toastEl);
+
   return shadowRoot;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+/** 轻量提示，替代保存后的长时弹窗 */
+function showToast(message: string): void {
+  const el = shadowRoot?.getElementById('m3u8-capture-toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
 /** 创建圆形切换按钮（隐藏时显示） */
@@ -101,6 +134,9 @@ export function createToggleButton(): void {
   toggleButton.style.cssText =
     'position: fixed; bottom: 30vh; right: 20px; width: 50px; height: 50px; pointer-events: auto; z-index: 99998; will-change: transform;';
   toggleButton.className = `fixed bottom-10 right-5 w-[50px] h-[50px] bg-blue-500 rounded-full flex items-center justify-center cursor-move shadow-lg text-2xl transition-all duration-200 hover:scale-110 hover:shadow-xl select-none touch-none ${isPanelVisible ? 'hidden' : 'flex'}`;
+  toggleButton.setAttribute('role', 'button');
+  toggleButton.setAttribute('tabindex', '0');
+  toggleButton.setAttribute('aria-label', t('ui.toggleHint'));
 
   // 添加图标
   const icon = document.createElement('span');
@@ -154,6 +190,12 @@ export function createToggleButton(): void {
   // 点击事件（桌面端）
   toggleButton.addEventListener('click', () => {
     if (!toggleButtonHasMoved) showPanel();
+  });
+  toggleButton.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      showPanel();
+    }
   });
   // 触摸结束事件（移动端点击处理）
   toggleButton.addEventListener(
@@ -217,12 +259,12 @@ export function clearList(): void {
 
   swal
     .fire({
-      title: '确认清空',
-      text: '确定要清空所有媒体链接吗？',
+      title: t('ui.clearTitle'),
+      text: t('ui.clearText'),
       icon: 'warning',
       showCancelButton: true,
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
+      confirmButtonText: t('ui.ok'),
+      cancelButtonText: t('ui.cancel'),
       confirmButtonColor: '#3b82f6',
     })
     .then((result: { isConfirmed: boolean }) => {
@@ -275,34 +317,39 @@ function createUI(): HTMLElement | null {
           display: ${isPanelVisible ? 'flex' : 'none'};
       `;
 
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', t('ui.panelTitle'));
+  const headerBtnClass =
+    'bg-white bg-opacity-20 border-none text-white min-h-[36px] min-w-[36px] px-2 py-2 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation';
+
   panel.innerHTML = `
-          <div id="m3u8-capture-header" class="bg-gradient-to-br from-blue-500 to-blue-600 text-white px-4 py-3.5 rounded-t-lg flex justify-between items-center cursor-move select-none touch-none">
-              <div class="font-semibold text-[15px] flex items-center gap-2">
+          <div id="m3u8-capture-header" class="bg-gradient-to-br from-blue-500 to-blue-600 text-white px-4 py-3 rounded-t-lg flex justify-between items-center gap-2 cursor-move select-none touch-none">
+              <div class="font-semibold text-[15px] flex items-center gap-2 min-w-0">
                   <span>🎬</span>
-                  <span>媒体链接抓取器</span>
-                  <span id="m3u8-capture-count" class="bg-white bg-opacity-25 px-2 py-0.5 rounded-xl text-xs font-medium">0</span>
+                  <span class="truncate">${t('ui.panelTitle')}</span>
+                  <span id="m3u8-capture-count" aria-live="polite" class="bg-white bg-opacity-25 px-2 py-0.5 rounded-xl text-xs font-medium">0</span>
               </div>
-              <div class="flex gap-1.5">
-                  <button id="m3u8-capture-select" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="多选模式">☑️</button>
-                  <button id="m3u8-capture-account" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="导入登录态到 WebUI">🔐</button>
-                  <button id="m3u8-capture-settings" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="设置">⚙️</button>
-                  <button id="m3u8-capture-toggle" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="隐藏">−</button>
-                  <button id="m3u8-capture-clear" class="bg-white bg-opacity-20 border-none text-white px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors duration-200 hover:bg-opacity-30 active:bg-opacity-40 touch-manipulation" title="清空">🗑️</button>
+              <div class="flex gap-1 shrink-0">
+                  <button type="button" id="m3u8-capture-select" class="${headerBtnClass}" title="${t('ui.btnSelect')}" aria-label="${t('ui.btnSelect')}">☑️</button>
+                  <button type="button" id="m3u8-capture-account" class="${headerBtnClass}" title="${t('ui.btnAccount')}" aria-label="${t('ui.btnAccount')}">🔐</button>
+                  <button type="button" id="m3u8-capture-settings" class="${headerBtnClass}" title="${t('ui.btnSettings')}" aria-label="${t('ui.btnSettings')}">⚙️</button>
+                  <button type="button" id="m3u8-capture-toggle" class="${headerBtnClass}" title="${t('ui.btnHide')}" aria-label="${t('ui.btnHide')}">−</button>
+                  <button type="button" id="m3u8-capture-clear" class="${headerBtnClass}" title="${t('ui.btnClear')}" aria-label="${t('ui.btnClear')}">🗑️</button>
               </div>
           </div>
           <div id="m3u8-capture-toolbar" class="p-2 bg-white border-b border-gray-200 flex flex-col gap-2">
               <div class="flex gap-1.5">
-                  <input id="m3u8-capture-search" type="search" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="搜索标题或链接...">
-                  <select id="m3u8-capture-type-filter" class="px-2 py-1.5 text-xs border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="">全部类型</option>
+                  <input id="m3u8-capture-search" type="search" aria-label="${t('ui.searchPlaceholder')}" class="flex-1 min-w-0 px-2.5 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="${t('ui.searchPlaceholder')}">
+                  <select id="m3u8-capture-type-filter" aria-label="${t('ui.allTypes')}" class="px-2 py-2 text-xs border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="">${t('ui.allTypes')}</option>
                   </select>
               </div>
               <div id="m3u8-capture-batch" class="hidden items-center justify-between gap-2 text-xs text-gray-600">
-                  <span>已选 <b id="m3u8-capture-selected-count">0</b> 项</span>
+                  <span id="m3u8-capture-selected-label">${t('ui.selected', { count: 0 })}</span>
                   <div class="flex gap-1.5">
-                      <button id="m3u8-capture-select-all" class="px-2 py-1 rounded border border-gray-300 bg-gray-50 hover:bg-gray-100 cursor-pointer">全选</button>
-                      <button id="m3u8-capture-batch-download" class="px-2 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 cursor-pointer">批量下载</button>
-                      <button id="m3u8-capture-batch-delete" class="px-2 py-1 rounded bg-gray-500 text-white hover:bg-gray-600 cursor-pointer">删除</button>
+                      <button type="button" id="m3u8-capture-select-all" class="px-2 py-1.5 rounded border border-gray-300 bg-gray-50 hover:bg-gray-100 cursor-pointer">${t('ui.selectAll')}</button>
+                      <button type="button" id="m3u8-capture-batch-download" class="px-2 py-1.5 rounded bg-blue-500 text-white hover:bg-blue-600 cursor-pointer">${t('ui.batchDownload')}</button>
+                      <button type="button" id="m3u8-capture-batch-delete" class="px-2 py-1.5 rounded bg-gray-500 text-white hover:bg-gray-600 cursor-pointer">${t('ui.deleteSelected')}</button>
                   </div>
               </div>
           </div>
@@ -310,8 +357,8 @@ function createUI(): HTMLElement | null {
               <div id="m3u8-capture-list" class="flex flex-col gap-2.5"></div>
               <div id="m3u8-capture-empty" class="text-center text-gray-400 py-10 px-5 hidden">
                   <div class="text-5xl mb-3">📹</div>
-                  <div id="m3u8-capture-empty-title" class="text-sm">暂无媒体链接</div>
-                  <div id="m3u8-capture-empty-hint" class="text-xs text-gray-400 mt-2">浏览网页时会自动抓取；若未抓到，请检查媒体扩展名、排除规则或等待页面加载完成</div>
+                  <div id="m3u8-capture-empty-title" class="text-sm">${t('ui.emptyTitle')}</div>
+                  <div id="m3u8-capture-empty-hint" class="text-xs text-gray-400 mt-2">${t('ui.emptyHint')}</div>
               </div>
           </div>
       `;
@@ -582,70 +629,88 @@ export function showSettings(swalRoot = shadowRoot): void {
   const titleReplaceRules = getTitleReplaceRules();
   const autoCloseWebui = getAutoCloseWebui();
   const captureHeaders = getCaptureHeaders();
+  const groupClass = 'border border-gray-200 rounded-lg mb-2.5 overflow-hidden';
+  const summaryClass = 'cursor-pointer px-3 py-2 text-sm font-semibold bg-gray-50 select-none';
+  const bodyClass = 'p-3';
 
   swal
     .fire({
-      title: '设置',
+      title: t('settings.title'),
       html: `
               <div class="text-left">
-                  <label class="block text-sm font-medium text-gray-700 mb-1">WebUI 地址</label>
-                  <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}"
-                      class="w-full p-2.5 border border-gray-300 rounded-md mb-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="http://localhost:6600">
-                  <div class="flex items-center gap-2 mb-4">
-                      <button type="button" id="swal-test-connection" class="px-2.5 py-1 text-xs border border-blue-500 text-blue-600 rounded-md hover:bg-blue-50 cursor-pointer">测试连接</button>
-                      <span id="swal-connection-result" class="text-xs text-gray-500"></span>
-                  </div>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">WebUI 访问密码（可选）</label>
-                  <input id="swal-webui-token" type="password" value="${escapeHtml(getWebuiToken())}"
-                      class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="对应 m3u8dl server -t <token>">
-                  <p class="text-xs text-gray-500 mb-4">仅在 WebUI 设置了访问密码时需要；仅保存在脚本自身存储中</p>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">媒体扩展名（每行一个，用逗号或换行分隔）</label>
-                  <textarea id="swal-media-ext-list" rows="2"
-                      class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="例如：m3u8, mp4, mkv, avi, mov, wmv, flv, webm, m4v, ts, m3u, m4a, aac, flac, ape, mp3, wav, ogg, wma">${escapeHtml(mediaExtList.join(', '))}</textarea>
-                  <p class="text-xs text-gray-500 mb-4">支持的媒体文件扩展名，将用于识别和抓取媒体链接</p>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">排除网址规则（每行一个，支持正则表达式，以 / 开头和结尾）</label>
-                  <textarea id="swal-exclude-urls" rows="2"
-                      class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="例如：&#10;localhost:6600&#10;/example.com/&#10;127.0.0.1">${escapeHtml(excludeUrls)}</textarea>
-                  <p class="text-xs text-gray-500 mb-4">匹配的网址将不展示面板且不抓取媒体链接</p>
-                  <label class="block text-sm font-medium text-gray-700 mb-1">标题内容替换规则（支持正则，多个规则以逗号分割）</label>
-                  <textarea id="swal-title-replace-rules" rows="2"
-                      class="w-full p-2.5 border border-gray-300 rounded-md mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="例如：/\\[.*?\\]//g, /第.*?话//g">${escapeHtml(titleReplaceRules)}</textarea>
-                  <p class="text-xs text-gray-500 mb-4">在获取标题后，将根据这些规则进行替换。支持正则表达式，格式：/pattern/flags 或 plain-text</p>
-                  <p class="text-xs text-gray-500 mb-4">标题来源优先级：书名号《作品名》 &gt; 页面 h1 / og:title &gt; 页面标题（自动去掉站点名后缀），并自动补齐「第N集」等剧集信息</p>
-                  <div class="flex items-center mb-4">
-                      <input id="swal-auto-start" type="checkbox" ${autoStart ? 'checked' : ''}
-                          class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                      <label for="swal-auto-start" class="ml-2 text-sm font-medium text-gray-700">自动开始下载</label>
-                  </div>
-                  <p class="text-xs text-gray-500 mb-4">启用后，跳转到下载页面时将自动触发开始下载（延迟1秒）</p>
-                  <div class="flex items-center mb-4">
-                      <input id="swal-auto-close-webui" type="checkbox" ${autoCloseWebui ? 'checked' : ''}
-                          class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                      <label for="swal-auto-close-webui" class="ml-2 text-sm font-medium text-gray-700">开始下载后自动关闭WebUI页面</label>
-                  </div>
-                  <p class="text-xs text-gray-500 mb-4">仅当"自动开始下载"开启时有效，开始下载后将自动关闭打开的WebUI页面</p>
-                  <div class="flex items-center mb-4">
-                      <input id="swal-capture-headers" type="checkbox" ${captureHeaders ? 'checked' : ''}
-                          class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                      <label for="swal-capture-headers" class="ml-2 text-sm font-medium text-gray-700">携带请求 header</label>
-                  </div>
-                  <p class="text-xs text-gray-500">启用后，跳转下载时会携带请求 header。在需要登录、防盗链等场景下，可以提高成功率</p>
-                  <label class="block text-sm font-medium text-gray-700 mb-1 mt-4">下载方式</label>
-                  <select id="swal-download-mode" class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                      <option value="jump" ${getPostDownload() ? '' : 'selected'}>跳转 WebUI（默认，打开新建下载弹窗）</option>
-                      <option value="post" ${getPostDownload() ? 'selected' : ''}>POST 直传（静默入队，不打开新标签页）</option>
-                  </select>
-                  <p class="text-xs text-gray-500">POST 模式通过脚本直接提交任务并显示结果，支持只重试失败项；登录态由 WebUI 账号库自动注入</p>
+                  <details open class="${groupClass}">
+                      <summary class="${summaryClass}">${t('settings.groupConnection')}</summary>
+                      <div class="${bodyClass}">
+                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.webuiUrl')}</label>
+                          <input id="swal-webui-url" type="text" value="${escapeHtml(getWebuiUrl())}"
+                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="http://localhost:6600">
+                          <div class="flex items-center gap-2 mb-3">
+                              <button type="button" id="swal-test-connection" class="px-2.5 py-1 text-xs border border-blue-500 text-blue-600 rounded-md hover:bg-blue-50 cursor-pointer">${t('settings.testConnection')}</button>
+                              <span id="swal-connection-result" class="text-xs text-gray-500"></span>
+                          </div>
+                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.webuiToken')}</label>
+                          <input id="swal-webui-token" type="password" value="${escapeHtml(getWebuiToken())}"
+                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="${t('settings.webuiTokenPlaceholder')}">
+                          <p class="text-xs text-gray-500">${t('settings.webuiTokenHint')}</p>
+                      </div>
+                  </details>
+                  <details class="${groupClass}">
+                      <summary class="${summaryClass}">${t('settings.groupCapture')}</summary>
+                      <div class="${bodyClass}">
+                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.mediaExt')}</label>
+                          <textarea id="swal-media-ext-list" rows="2"
+                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="${t('settings.mediaExtPlaceholder')}">${escapeHtml(mediaExtList.join(', '))}</textarea>
+                          <p class="text-xs text-gray-500 mb-3">${t('settings.mediaExtHint')}</p>
+                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.excludeUrls')}</label>
+                          <textarea id="swal-exclude-urls" rows="2"
+                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="${t('settings.excludePlaceholder')}">${escapeHtml(excludeUrls)}</textarea>
+                          <p class="text-xs text-gray-500 mb-3">${t('settings.excludeHint')}</p>
+                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.titleRules')}</label>
+                          <textarea id="swal-title-replace-rules" rows="2"
+                              class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              placeholder="${t('settings.titleRulesPlaceholder')}">${escapeHtml(titleReplaceRules)}</textarea>
+                          <p class="text-xs text-gray-500 mb-1">${t('settings.titleRulesHint')}</p>
+                          <p class="text-xs text-gray-500">${t('settings.titlePriority')}</p>
+                      </div>
+                  </details>
+                  <details open class="${groupClass}">
+                      <summary class="${summaryClass}">${t('settings.groupDownload')}</summary>
+                      <div class="${bodyClass}">
+                          <label class="block text-sm font-medium text-gray-700 mb-1">${t('settings.downloadMode')}</label>
+                          <select id="swal-download-mode" class="w-full p-2.5 border border-gray-300 rounded-md mb-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                              <option value="jump" ${getPostDownload() ? '' : 'selected'}>${t('settings.modeJump')}</option>
+                              <option value="post" ${getPostDownload() ? 'selected' : ''}>${t('settings.modePost')}</option>
+                          </select>
+                          <p class="text-xs text-gray-500 mb-3">${t('settings.modeHint')}</p>
+                          <div class="flex items-center mb-1">
+                              <input id="swal-auto-start" type="checkbox" ${autoStart ? 'checked' : ''}
+                                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                              <label for="swal-auto-start" class="ml-2 text-sm font-medium text-gray-700">${t('settings.autoStart')}</label>
+                          </div>
+                          <p class="text-xs text-gray-500 mb-3">${t('settings.autoStartHint')}</p>
+                          <div class="flex items-center mb-1">
+                              <input id="swal-auto-close-webui" type="checkbox" ${autoCloseWebui ? 'checked' : ''}
+                                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                              <label for="swal-auto-close-webui" class="ml-2 text-sm font-medium text-gray-700">${t('settings.autoClose')}</label>
+                          </div>
+                          <p class="text-xs text-gray-500 mb-3">${t('settings.autoCloseHint')}</p>
+                          <div class="flex items-center mb-1">
+                              <input id="swal-capture-headers" type="checkbox" ${captureHeaders ? 'checked' : ''}
+                                  class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                              <label for="swal-capture-headers" class="ml-2 text-sm font-medium text-gray-700">${t('settings.captureHeaders')}</label>
+                          </div>
+                          <p class="text-xs text-gray-500">${t('settings.captureHeadersHint')}</p>
+                      </div>
+                  </details>
               </div>
           `,
       showCancelButton: true,
-      confirmButtonText: '保存',
-      cancelButtonText: '取消',
+      confirmButtonText: t('settings.save'),
+      cancelButtonText: t('ui.cancel'),
       confirmButtonColor: '#3b82f6',
       width: '600px',
       didRender: () => {
@@ -658,9 +723,9 @@ export function showSettings(swalRoot = shadowRoot): void {
           const resultEl = swalRoot?.getElementById('swal-connection-result');
           if (urlInput?.value.trim()) setWebuiUrl(urlInput.value.trim());
           if (tokenInput) setWebuiToken(tokenInput.value.trim());
-          btn.textContent = '检测中...';
+          btn.textContent = t('settings.testing');
           const result = await checkWebuiConnection();
-          btn.textContent = '重新测试';
+          btn.textContent = t('settings.retest');
           if (resultEl) {
             resultEl.textContent = result.message;
             resultEl.className = `text-xs ${result.ok ? 'text-green-600' : 'text-red-600'}`;
@@ -669,39 +734,30 @@ export function showSettings(swalRoot = shadowRoot): void {
       },
       preConfirm: () => {
         if (!swalRoot) return false;
-        const urlInput = swalRoot.getElementById('swal-webui-url') as HTMLInputElement;
-        const excludeInput = swalRoot.getElementById('swal-exclude-urls') as HTMLTextAreaElement;
-        const mediaExtInput = swalRoot.getElementById('swal-media-ext-list') as HTMLTextAreaElement;
-        const titleReplaceInput = swalRoot.getElementById('swal-title-replace-rules') as HTMLTextAreaElement;
-        const autoStartInput = swalRoot.getElementById('swal-auto-start') as HTMLInputElement;
-        const autoCloseWebuiInput = swalRoot.getElementById('swal-auto-close-webui') as HTMLInputElement;
-        const captureHeadersInput = swalRoot.getElementById('swal-capture-headers') as HTMLInputElement;
-        const downloadModeInput = swalRoot.getElementById('swal-download-mode') as HTMLSelectElement;
-        const tokenInput = swalRoot.getElementById('swal-webui-token') as HTMLInputElement;
-        const url = urlInput ? urlInput.value.trim() : '';
-        const token = tokenInput ? tokenInput.value.trim() : '';
-        const excludeUrls = excludeInput ? excludeInput.value.trim() : '';
-        const mediaExtText = mediaExtInput ? mediaExtInput.value.trim() : '';
-        const titleReplaceRules = titleReplaceInput ? titleReplaceInput.value.trim() : '';
-        const autoStart = autoStartInput ? autoStartInput.checked : false;
-        const autoCloseWebui = autoCloseWebuiInput ? autoCloseWebuiInput.checked : false;
-        const captureHeaders = captureHeadersInput ? captureHeadersInput.checked : false;
-        const postDownload = downloadModeInput ? downloadModeInput.value === 'post' : false;
+        const getVal = <T extends HTMLElement>(id: string) => swalRoot.getElementById(id) as T | null;
+        const url = getVal<HTMLInputElement>('swal-webui-url')?.value.trim() || '';
+        const token = getVal<HTMLInputElement>('swal-webui-token')?.value.trim() || '';
+        const excludeUrls = getVal<HTMLTextAreaElement>('swal-exclude-urls')?.value.trim() || '';
+        const mediaExtText = getVal<HTMLTextAreaElement>('swal-media-ext-list')?.value.trim() || '';
+        const titleReplaceRules = getVal<HTMLTextAreaElement>('swal-title-replace-rules')?.value.trim() || '';
+        const autoStart = getVal<HTMLInputElement>('swal-auto-start')?.checked || false;
+        const autoCloseWebui = getVal<HTMLInputElement>('swal-auto-close-webui')?.checked || false;
+        const captureHeaders = getVal<HTMLInputElement>('swal-capture-headers')?.checked || false;
+        const postDownload = getVal<HTMLSelectElement>('swal-download-mode')?.value === 'post';
 
         const swal = window.Swal;
         if (!url) {
-          swal.showValidationMessage('WebUI 地址不能为空');
+          swal.showValidationMessage(t('settings.invalidUrl'));
           return false;
         }
 
-        // 解析媒体扩展名列表
         const mediaExtList = mediaExtText
           .split(/[,\n\s]+/)
           .map(ext => ext.trim())
           .filter(ext => ext);
 
         if (mediaExtList.length === 0) {
-          swal.showValidationMessage('媒体扩展名列表不能为空');
+          swal.showValidationMessage(t('settings.invalidExt'));
           return false;
         }
 
@@ -731,31 +787,18 @@ export function showSettings(swalRoot = shadowRoot): void {
         setPostDownload(value.postDownload);
         const savedExtList = setMediaExtList(value.mediaExtList);
 
-        const swal = window.Swal;
-        if (savedExtList && swal) {
-          let message = `已保存 ${savedExtList.length} 个媒体扩展名类型`;
+        if (savedExtList) {
+          let message = t('settings.savedCount', { count: savedExtList.length });
           if (value.titleReplaceRules) {
             const ruleCount = value.titleReplaceRules.split(/,|\n/).filter(rule => rule.trim()).length;
-            message += `<br>已设置 ${ruleCount} 个标题替换规则`;
+            message += ` · ${t('settings.savedRules', { count: ruleCount })}`;
           }
           if (value.autoCloseWebui) {
-            message += '<br>已启用自动关闭WebUI页面';
+            message += ` · ${t('settings.savedAutoClose')}`;
           }
-          swal.fire({
-            icon: 'success',
-            title: '设置已保存',
-            html: message,
-            timer: 2500,
-            showConfirmButton: false,
-          });
-        } else if (swal) {
-          swal.fire({
-            icon: 'error',
-            title: '保存失败',
-            text: '媒体扩展名列表格式错误',
-            timer: 2000,
-            showConfirmButton: false,
-          });
+          showToast(message);
+        } else {
+          showToast(`${t('settings.saveFailed')}：${t('settings.invalidExtFormat')}`);
         }
       }
     });
@@ -782,18 +825,18 @@ export async function showAccountImport(): Promise<void> {
   const site = detectAccountSite();
 
   const confirmed = await swal.fire({
-    title: '导入登录态到 WebUI',
+    title: t('account.title'),
     html: `
             <div class="text-left text-sm text-gray-700 space-y-2">
-                <p>当前站点：<b>${site ? `${site.label}（${escapeHtml(site.domain)}）` : '不支持（仅 B 站 / 微博 / 抖音）'}</b></p>
-                <p>目标 WebUI：<code>${escapeHtml(getWebuiUrl())}</code></p>
-                <p class="text-xs text-gray-500">将读取当前站点生效的 Cookie 并提交到账号库；Cookie 只在内存中流转，不会写入页面存储。</p>
-                <p class="text-xs text-gray-500">${escapeHtml(HTTP_ONLY_HINT)}</p>
+                <p>${t('account.currentSite', { site: '' })}<b>${site ? `${site.label}（${escapeHtml(site.domain)}）` : t('account.unsupportedSite')}</b></p>
+                <p>${t('account.targetWebui', { url: escapeHtml(getWebuiUrl()) })}</p>
+                <p class="text-xs text-gray-500">${t('account.privacyHint')}</p>
+                <p class="text-xs text-gray-500">${escapeHtml(t('account.httpOnlyHint'))}</p>
             </div>
         `,
     showCancelButton: true,
-    confirmButtonText: '导入',
-    cancelButtonText: '取消',
+    confirmButtonText: t('account.import'),
+    cancelButtonText: t('ui.cancel'),
     confirmButtonColor: '#3b82f6',
     width: '520px',
     preConfirm: () => importAccountToWebUI(),
@@ -804,11 +847,11 @@ export async function showAccountImport(): Promise<void> {
 
   await swal.fire({
     icon: value.ok ? 'success' : 'error',
-    title: value.ok ? '导入成功' : '导入失败',
+    title: value.ok ? t('account.imported') : t('account.importFailed'),
     html: `<div class="text-left text-sm">${escapeHtml(value.message)}${
       value.hint ? `<p class="text-xs text-gray-500 mt-3">${escapeHtml(value.hint)}</p>` : ''
     }</div>`,
-    confirmButtonText: '知道了',
+    confirmButtonText: t('ui.gotIt'),
     width: '520px',
   });
 }
@@ -849,11 +892,11 @@ function safeOpenUrl(targetUrl: string): boolean {
     if (!swal) return;
     swal.fire({
       icon: 'info',
-      title: '链接已复制',
-      html: `由于 iframe 限制，链接已复制到剪贴板<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code><br><br>请手动打开`,
+      title: t('ui.savedCopiedTitle'),
+      html: `${t('ui.savedCopiedText')}<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code><br><br>${t('ui.openManually')}`,
       timer: 4000,
       showConfirmButton: true,
-      confirmButtonText: '确定',
+      confirmButtonText: t('ui.ok'),
     });
   };
 
@@ -866,9 +909,9 @@ function safeOpenUrl(targetUrl: string): boolean {
       if (!swal) return;
       swal.fire({
         icon: 'warning',
-        title: '无法复制链接',
-        html: `由于 iframe 限制，请手动复制并打开：<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code>`,
-        confirmButtonText: '确定',
+        title: t('ui.cannotCopyTitle'),
+        html: `${t('ui.cannotCopyText')}<br><br><code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(targetUrl)}</code>`,
+        confirmButtonText: t('ui.ok'),
       });
     });
 
@@ -887,6 +930,18 @@ function scheduleRender(): void {
     renderScheduled = false;
     updateUI();
   });
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
 function typeBadgeClass(type: string): string {
@@ -909,15 +964,16 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
                         <input type="checkbox" class="m3u8-capture-check hidden w-4 h-4 accent-blue-500 shrink-0">
                         <span class="m3u8-capture-title font-semibold text-[13px] text-gray-900 overflow-hidden text-ellipsis whitespace-nowrap"></span>
                         <span class="m3u8-capture-type text-white px-2 py-0.5 rounded-xl text-[10px] font-bold"></span>
-                        <button class="m3u8-capture-remove-btn ml-auto border-none bg-transparent text-gray-400 hover:text-red-500 cursor-pointer text-xs leading-none p-1" title="移除此条">✕</button>
+                        <span class="m3u8-capture-size text-[10px] text-gray-400"></span>
+                        <button type="button" class="m3u8-capture-remove-btn ml-auto border-none bg-transparent text-gray-400 hover:text-red-500 cursor-pointer text-xs leading-none p-1" title="${t('ui.removeItem')}" aria-label="${t('ui.removeItem')}">✕</button>
                     </div>
                     <div class="m3u8-capture-url text-[11px] text-gray-500 overflow-hidden text-ellipsis whitespace-nowrap leading-snug max-w-[320px]"></div>
                 </div>
             </div>
             <div class="flex gap-2">
-                <button class="m3u8-capture-download-btn flex-1 bg-blue-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-blue-600 hover:-translate-y-0.5">跳转下载</button>
-                <button class="m3u8-capture-preview-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-green-600">预览</button>
-                <button class="m3u8-capture-copy-btn bg-gray-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200 hover:bg-gray-600">复制</button>
+                <button class="m3u8-capture-download-btn flex-1 bg-blue-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-blue-600 hover:-translate-y-0.5">${t('ui.download')}</button>
+                <button class="m3u8-capture-preview-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs font-medium transition-all duration-200 hover:bg-green-600">${t('ui.preview')}</button>
+                <button class="m3u8-capture-copy-btn bg-gray-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200 hover:bg-gray-600">${t('ui.copy')}</button>
             </div>
         `;
   updateMediaItemElement(itemDiv, item);
@@ -959,7 +1015,7 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
 
     try {
       await copyToClipboard(current.url);
-      btn.textContent = '已复制';
+      btn.textContent = t('ui.copied');
       btn.className =
         'm3u8-capture-copy-btn bg-green-500 text-white border-none px-3.5 py-2 rounded-md cursor-pointer text-xs transition-all duration-200';
       setTimeout(() => {
@@ -971,10 +1027,10 @@ function createMediaItemElement(key: string, item: LinkData): HTMLElement {
       if (!swal) return;
       swal.fire({
         icon: 'error',
-        title: '复制失败',
-        text: '请手动复制链接',
+        title: t('ui.copyFailed'),
+        text: t('ui.copyManually'),
         html: `<code style="word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; display: block; font-size: 12px;">${escapeHtml(current.url)}</code>`,
-        confirmButtonText: '确定',
+        confirmButtonText: t('ui.ok'),
       });
     }
   });
@@ -990,7 +1046,7 @@ function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
   const typeEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-type');
   const urlEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-url');
   if (titleEl) {
-    titleEl.textContent = title || '未命名媒体';
+    titleEl.textContent = title || t('ui.unnamed');
     titleEl.setAttribute('title', title);
   }
   if (typeEl) {
@@ -1001,12 +1057,14 @@ function updateMediaItemElement(itemDiv: HTMLElement, item: LinkData): void {
     urlEl.textContent = item.url;
     urlEl.setAttribute('title', item.url);
   }
+  const sizeEl = itemDiv.querySelector<HTMLElement>('.m3u8-capture-size');
+  if (sizeEl) sizeEl.textContent = formatBytes(item.size || 0);
   const downloadBtn = itemDiv.querySelector<HTMLButtonElement>('.m3u8-capture-download-btn');
   if (downloadBtn) {
     downloadBtn.setAttribute('data-url', encodeURIComponent(item.url));
     downloadBtn.setAttribute('data-title', encodeURIComponent(title));
     downloadBtn.setAttribute('data-headers', headersToString(item.headers, true));
-    downloadBtn.textContent = getPostDownload() ? '加入下载' : '跳转下载';
+    downloadBtn.textContent = getPostDownload() ? t('ui.addToQueue') : t('ui.download');
   }
   const check = itemDiv.querySelector<HTMLInputElement>('.m3u8-capture-check');
   if (check) {
@@ -1029,10 +1087,10 @@ function getVisibleLinkKeys(): string[] {
 function updateSelectionBar(): void {
   if (!panelElement) return;
   const batch = panelElement.querySelector('#m3u8-capture-batch');
-  const count = panelElement.querySelector('#m3u8-capture-selected-count');
+  const label = panelElement.querySelector('#m3u8-capture-selected-label');
   batch?.classList.toggle('hidden', !selectionMode);
   batch?.classList.toggle('flex', selectionMode);
-  if (count) count.textContent = selectedKeys.size.toString();
+  if (label) label.textContent = t('ui.selected', { count: selectedKeys.size });
 }
 
 /** 批量下载：仅 POST 直传模式支持静默入队，跳转模式提示切换 */
@@ -1043,9 +1101,9 @@ function handleBatchDownload(): void {
   if (!getPostDownload()) {
     window.Swal?.fire({
       icon: 'info',
-      title: '批量下载需要 POST 直传模式',
-      text: '跳转模式会为每个链接打开一个 WebUI 标签页；请在设置中将下载方式切换为「POST 直传」后使用批量下载。',
-      confirmButtonText: '知道了',
+      title: t('ui.batchJumpHint'),
+      text: t('ui.batchJumpText'),
+      confirmButtonText: t('ui.gotIt'),
     });
     return;
   }
@@ -1099,9 +1157,9 @@ async function submitByPost(keys: string[]): Promise<void> {
   if (!response.ok && !failedKeys.length) {
     await swal.fire({
       icon: 'error',
-      title: '提交失败',
+      title: t('ui.submitFailed'),
       text: response.message,
-      confirmButtonText: '知道了',
+      confirmButtonText: t('ui.gotIt'),
     });
     return;
   }
@@ -1110,22 +1168,22 @@ async function submitByPost(keys: string[]): Promise<void> {
     .slice(0, 8)
     .map(
       ({ entry }) =>
-        `<li class="text-left"><code>${escapeHtml(entry.url)}</code><br><span class="text-red-600">${escapeHtml(entry.error || '未知错误')}</span></li>`
+        `<li class="text-left"><code>${escapeHtml(entry.url)}</code><br><span class="text-red-600">${escapeHtml(entry.error || t('ui.unknownError'))}</span></li>`
     )
     .join('');
-  const more = failedEntries.length > 8 ? `<p class="text-xs text-gray-500">另有 ${failedEntries.length - 8} 条失败</p>` : '';
+  const more = failedEntries.length > 8 ? `${t('ui.moreFailed', { count: failedEntries.length - 8 })}` : '';
 
   const result = await swal.fire({
     icon: failedCount ? 'warning' : 'success',
-    title: failedCount ? `部分提交失败（${failedCount}/${items.length}）` : `已加入下载队列（${items.length}）`,
+    title: failedCount ? t('ui.partialFailed', { failed: failedCount, total: items.length }) : t('ui.submitted', { count: items.length }),
     html: `<div class="text-sm space-y-2">
       <p>${escapeHtml(response.message)}</p>
       ${details ? `<ul class="list-disc pl-5 space-y-1 text-xs max-h-40 overflow-y-auto">${details}</ul>` : ''}
       ${more}
     </div>`,
-    confirmButtonText: '知道了',
+    confirmButtonText: t('ui.gotIt'),
     showCancelButton: failedCount > 0,
-    cancelButtonText: '重试失败项',
+    cancelButtonText: t('ui.retryFailed'),
     confirmButtonColor: '#3b82f6',
     width: '560px',
   });
@@ -1159,7 +1217,7 @@ export function updateUI(): void {
     const types = [...new Set(Array.from(mediaLinks.values()).map(item => item.type.toLowerCase()))].sort();
     const currentOptions = Array.from(typeSelect.options).map(opt => opt.value);
     if (types.join('|') !== currentOptions.slice(1).join('|')) {
-      typeSelect.innerHTML = '<option value="">全部类型</option>';
+      typeSelect.innerHTML = `<option value="">${t('ui.allTypes')}</option>`;
       for (const type of types) {
         const option = document.createElement('option');
         option.value = type;
@@ -1180,7 +1238,7 @@ export function updateUI(): void {
   if (mediaLinks.size === 0) {
     list.classList.add('hidden');
     empty.classList.remove('hidden');
-    if (emptyTitle) emptyTitle.textContent = '暂无媒体链接';
+    if (emptyTitle) emptyTitle.textContent = t('ui.emptyTitle');
     for (const el of renderedItems.values()) el.remove();
     renderedItems.clear();
     return;
@@ -1189,7 +1247,7 @@ export function updateUI(): void {
   if (visibleKeys.length === 0) {
     list.classList.add('hidden');
     empty.classList.remove('hidden');
-    if (emptyTitle) emptyTitle.textContent = '没有匹配的链接';
+    if (emptyTitle) emptyTitle.textContent = t('ui.noMatchTitle');
     for (const el of renderedItems.values()) el.remove();
     return;
   }

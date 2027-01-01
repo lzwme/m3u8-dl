@@ -1,4 +1,5 @@
 import { initHooks, observeNetworkRequests, scanPageForMedias } from './hooks';
+import { t } from './i18n';
 import { addMediaLink, mediaLinks } from './media';
 import type { LinkData } from './types';
 import { hidePanel, showAccountImport, updateUI } from './ui';
@@ -67,7 +68,7 @@ function init(): void {
 
   // 扩展菜单入口：无需先打开面板即可导入登录态
   if (!isInIframeMode && typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('导入登录态到 WebUI', () => void showAccountImport());
+    GM_registerMenuCommand(t('main.menuImport'), () => void showAccountImport());
   }
 }
 

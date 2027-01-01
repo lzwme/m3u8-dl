@@ -4,6 +4,7 @@
  * POST 直传模式下，抓到的链接直接入队，不再打开新标签页，也不再让请求头进入 URL。
  */
 
+import { t } from './i18n';
 import { getCaptureHeaders, getWebuiToken, getWebuiUrl } from './storage';
 import { buildSubmitItems, type SubmitItem } from './submit-payload';
 import type { LinkData } from './types';
@@ -44,8 +45,8 @@ function requestJson(method: 'GET' | 'POST', url: string, body?: unknown): Promi
       data: body ? JSON.stringify(body) : undefined,
       timeout: 20000,
       onload: response => resolve({ status: response.status, text: response.responseText || '' }),
-      onerror: () => reject(new Error('无法连接 WebUI，请检查设置中的地址')),
-      ontimeout: () => reject(new Error('WebUI 请求超时')),
+      onerror: () => reject(new Error(t('webui.connectFailed'))),
+      ontimeout: () => reject(new Error(t('webui.timeout'))),
     });
   });
 }
@@ -64,25 +65,25 @@ export async function postDownloadList(items: LinkData[]): Promise<SubmitRespons
     const list = buildSubmitItems(items, { captureHeaders: getCaptureHeaders(), referer: window.location.href });
     const response = await requestJson('POST', `${getWebuiUrl()}/api/download`, { list });
     if (response.status === 401) {
-      return { ok: false, status: 401, message: 'WebUI 需要访问密码，请在设置中填写 token', results: [] };
+      return { ok: false, status: 401, message: t('webui.tokenRequired'), results: [] };
     }
     const payload = parsePayload(response.text);
     if (response.status >= 400 || payload.code !== 0) {
       return {
         ok: false,
         status: response.status,
-        message: payload.message || `提交失败（HTTP ${response.status}）`,
+        message: payload.message || t('webui.submitFailed', { status: response.status }),
         results: payload.results || [],
       };
     }
     return {
       ok: true,
       status: response.status,
-      message: payload.message || '已加入下载队列',
+      message: payload.message || t('webui.submitted'),
       results: payload.results || [],
     };
   } catch (error) {
-    return { ok: false, status: 0, message: (error as Error).message || '提交失败', results: [] };
+    return { ok: false, status: 0, message: (error as Error).message || t('webui.genericSubmitFailed'), results: [] };
   }
 }
 
@@ -90,12 +91,12 @@ export async function postDownloadList(items: LinkData[]): Promise<SubmitRespons
 export async function checkWebuiConnection(): Promise<{ ok: boolean; message: string }> {
   try {
     const response = await requestJson('GET', `${getWebuiUrl()}/api/config`);
-    if (response.status === 401) return { ok: false, message: '地址可达，但 WebUI 需要访问密码，请在设置中填写 token' };
-    if (response.status >= 400) return { ok: false, message: `WebUI 返回异常（HTTP ${response.status}）` };
+    if (response.status === 401) return { ok: false, message: t('webui.tokenPartial') };
+    if (response.status >= 400) return { ok: false, message: t('webui.httpError', { status: response.status }) };
     const payload = parsePayload(response.text);
-    if (payload.code !== 0) return { ok: false, message: payload.message || 'WebUI 响应格式异常' };
-    return { ok: true, message: '连接成功' };
+    if (payload.code !== 0) return { ok: false, message: payload.message || t('webui.badResponse') };
+    return { ok: true, message: t('webui.connected') };
   } catch (error) {
-    return { ok: false, message: (error as Error).message || '连接失败' };
+    return { ok: false, message: (error as Error).message || t('webui.connectError') };
   }
 }

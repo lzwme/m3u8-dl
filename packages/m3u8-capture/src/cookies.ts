@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /**
  * 站点 Cookie 读取。
  *
@@ -68,7 +70,7 @@ function gmCookieList(api: CookieApi, details: Record<string, unknown>, timeout 
     const fail = (error: unknown) => {
       if (settled) return;
       settled = true;
-      reject(error instanceof Error ? error : new Error(String(error || '未知错误')));
+      reject(error instanceof Error ? error : new Error(String(error || t('cookies.unknownError'))));
     };
 
     const onCallback = (list: unknown, error?: unknown) => (error ? fail(error) : ok(list));
@@ -82,12 +84,12 @@ function gmCookieList(api: CookieApi, details: Record<string, unknown>, timeout 
       const objectApi = api as { list?: (details: Record<string, unknown>, callback?: unknown) => unknown };
       if (typeof api === 'function') bindPromise(api('list', details, onCallback));
       else if (typeof objectApi.list === 'function') bindPromise(objectApi.list(details, onCallback));
-      else fail('GM_cookie.list 不可用');
+      else fail(t('cookies.apiUnavailable'));
     } catch (error) {
       fail(error);
     }
 
-    setTimeout(() => fail('GM_cookie 响应超时'), timeout);
+    setTimeout(() => fail(t('cookies.timeout')), timeout);
   });
 }
 
@@ -155,13 +157,13 @@ export async function readSiteCookies(siteDomain: string): Promise<ReadCookiesRe
         if (cookies.length) {
           return { cookies, source: 'gm', httpOnlyCount: cookies.filter(item => item.httpOnly).length };
         }
-        error = '未读取到该站点的 Cookie';
+        error = t('cookies.noSiteCookie');
       } catch (e) {
         error = (e as Error)?.message || String(e);
       }
     }
   } else {
-    error = 'GM_cookie 不可用';
+    error = t('cookies.gmUnavailable');
   }
 
   const cookies = parseDocumentCookie().filter(item => belongsToSite(item.domain, siteDomain));
