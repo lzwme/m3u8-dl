@@ -63,9 +63,17 @@ export interface BiliDurl {
   backup_url?: string[];
 }
 
+/** 接口声明支持的画质项，用于提示「登录/会员后才能拿到更高画质」 */
+export interface BiliSupportFormat {
+  quality: number;
+  new_description?: string;
+  display_desc?: string;
+}
+
 export interface BiliPlayUrl {
   quality: number;
   accept_quality: number[];
+  support_formats?: BiliSupportFormat[];
   dash?: { video?: BiliStream[]; audio?: BiliStream[] };
   durl?: BiliDurl[];
 }
@@ -82,6 +90,8 @@ export interface BiliStreams {
   audioBackupUrls: string[];
   /** 实际清晰度 id */
   quality: number;
+  /** 接口声明支持、但当前账号拿不到的画质描述 */
+  missingQualities: string[];
 }
 
 /** 请求 B 站接口并校验业务状态码 */
@@ -322,6 +332,19 @@ function getStreamUrls(stream: BiliStream) {
 }
 
 /**
+ * 找出接口声明支持、但当前账号拿不到的画质。
+ *
+ * 与 yt-dlp 的 `_check_missing_formats` 同思路：把「登录/大会员才能下载」显式告知用户，
+ * 避免用户误以为视频本来只有低画质。
+ */
+export function getMissingQualities(playUrl: BiliPlayUrl, available: Set<number>) {
+  return (playUrl.support_formats || [])
+    .filter(item => !available.has(item.quality))
+    .map(item => item.new_description || item.display_desc || String(item.quality))
+    .filter(Boolean);
+}
+
+/**
  * 选择视频流。
  *
  * 优先 H.264(avc1) —— 兼容性最好，合并进 mp4 后各端都能播放；
@@ -390,6 +413,7 @@ export async function getDashStreams(
     backupUrls: videoUrls.backups,
     audioBackupUrls: audioUrls.backups,
     quality: video.id,
+    missingQualities: getMissingQualities(playUrl, new Set(videos.map(item => item.id))),
   };
 }
 
@@ -406,5 +430,6 @@ export async function getDurlStream(bvid: string, cid: number, headers: Record<s
     backupUrls: durl.backup_url || [],
     audioBackupUrls: [],
     quality: playUrl.quality || 0,
+    missingQualities: getMissingQualities(playUrl, new Set(playUrl.quality ? [playUrl.quality] : [])),
   };
 }

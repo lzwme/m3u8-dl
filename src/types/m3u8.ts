@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
 import type { AnyObject, DownloadResult } from '@lzwme/fe-utils';
+import type { CookieEntry } from '../lib/credentials';
 import type { WorkerPool } from '../lib/worker_pool';
 import type { DownloadBackend, DownloadStats, MediaLibraryOptions } from './contract.js';
 
@@ -248,6 +249,18 @@ export interface M3u8DLOptions {
   force?: boolean;
   /** 下载 m3u8、ts 等文件时自定义请求 headers */
   headers?: IncomingHttpHeaders | string;
+  /**
+   * 站点账号 id（账号库引用）。
+   *
+   * 登录态只存账号库，任务仅保存引用；未指定时按目标地址的域名自动匹配账号。
+   */
+  accountId?: string;
+  /**
+   * 运行期注入的结构化 Cookie（来自账号库）。
+   *
+   * 仅存在于内存，不写入 `cache.json` 等持久化文件。
+   */
+  cookies?: CookieEntry[];
   /** 下载时是否启动本地资源播放（边下边看） */
   play?: boolean;
   /** HLS 直播录制模式。持续拉取直播并实时写入 fragmented MP4，需要 ffmpeg */

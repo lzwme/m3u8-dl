@@ -15,6 +15,7 @@ import {
 } from '../src/lib/collection-search.js';
 import { setLanguage } from '../src/lib/i18n.js';
 import { registerSearchRouters } from '../src/server/routes/search.js';
+import { CredentialsManager } from '../src/server/credentials-manager.js';
 import { SearchApiManager } from '../src/server/search-api-manager.js';
 
 let server: Server;
@@ -384,6 +385,7 @@ describe('/api/search/list 与 /api/search/detail 缓存', () => {
     registerSearchRouters(app, {
       cfg: { dlOptions: {}, webOptions: {} } as never,
       searchApiManager: new SearchApiManager(join(tmpdir(), 'm3u8-dl-detail-cache-test.json')),
+      credentialsManager: new CredentialsManager(join(tmpdir(), 'm3u8-dl-detail-cache-test-accounts.json')),
     });
 
     const apiServer = app.listen(0, '127.0.0.1');

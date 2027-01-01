@@ -2,6 +2,10 @@
 import type { ApiResponse as BaseApiResponse, ServerInfo as BaseServerInfo } from '@lzwme/m3u8-dl/contract';
 
 export type {
+  AccountInput,
+  AccountProfile,
+  AccountSite,
+  AccountStatus,
   FfmpegLatestRelease,
   FfmpegProgress,
   FfmpegSource,

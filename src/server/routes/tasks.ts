@@ -2,20 +2,23 @@ import { promises as fsPromises } from 'node:fs';
 import { basename, dirname, extname, resolve } from 'node:path';
 import { cyan, gray, red } from 'console-log-colors';
 import type { Express } from 'express';
+import { resolveRequestHeaders } from '../../lib/credentials.js';
 import { applyEpisodeNumbering } from '../../lib/episode-numbering.js';
 import { t } from '../../lib/i18n.js';
 import { m3u8DLStop } from '../../lib/m3u8-download.js';
 import { isWithinRoot } from '../../lib/safe-path.js';
-import { checkFileExists, logger, resolveHeaders } from '../../lib/utils.js';
+import { checkFileExists, logger } from '../../lib/utils.js';
 import type { M3u8DLOptions } from '../../types/m3u8.js';
 import { VideoParser } from '../../video-parser/index.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
-import type { CacheItem, TaskStore } from '../task-store.js';
+import type { CredentialsManager } from '../credentials-manager.js';
+import { type CacheItem, sanitizeTaskItem, type TaskStore } from '../task-store.js';
 
 export interface TaskRouterOptions {
   cfg: ServerRuntimeConfig;
   taskStore: TaskStore;
+  credentialsManager: CredentialsManager;
   startDownload: (url: string, options?: M3u8DLOptions) => Promise<void>;
   startNextPending: () => void;
   wsSend: (type?: string, data?: unknown) => void;
@@ -23,12 +26,12 @@ export interface TaskRouterOptions {
 
 /** 下载任务与队列：列表、队列状态、清队列、下载、暂停、恢复、删除、重命名 */
 export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
-  const { cfg, taskStore, startDownload, startNextPending, wsSend } = deps;
+  const { cfg, taskStore, credentialsManager, startDownload, startNextPending, wsSend } = deps;
   const items = taskStore.items;
 
   // API to get all download progress
   app.get('/api/tasks', (_req, res) => {
-    res.json({ code: 0, data: Object.fromEntries(taskStore.clone()) });
+    res.json({ code: 0, data: Object.fromEntries(taskStore.cloneForClient()) });
   });
 
   // API to get queue status
@@ -97,7 +100,14 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
         if (!url) continue;
 
         try {
-          const headers = resolveHeaders(options.headers, cfg.dlOptions.headers);
+          // 列表展开（分 P / 收藏夹 / 稍后再看）同样需要登录态：按账号或域名解析最终请求头
+          const account = credentialsManager.resolve(options.accountId, url);
+          const headers = resolveRequestHeaders({
+            url,
+            taskHeaders: options.headers,
+            defaultHeaders: cfg.dlOptions.headers,
+            cookies: account?.cookies,
+          });
           const sources = await VideoParser.expand(url, headers, options.bilibiliPages);
           for (const source of sources) {
             const taskOptions = applyEpisodeNumbering(options, {
@@ -180,8 +190,7 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
       if (['resume', 'pending'].includes(item?.status)) {
         m3u8DLStop(url, item.workPoll);
         item.status = item.tsSuccess > 0 && item.tsSuccess === item.tsCount ? 'done' : 'pause';
-        const { workPoll, ...tItem } = item;
-        list.push(tItem);
+        list.push(sanitizeTaskItem(item, { redact: true }));
       }
     }
 
@@ -204,8 +213,7 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
       const item = items.get(url);
       if (['pause', 'error'].includes(item?.status)) {
         startDownload(url, item.options);
-        const { workPoll, ...t } = item;
-        list.push(t);
+        list.push(sanitizeTaskItem(item, { redact: true }));
       } else console.log(item?.status, url);
     }
 

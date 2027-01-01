@@ -4,6 +4,7 @@ import { md5 } from '@lzwme/fe-utils';
 import type { M3u8DLOptions } from '../types';
 import { VideoParser } from '../video-parser';
 import { VIDEO_EXT_RE } from './container.js';
+import { resolveRequestHeaders } from './credentials.js';
 import { applyMediaLibraryOptions } from './media-library.js';
 import { normalizeSaveDir, sanitizeRelativePath } from './safe-path.js';
 import { parseSpeedLimit } from './speed-limiter.js';
@@ -95,8 +96,8 @@ export async function formatOptions(url: string, opts: M3u8DLOptions) {
     if (isKnownParser || useFallbackParser) {
       options.type = 'parser';
       if (!opts.filename) {
-        // 透传请求头：部分平台需要 cookie 才能取到视频信息
-        const headers = formatHeaders(options.headers);
+        // 解析请求需要登录态：账号 Cookie 按目标地址的作用域注入，任务请求头优先级更高
+        const headers = resolveRequestHeaders({ url, taskHeaders: options.headers, cookies: options.cookies });
         const info = await VideoParser.parse(url, headers, options);
         VideoParser.prefetch(url, headers, options, info);
         if (info.code === 0 && info.data?.title) {

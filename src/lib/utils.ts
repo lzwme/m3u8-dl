@@ -243,19 +243,6 @@ export function formatHeaders(headers: string | OutgoingHttpHeaders) {
 }
 
 /**
- * 解析最终生效的请求头
- *
- * 任务显式提供了 headers（含空串）时以任务为准，否则回退到全局默认请求头。
- * 这样任务清空请求头即表示「不使用默认请求头」，与「未填写时回退默认」区分开。
- * 空值请求头会被过滤，避免下发无意义的空串。
- */
-export function resolveHeaders(taskHeaders?: OutgoingHttpHeaders | string | null, defaultHeaders?: OutgoingHttpHeaders | string) {
-  const source = taskHeaders !== undefined && taskHeaders !== null ? taskHeaders : defaultHeaders;
-  const headers = formatHeaders(source as OutgoingHttpHeaders);
-  return Object.fromEntries(Object.entries(headers).filter(([, value]) => value));
-}
-
-/**
  * 将请求头转换为 `Key: Value` 换行分隔的文本
  *
  * 用于配置的持久化与前端展示，避免同一份请求头出现对象/字符串两种形态

@@ -211,6 +211,18 @@
             </div>
             <div>
               <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">
+                {{ $t('newDownload.account') }}
+                <InfoTip :text="$t('newDownload.accountHint')" />
+              </label>
+              <select v-model="accountId" class="field">
+                <option value="">{{ $t('newDownload.accountAuto') }}</option>
+                <option v-for="account in accountsStore.accounts" :key="account.id" :value="account.id">
+                  {{ account.label }}（{{ account.site }} · {{ $t(`account.status.${account.status}`) }}）
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 mb-0.5 sm:mb-1">
                 {{ $t('newDownload.bilibiliPages') }}
                 <InfoTip :text="$t('newDownload.bilibiliPagesHint')" />
               </label>
@@ -410,6 +422,7 @@ import { getM3u8Urls, startDownload } from '@/utils/request';
 import { toast } from '@/utils/toast';
 import { optimizeTitle, urlsTextFormat } from '@lzwme/m3u8-dl/shared';
 import { getHeaderTemplates, mergeHeaderText, readHeaderTemplateValue } from '@/utils/headers';
+import { useAccountsStore } from '@/stores/accounts';
 import { useConfigStore } from '@/stores/config';
 import { useTasksStore } from '@/stores/tasks';
 import { useModalClose } from '@/composables/useModal';
@@ -432,6 +445,7 @@ const emit = defineEmits<{
 
 const configStore = useConfigStore();
 const tasksStore = useTasksStore();
+const accountsStore = useAccountsStore();
 
 const playUrl = ref('');
 const downloadUrls = ref('');
@@ -458,6 +472,8 @@ const year = ref<number | null>(null);
 const cover = ref('');
 const author = ref('');
 const headers = ref(configStore.config.headers || '');
+/** 站点账号（登录态）引用；留空表示按域名自动匹配账号库 */
+const accountId = ref('');
 const subUrlRegex = ref('');
 const extracting = ref(false);
 const submitting = ref(false);
@@ -502,6 +518,7 @@ const resetToDefault = () => {
   author.value = '';
   // 恢复为全局默认请求头，避免每次都要重新填写
   headers.value = defaultHeaders.value;
+  accountId.value = '';
   subUrlRegex.value = '';
   saveDir.value = configStore.config.saveDir || '';
   showAdvanced.value = false;
@@ -513,6 +530,8 @@ watch(
   () => props.visible,
   visible => {
     if (visible) {
+      // 账号列表可能已被其它页面更新，打开时重新拉取
+      void accountsStore.load();
       // 如果有初始数据，填充表单
       if (props.initialData) {
         if (props.initialData.url) {
@@ -562,6 +581,7 @@ watch(
         showMediaLibrary.value = Boolean(library);
         // 请求头：以全局默认请求头为基础，任务自带请求头覆盖同名项
         headers.value = mergeHeaderText(defaultHeaders.value, props.initialData.headers);
+        accountId.value = props.initialData.accountId || '';
       } else {
         resetToDefault()
       }
@@ -580,7 +600,7 @@ async function extractUrls() {
 
   extracting.value = true;
   try {
-    const result = await getM3u8Urls(url, headers.value.trim(), subUrlRegex.value.trim() || undefined);
+    const result = await getM3u8Urls(url, headers.value.trim(), subUrlRegex.value.trim() || undefined, accountId.value || undefined);
     if (result.code === 0 && Array.isArray(result.data) && result.data.length > 0) {
       downloadUrls.value = result.data.map((d: [string, string]) => d.join(' | ')).join('\n');
       toast({ text: result.message || t('toast.extractSuccess', { count: result.data.length }), type: 'success' });
@@ -630,7 +650,8 @@ function smartFormatUrls() {
 function applyQuickHeader(event: Event) {
   const value = readHeaderTemplateValue(event);
   if (value) {
-    headers.value = value;
+    // 只覆盖模板里的同名请求头：直接整体替换会丢掉默认头里的登录态等条目
+    headers.value = mergeHeaderText(headers.value, value);
     toast({ text: t('newDownload.templateApplied'), type: 'success' });
   }
 }
@@ -693,6 +714,8 @@ async function handleSubmit() {
     saveDir: finalSaveDir,
     // 提交空串以表示「不使用默认请求头」；服务端据此与「未填写」区分
     headers: headers.value.trim(),
+    // 留空表示按域名自动匹配账号库
+    accountId: accountId.value || undefined,
     ignoreSegments: ignoreSegments.value.trim() || undefined,
     filterAds: filterAds.value,
     bilibiliPages: bilibiliPages.value.trim() || undefined,

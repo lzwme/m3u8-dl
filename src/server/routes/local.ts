@@ -1,15 +1,18 @@
 import { promises as fsPromises } from 'node:fs';
 import { gray } from 'console-log-colors';
 import type { Express } from 'express';
+import { resolveRequestHeaders } from '../../lib/credentials.js';
 import { getM3u8Urls } from '../../lib/getM3u8Urls.js';
 import { t } from '../../lib/i18n.js';
 import { resolveFileWithinRoots } from '../../lib/safe-serve.js';
-import { logger, resolveHeaders } from '../../lib/utils.js';
+import { logger } from '../../lib/utils.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
+import type { CredentialsManager } from '../credentials-manager.js';
 
 export interface LocalRouterOptions {
   cfg: ServerRuntimeConfig;
+  credentialsManager: CredentialsManager;
   options: {
     cacheDir: string;
     /**
@@ -21,7 +24,7 @@ export interface LocalRouterOptions {
 
 /** 边下边播的本地文件服务与网页嗅探 */
 export function registerLocalRouters(app: Express, deps: LocalRouterOptions) {
-  const { cfg, options } = deps;
+  const { cfg, credentialsManager, options } = deps;
 
   app.get(/^\/localplay\/(.*)$/, async (req, res) => {
     // Express 已对路由参数做过一次 decodeURIComponent，直接传入，切勿重复解码
@@ -66,14 +69,20 @@ export function registerLocalRouters(app: Express, deps: LocalRouterOptions) {
   });
 
   app.post('/api/getM3u8Urls', (req, res) => {
-    const { url, headers, subUrlRegex } = req.body;
+    const { url, headers, subUrlRegex, accountId } = req.body;
     const lang = getLangFromRequest(req);
 
     if (!url) {
       res.json({ code: 1001, message: t('api.error.invalidUrl', lang) });
     } else {
-      // 任务显式提供的请求头（含空串）优先；未提供时回退到全局默认请求头
-      const mergedHeaders = resolveHeaders(headers, cfg.dlOptions.headers);
+      // 账号 Cookie < 默认请求头 < 任务请求头；任务显式提供（含空串）时以任务为准
+      const account = credentialsManager.resolve(accountId, url);
+      const mergedHeaders = resolveRequestHeaders({
+        url,
+        taskHeaders: headers,
+        defaultHeaders: cfg.dlOptions.headers,
+        cookies: account?.cookies,
+      });
       getM3u8Urls({ url, headers: mergedHeaders, subUrlRegex })
         .then(d => res.json({ code: 0, data: Array.from(d) }))
         .catch(err => res.json({ code: 401, message: (err as Error).message }));

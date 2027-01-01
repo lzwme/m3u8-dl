@@ -2,7 +2,8 @@ import type { ApiResponse } from './common.js';
 import type { M3u8DLOptions } from './m3u8.js';
 
 /** 解析器调用上下文：仅包含解析阶段需要的任务参数 */
-export interface VideoParserParseOptions extends Pick<M3u8DLOptions, 'ytDlpPath' | 'quality' | 'ffmpegPath' | 'proxyMode' | 'proxyUrl'> {
+export interface VideoParserParseOptions
+  extends Pick<M3u8DLOptions, 'ytDlpPath' | 'quality' | 'ffmpegPath' | 'proxyMode' | 'proxyUrl' | 'cookies'> {
   /** 外部解析子进程超时（毫秒），仅 yt-dlp 兜底使用 */
   timeout?: number;
   /** 覆盖 yt-dlp 的格式选择表达式 */
@@ -39,6 +40,13 @@ export interface VideoInfo {
   backupUrls?: string[];
   /** 备用音频流地址 */
   audioBackupUrls?: string[];
+  /**
+   * 非致命告警。
+   *
+   * 例如未登录导致画质降级、缺少大会员画质等：视频仍可下载，不应判为失败。
+   * 由 `VideoParser.download` 合并进下载结果的 `warnings`。
+   */
+  warnings?: string[];
 }
 
 /** 展开后的视频下载来源。列表页和多分 P 视频可对应多个来源 */

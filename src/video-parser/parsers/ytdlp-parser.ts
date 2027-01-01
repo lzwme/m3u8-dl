@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, promises as fsPromises } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseCookieText, toNetscapeCookies, type CookieEntry } from '../../lib/credentials.js';
 import { getLang, t } from '../../lib/i18n.js';
 import { isSupportFfmpeg } from '../../lib/utils.js';
 import { getManagedYtDlpPath } from '../../lib/ytdlp-manager.js';
@@ -102,6 +105,39 @@ function normalizeParseOptions(options?: string | VideoParserParseOptions): Vide
   return options || {};
 }
 
+/** 从地址推断 Cookie 作用域：去掉常见的 `www` / `m` / `v` 前缀并包含子域 */
+function guessCookieDomain(url: string) {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^(?:www|m|v)\./, '');
+    return host ? `.${host}` : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 生成 yt-dlp 的 Cookie 参数。
+ *
+ * 不通过 `--add-header Cookie:` 传递：命令行参数会暴露在进程列表里，且 yt-dlp 会把
+ * 无作用域的 Cookie 发往所有域名（GHSA-v8mc-9377-rwjj）。这里统一写成 `0600` 的
+ * 临时 Netscape 文件，结束后删除。返回的清理函数必须被调用。
+ */
+export async function prepareCookieArgs(url: string, headers: Record<string, string>, cookies?: CookieEntry[]) {
+  const list = cookies?.length ? cookies : parseCookieText(`Cookie: ${headers.cookie || ''}`, guessCookieDomain(url));
+  if (!list.length) return { args: [] as string[], cleanup: async (): Promise<void> => undefined };
+
+  const dir = await fsPromises.mkdtemp(join(tmpdir(), 'm3u8dl-ytdlp-'));
+  const file = join(dir, 'cookies.txt');
+  await fsPromises.writeFile(file, toNetscapeCookies(list), { mode: 0o600 });
+
+  return {
+    args: ['--cookies', file],
+    cleanup: async () => {
+      await fsPromises.rm(dir, { recursive: true, force: true }).catch((): void => undefined);
+    },
+  };
+}
+
 /**
  * 生成 yt-dlp 的 `-f` 格式选择表达式。
  * ffmpeg 可用时优先选择独立音视频流（由 dashDownload 合并），否则回退到单文件流。
@@ -172,8 +208,9 @@ export class YtDlpParser extends BaseParser {
       return YtDlpParser.error(503, t('ytdlp.notFound', lang, { executable }));
     }
 
+    // Cookie 走临时 cookies.txt（见 prepareCookieArgs），不再作为请求头参数传递
     const headerArgs = Object.entries(headers)
-      .filter(([, value]) => value != null && value !== '')
+      .filter(([key, value]) => value != null && value !== '' && key.toLowerCase() !== 'cookie')
       .flatMap(([key, value]) => ['--add-header', `${key}:${value}`]);
     const format =
       parseOptions.format?.trim() || resolveYtDlpFormat(parseOptions.quality, isSupportFfmpeg(parseOptions.ffmpegPath || 'ffmpeg'));
@@ -187,29 +224,35 @@ export class YtDlpParser extends BaseParser {
       : [];
 
     try {
-      const { stdout, stderr } = await execYtDlp(
-        executable,
-        [
-          '--dump-single-json',
-          '--no-playlist',
-          '--no-warnings',
-          '--socket-timeout',
-          '30',
-          '-f',
-          format,
-          ...(proxy ? ['--proxy', proxy] : []),
-          ...headerArgs,
-          ...extraArgs,
-          '--',
-          url,
-        ],
-        timeout
-      );
-      const info = JSON.parse(stdout) as YtDlpInfo;
-      const videoInfo = mapYtDlpInfo(info, url);
-      if (!videoInfo) return YtDlpParser.error(500, stderr || t('ytdlp.noUrl', lang));
+      const cookieArgs = await prepareCookieArgs(url, headers, parseOptions.cookies);
+      try {
+        const { stdout, stderr } = await execYtDlp(
+          executable,
+          [
+            '--dump-single-json',
+            '--no-playlist',
+            '--no-warnings',
+            '--socket-timeout',
+            '30',
+            '-f',
+            format,
+            ...(proxy ? ['--proxy', proxy] : []),
+            ...cookieArgs.args,
+            ...headerArgs,
+            ...extraArgs,
+            '--',
+            url,
+          ],
+          timeout
+        );
+        const info = JSON.parse(stdout) as YtDlpInfo;
+        const videoInfo = mapYtDlpInfo(info, url);
+        if (!videoInfo) return YtDlpParser.error(500, stderr || t('ytdlp.noUrl', lang));
 
-      return YtDlpParser.success<VideoInfo>(videoInfo);
+        return YtDlpParser.success<VideoInfo>(videoInfo);
+      } finally {
+        await cookieArgs.cleanup();
+      }
     } catch (error) {
       const detail = (error as Error & { stderr?: string }).stderr || (error as Error).message;
       return YtDlpParser.error(500, t('ytdlp.parseFailed', lang, { detail }));

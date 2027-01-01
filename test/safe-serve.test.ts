@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import express from 'express';
 import { resolveFileWithinRoots } from '../src/lib/safe-serve';
+import { CredentialsManager } from '../src/server/credentials-manager';
 import { registerLocalRouters } from '../src/server/routes/local';
 
 describe('resolveFileWithinRoots', () => {
@@ -162,7 +163,11 @@ describe('/localplay 路由集成', () => {
     await writeFile(join(root, 'a.mp4'), 'ABS');
 
     const app = express();
-    registerLocalRouters(app, { cfg: { dlOptions: { saveDir: root } } as never, options: { cacheDir: root } });
+    registerLocalRouters(app, {
+      cfg: { dlOptions: { saveDir: root } } as never,
+      credentialsManager: new CredentialsManager(join(base, 'accounts.json')),
+      options: { cacheDir: root },
+    });
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>(resolve => server.once('listening', resolve));
     const address = server.address();

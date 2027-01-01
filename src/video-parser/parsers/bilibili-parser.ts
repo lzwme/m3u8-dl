@@ -202,6 +202,13 @@ export class BilibiliParser extends BaseParser {
 
       const title = info.pages.length > 1 && currentPage?.part ? `${info.title} - ${currentPage.part}` : info.title;
 
+      // 画质降级必须显式告知用户：未登录、账号权限不足都会让可下载画质低于接口声明的上限
+      const warnings: string[] = [];
+      if (!useWbi) warnings.push(t('bilibili.notLoggedIn', getLang()));
+      if (streams.missingQualities.length) {
+        warnings.push(t('bilibili.qualityLimited', getLang(), { missing: streams.missingQualities.join('、') }));
+      }
+
       logger.debug('[bilibili]解析结果', {
         bvid,
         cid,
@@ -223,6 +230,7 @@ export class BilibiliParser extends BaseParser {
         like: info.like,
         time: info.pubdate,
         referer: target,
+        warnings,
       });
     } catch (error) {
       return BilibiliParser.error(

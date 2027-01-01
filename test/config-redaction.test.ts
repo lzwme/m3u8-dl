@@ -28,7 +28,7 @@ describe('配置脱敏', () => {
       notifyFeishuUrl: 'https://feishu.example.com/hook',
       notifyWecomUrl: 'https://wecom.example.com/hook',
       aria2Secret: 'aria2-secret',
-      headers: 'Referer: https://example.com',
+      headers: 'Referer: https://example.com\nCookie: SESSDATA=abc\nX-Api-Key: k',
     },
     webOptions: { maxDownloads: 3 },
   };
@@ -87,6 +87,14 @@ describe('配置脱敏', () => {
     assert.equal(body.data.maxDownloads, 3);
     assert.equal(body.data.host, '127.0.0.1');
     assert.equal(body.data.tokenConfigured, true);
+  });
+
+  it('默认请求头只回显安全头，私密头替换为占位符', async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/config`);
+    const body = (await res.json()) as { data: { headers: string } };
+
+    assert.equal(body.data.headers, 'Referer: https://example.com\nCookie: ***\nX-Api-Key: ***');
+    assert.equal(body.data.headers.includes('SESSDATA'), false);
   });
 
   it('POST /api/config 传空串表示不修改敏感字段', async () => {
@@ -152,5 +160,30 @@ describe('配置脱敏', () => {
 
     const persisted = JSON.parse(await readFile(configPath, 'utf8'));
     assert.equal(persisted.dlOptions.convert, false);
+  });
+
+  it('保存请求头时占位符表示不修改，显式删除的行才会被移除', async () => {
+    const configPath = join(base, 'headers-config.json');
+    const fakeCfg = {
+      webOptions: { maxDownloads: 3 },
+      dlOptions: { saveDir: '/tmp/dl', headers: 'Referer: https://a.com\nCookie: SESSDATA=abc' },
+    };
+    const fakeThis = {
+      cfg: fakeCfg,
+      options: { configPath },
+      ffmpegManager: { invalidateCache() {} },
+    };
+
+    // 前端回显的脱敏文本原样提交：安全头更新，私密头保留服务端原值
+    await DLServer.prototype.saveConfig.call(
+      fakeThis as never,
+      { headers: 'Referer: https://b.com\nCookie: ***' } as never,
+      configPath
+    );
+    assert.equal(fakeCfg.dlOptions.headers, 'Referer: https://b.com\nCookie: SESSDATA=abc');
+
+    // 显式删除 Cookie 行后，私密头随之删除
+    await DLServer.prototype.saveConfig.call(fakeThis as never, { headers: 'Referer: https://b.com' } as never, configPath);
+    assert.equal(fakeCfg.dlOptions.headers, 'Referer: https://b.com');
   });
 });

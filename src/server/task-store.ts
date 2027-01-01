@@ -1,6 +1,7 @@
 import { existsSync, promises as fsPromises } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { concurrency } from '@lzwme/fe-utils';
+import { redactHeadersObject, redactHeaderText } from '../lib/credentials.js';
 import { getLang, t } from '../lib/i18n.js';
 import { checkFileExists, logger } from '../lib/utils.js';
 import type { TaskItem } from '../types/contract.js';
@@ -18,6 +19,36 @@ export interface CacheItem extends Omit<TaskItem, 'options' | 'dlOptions'> {
    */
   current?: TsItemInfo;
   workPoll?: M3u8WorkerPool;
+}
+
+/**
+ * 清理任务的运行期字段（结构化 Cookie）与回调函数。
+ *
+ * `redact` 为真时额外脱敏请求头，用于 `/api/tasks` 与 WebSocket 广播；
+ * 落盘时不能脱敏，否则任务恢复后会丢失用户显式填写的请求头。
+ */
+export function sanitizeTaskItem(item: CacheItem, { redact = false }: { redact?: boolean } = {}): CacheItem {
+  const { workPoll, ...rest } = item;
+  const result = { ...rest } as CacheItem;
+
+  for (const [key, value] of Object.entries(result)) {
+    if (typeof value === 'function') delete result[key as keyof CacheItem];
+  }
+
+  for (const key of ['options', 'dlOptions'] as const) {
+    const source = result[key];
+    if (!source) continue;
+    // 结构化 Cookie 只存在于内存，不落盘、不下发
+    const { cookies, ...rest2 } = source;
+    const options: M3u8DLOptions = { ...rest2 };
+    if (redact && options.headers) {
+      options.headers =
+        typeof options.headers === 'string' ? redactHeaderText(options.headers) : (redactHeadersObject(options.headers) as M3u8DLOptions['headers']);
+    }
+    result[key] = options;
+  }
+
+  return result;
 }
 
 /** 队列落盘最小间隔：批量任务/分片进度会高频触发变更，窗口内合并为一次写 */
@@ -96,15 +127,17 @@ export class TaskStore {
     }
   }
 
+  /** 落盘用快照：去掉回调与运行期 Cookie，保留用户显式填写的请求头 */
   clone() {
     const info: [string, CacheItem][] = [];
-    for (const [url, v] of this.items) {
-      const { workPoll, ...item } = v;
-      for (const [key, value] of Object.entries(item)) {
-        if (typeof value === 'function') delete item[key as keyof typeof item];
-      }
-      info.push([url, item]);
-    }
+    for (const [url, item] of this.items) info.push([url, sanitizeTaskItem(item)]);
+    return info;
+  }
+
+  /** 对外快照：额外脱敏请求头，避免登录态随接口与广播外泄 */
+  cloneForClient() {
+    const info: [string, CacheItem][] = [];
+    for (const [url, item] of this.items) info.push([url, sanitizeTaskItem(item, { redact: true })]);
     return info;
   }
 

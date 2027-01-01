@@ -2,15 +2,24 @@ import { resolve } from 'node:path';
 import { type PackageJson, readJsonFileSync } from '@lzwme/fe-utils';
 import { program } from 'commander';
 import { cyanBright } from 'console-log-colors';
+import { getCacheDir } from './lib/base-dir.js';
 import { detectLanguage, getLang, type Locale, normalizeLang, setLanguage, t } from './lib/i18n.js';
 import { logger } from './lib/utils.js';
 import { VideoSerachAndDL } from './lib/video-search.js';
 import { m3u8BatchDownload } from './m3u8-batch-download';
-import type { MediaLibraryOptions } from './types/contract.js';
+import { CredentialsManager } from './server/credentials-manager.js';
+import type { AccountSite, MediaLibraryOptions } from './types/contract.js';
 import type { CliOptions } from './types/m3u8';
 import { VideoParser } from './video-parser/index.js';
 
 const pkg = readJsonFileSync<PackageJson>(resolve(__dirname, '../package.json'));
+
+/** CLI 与服务端共用同一份账号库（`<cacheDir>/accounts.json`） */
+function createCredentialsManager() {
+  const manager = new CredentialsManager(resolve(getCacheDir(), 'accounts.json'));
+  manager.load();
+  return manager;
+}
 
 process.on('unhandledRejection', r => {
   console.error(r);
@@ -84,6 +93,7 @@ program
   .option('--aria2-secret <secret>', t('cli.option.aria2Secret', initialLang))
   .option('--parser-plugin <paths...>', t('cli.option.parserPlugin', initialLang))
   .option('-H, --headers <headers>', t('cli.option.headers', initialLang))
+  .option('--account <id|site>', t('cli.option.account', initialLang))
   .option('-T, --type <type>', t('cli.option.type', initialLang))
   .option('-I, --ignore-segments <time-segments>', t('cli.option.ignoreSegments', initialLang))
   .option('--no-filter-ads', t('cli.option.noFilterAds', initialLang))
@@ -95,6 +105,19 @@ program
     delete options.progress;
 
     if (urls.length > 0) {
+      // 显式指定账号时注入登录态；未指定时由解析层按域名自动匹配账号库
+      const accountRef = (options as CliOptions & { account?: string }).account;
+      if (accountRef) {
+        const account = createCredentialsManager().resolve(accountRef, urls[0]);
+        if (!account) {
+          logger.error(t('account.error.notFound', getLang(options.lang)));
+          process.exit(1);
+        }
+        options.accountId = account.id;
+        options.cookies = account.cookies;
+      }
+      delete (options as CliOptions & { account?: string }).account;
+
       await m3u8BatchDownload(urls, options).then(r => process.exit(r ? 0 : 1));
     } else program.help();
   });
@@ -154,6 +177,67 @@ program
     console.log(JSON.stringify(result, null, 2));
     process.exit();
   });
+
+program
+  .command('account [action]')
+  .description(t('cli.command.account.description', initialLang))
+  .option('--site <site>', t('cli.option.accountSite', initialLang))
+  .option('--cookie <cookie>', t('cli.option.accountCookie', initialLang))
+  .option('--label <label>', t('cli.option.accountLabel', initialLang))
+  .option('--id <id>', t('cli.option.accountId', initialLang))
+  .option('--lang <lang>', t('cli.option.lang', initialLang))
+  .action(
+    async (
+      action: string | undefined,
+      options: { site?: string; cookie?: string; label?: string; id?: string; lang?: string }
+    ) => {
+      const lang = getLang(options.lang);
+      if (options.lang) setLanguage(lang);
+      const manager = createCredentialsManager();
+      const verb = action || 'list';
+
+      try {
+        switch (verb) {
+          case 'list':
+            // 只输出脱敏后的账号信息，不含 Cookie 明文
+            console.log(JSON.stringify(manager.list(), null, 2));
+            break;
+          case 'add': {
+            const profile = await manager.upsert({
+              id: options.id,
+              site: options.site as AccountSite,
+              cookie: options.cookie || '',
+              label: options.label,
+            });
+            logger.info(t('account.success.saved', lang), profile.label, profile.status);
+            break;
+          }
+          case 'remove': {
+            const removed = await manager.remove(options.id || '');
+            if (!removed) {
+              logger.error(t('account.error.notFound', lang));
+              process.exit(1);
+            }
+            logger.info(t('account.success.removed', lang));
+            break;
+          }
+          case 'check': {
+            const profile = await manager.check(options.id || '');
+            logger.info(t('account.success.checked', lang), profile.label, profile.status);
+            break;
+          }
+          default:
+            logger.error(t('cli.account.unknownAction', lang), verb);
+            process.exit(1);
+        }
+      } catch (error) {
+        logger.error((error as Error).message);
+        process.exit(1);
+      }
+
+      process.exit(0);
+    }
+  );
 
 program.hook('preAction', async () => {
   const options = program.opts<CliOptions>();

@@ -13,9 +13,15 @@ export default {
       info: {
         description: 'Parse a video URL and output detailed information',
       },
+      account: {
+        description: 'Manage site account login state (list / add / remove / check)',
+      },
     },
     info: {
       parsing: 'Parsing video URL:',
+    },
+    account: {
+      unknownAction: 'Unknown account action: ',
     },
     server: {
       missingDependency: 'Failed to start server: missing dependency module',
@@ -62,6 +68,12 @@ export default {
       noConvert: 'After successful download, whether not to merge and convert to mp4 file. Default is true.',
       ffmpegPath: 'Specify ffmpeg executable file path. If not specified, will try to use ffmpeg from system PATH',
       headers: 'Custom request headers. Format: key1=value1\nkey2=value2',
+      account:
+        'Specify a site account (account id or site name) to carry the login state; when omitted, the account library is matched by domain',
+      accountSite: 'Account site, e.g. bilibili, weibo, douyin',
+      accountCookie: 'Account cookie text, supports `Cookie: a=1; b=2` or a Netscape cookies.txt',
+      accountLabel: 'Account display name; falls back to the login nickname when omitted',
+      accountId: 'Account id (required for update, remove and check)',
       type: 'Specify download type. Default is auto-detect based on URL. If batch downloading multiple different URL types, do not set this. Options: m3u8, file, parser',
       ignoreSegments:
         'Ignore video segments, use - to separate start and end time points, multiple separated by commas. Example: 0-10,20-30',
@@ -139,6 +151,20 @@ export default {
     videoInfoNotFound: 'Bilibili video info not found: {bvid}',
     streamNotFound: 'Bilibili video stream URL not found: {bvid}',
     parseFailed: 'Parse failed: {message}',
+    notLoggedIn: 'Not signed in to Bilibili; fell back to the anonymous quality (up to 1080P)',
+    qualityLimited: 'Higher qualities are missing: {missing}. A signed-in account or premium membership may be required',
+  },
+  account: {
+    error: {
+      unsupportedSite: 'Unsupported site',
+      emptyCookie: 'No valid cookie was parsed',
+      notFound: 'Account not found',
+    },
+    success: {
+      saved: 'Account saved',
+      removed: 'Account removed',
+      checked: 'Login status updated',
+    },
   },
   subtitle: {
     empty: 'The subtitle track is empty: {uri}',

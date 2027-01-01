@@ -6,6 +6,7 @@ import {
   normalizeCollectionApiInput,
   searchCollectionSites,
 } from '../../lib/collection-search.js';
+import { resolveRequestHeaders } from '../../lib/credentials.js';
 import { getM3u8Urls } from '../../lib/getM3u8Urls.js';
 import { t } from '../../lib/i18n.js';
 import { sendNotification } from '../../lib/notifier.js';
@@ -14,6 +15,7 @@ import { logger, request } from '../../lib/utils.js';
 import type { CollectionDetail, CollectionListResult } from '../../types/contract.js';
 import { getLangFromRequest } from '../app.js';
 import type { ServerRuntimeConfig } from '../context.js';
+import type { CredentialsManager } from '../credentials-manager.js';
 import type { SearchApiManager } from '../search-api-manager.js';
 
 /** 简单 TTL 内存缓存：过期清理、容量上限与并发请求合并 */
@@ -70,11 +72,12 @@ const resolveDetailCache = createTtlCache<CollectionDetail>(60 * MINUTE);
 export interface SearchRouterOptions {
   cfg: ServerRuntimeConfig;
   searchApiManager: SearchApiManager;
+  credentialsManager: CredentialsManager;
 }
 
 /** 采集站搜索、通知测试与 yt-dlp 状态 */
 export function registerSearchRouters(app: Express, options: SearchRouterOptions) {
-  const { cfg, searchApiManager } = options;
+  const { cfg, searchApiManager, credentialsManager } = options;
 
   app.post('/api/notify/test', async (req, res) => {
     const lang = getLangFromRequest(req);
@@ -277,16 +280,24 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
         return;
       }
 
-      const headers = req.body?.headers ? String(req.body.headers) : cfg.dlOptions.headers;
+      const taskHeaders = req.body?.headers ? String(req.body.headers) : undefined;
+      const accountId = req.body?.accountId ? String(req.body.accountId) : undefined;
       const results = await Promise.all(
         urls.map(async url => {
           if (!/^https?:\/\//i.test(url)) return { url, m3u8Urls: [] as string[] };
           // 本身已是 m3u8/mp4 等媒体直链时直接返回，无需再抓 HTML
           if (/\.(m3u8|mp4|mkv|flv|ts)(\?|$)/i.test(url)) return { url, m3u8Urls: [url] };
           try {
+            // 账号 Cookie 按目标地址的域名注入，任务请求头优先级更高
+            const account = credentialsManager.resolve(accountId, url);
             const found = await getM3u8Urls({
               url,
-              headers,
+              headers: resolveRequestHeaders({
+                url,
+                taskHeaders,
+                defaultHeaders: cfg.dlOptions.headers,
+                cookies: account?.cookies,
+              }),
               deep: 1,
               maxUrls: 10,
               concurrency: 2,

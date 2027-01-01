@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import express from 'express';
+import { REDACTED_VALUE } from '../src/lib/credentials';
+import { CredentialsManager } from '../src/server/credentials-manager';
+import { registerAccountRouters } from '../src/server/routes/accounts';
+import { sanitizeTaskItem, type CacheItem } from '../src/server/task-store';
+import type { AccountProfile } from '../src/types/contract';
+
+describe('账号库', () => {
+  let base: string;
+  let manager: CredentialsManager;
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), 'm3u8dl-accounts-'));
+    manager = new CredentialsManager(join(base, 'accounts.json'));
+    manager.load();
+  });
+
+  after(async () => {
+    await rm(base, { recursive: true, force: true });
+  });
+
+  it('保存账号后对外只暴露 Cookie 名称', async () => {
+    const profile = await manager.upsert({ site: 'weibo', cookie: 'SUB=abc; SUBP=def', label: '我的微博' });
+
+    assert.equal(profile.site, 'weibo');
+    assert.equal(profile.label, '我的微博');
+    assert.equal(profile.status, 'unknown');
+    assert.deepEqual(profile.cookieNames, ['SUB', 'SUBP']);
+    assert.equal('cookies' in profile, false);
+    assert.equal(JSON.stringify(profile).includes('abc'), false);
+  });
+
+  it('账号库文件权限为 0600 且保存 Cookie 明文（仅服务端可读）', async () => {
+    const file = join(base, 'accounts.json');
+    const content = JSON.parse(await readFile(file, 'utf8'));
+    assert.equal(content.accounts.length, 1);
+    assert.equal(content.accounts[0].cookies[0].value, 'abc');
+    assert.equal((await stat(file)).mode & 0o777, 0o600);
+  });
+
+  it('Cookie 为空时报错', async () => {
+    await assert.rejects(() => manager.upsert({ site: 'weibo', cookie: '   ' }), /cookie/i);
+    await assert.rejects(() => manager.upsert({ site: 'unknown' as never, cookie: 'a=1' }), /site|站点/i);
+  });
+
+  it('按 id、站点名与目标域名选择账号', async () => {
+    const [profile] = manager.list();
+
+    assert.equal(manager.resolve(profile.id, 'https://example.com')?.id, profile.id);
+    assert.equal(manager.resolve('weibo', 'https://example.com')?.id, profile.id);
+    assert.equal(manager.resolve(undefined, 'https://weibo.com/tv/show/1')?.id, profile.id);
+    assert.equal(manager.resolve(undefined, 'https://www.bilibili.com/video/BV1'), undefined);
+    assert.equal(manager.resolve('missing', 'https://weibo.com'), undefined);
+    assert.equal(manager.resolve(undefined, 'not-a-url'), undefined);
+  });
+
+  it('指定 id 时更新已有账号，删除后不再匹配', async () => {
+    const [profile] = manager.list();
+    const updated = await manager.upsert({ id: profile.id, site: 'weibo', cookie: 'SUB=new' });
+
+    assert.equal(updated.id, profile.id);
+    assert.deepEqual(updated.cookieNames, ['SUB']);
+    assert.equal(manager.list().length, 1);
+
+    assert.equal(await manager.remove(profile.id), true);
+    assert.equal(manager.list().length, 0);
+    assert.equal(await manager.remove(profile.id), false);
+  });
+
+  it('重新加载后账号仍在', async () => {
+    await manager.upsert({ site: 'weibo', cookie: 'SUB=abc' });
+    const reloaded = new CredentialsManager(join(base, 'accounts.json'));
+    reloaded.load();
+    assert.equal(reloaded.list().length, 1);
+    assert.deepEqual(reloaded.list()[0].cookieNames, ['SUB']);
+  });
+});
+
+describe('账号接口', () => {
+  let base: string;
+  let server: import('node:http').Server;
+  let port: number;
+  let manager: CredentialsManager;
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), 'm3u8dl-accounts-api-'));
+    manager = new CredentialsManager(join(base, 'accounts.json'));
+    manager.load();
+
+    const app = express();
+    app.use(express.json());
+    registerAccountRouters(app, { credentialsManager: manager });
+    server = app.listen(0);
+    await new Promise<void>(resolve => server.once('listening', resolve));
+    const address = server.address();
+    port = typeof address === 'object' && address ? address.port : 0;
+  });
+
+  after(async () => {
+    server.closeAllConnections?.();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    await rm(base, { recursive: true, force: true });
+  });
+
+  const call = async (path: string, body?: unknown) => {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return {
+      status: res.status,
+      body: (await res.json()) as { code: number; message?: string; data?: AccountProfile[] },
+    };
+  };
+
+  it('保存、列表、删除账号，且响应不含 Cookie 明文', async () => {
+    const saved = await call('/api/accounts', { site: 'weibo', cookie: 'SUB=secret-value', label: 'wb' });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.code, 0);
+    assert.equal(JSON.stringify(saved.body).includes('secret-value'), false);
+
+    const list = await call('/api/accounts');
+    assert.equal(list.body.data?.length, 1);
+
+    const id = list.body.data?.[0].id as string;
+    const removed = await call('/api/accounts/delete', { id });
+    assert.equal(removed.body.code, 0);
+
+    const empty = await call('/api/accounts');
+    assert.equal(empty.body.data?.length, 0);
+  });
+
+  it('参数无效时返回 400', async () => {
+    const invalid = await call('/api/accounts', { site: 'weibo', cookie: '' });
+    assert.equal(invalid.status, 400);
+
+    const missing = await call('/api/accounts/delete', { id: 'nope' });
+    assert.equal(missing.status, 404);
+  });
+});
+
+describe('任务脱敏', () => {
+  const item = {
+    url: 'https://www.bilibili.com/video/BV1',
+    status: 'resume',
+    options: { headers: 'Referer: https://www.bilibili.com/\nCookie: SESSDATA=abc', accountId: 'acc-1' },
+    dlOptions: {
+      headers: { referer: 'https://www.bilibili.com/', cookie: 'SESSDATA=abc', 'x-api-key': 'k' },
+      cookies: [{ name: 'SESSDATA', value: 'abc', domain: '.bilibili.com' }],
+    },
+    workPoll: {},
+  } as unknown as CacheItem;
+
+  it('落盘快照去掉运行期 Cookie 但保留请求头明文', () => {
+    const sanitized = sanitizeTaskItem(item);
+
+    assert.equal('cookies' in sanitized.dlOptions!, false);
+    assert.equal('workPoll' in sanitized, false);
+    assert.equal((sanitized.dlOptions!.headers as Record<string, string>).cookie, 'SESSDATA=abc');
+    assert.equal(sanitized.options!.accountId, 'acc-1');
+  });
+
+  it('对外快照脱敏请求头', () => {
+    const sanitized = sanitizeTaskItem(item, { redact: true });
+    const headers = sanitized.dlOptions!.headers as Record<string, string>;
+
+    assert.equal(headers.referer, 'https://www.bilibili.com/');
+    assert.equal(headers.cookie, REDACTED_VALUE);
+    assert.equal(headers['x-api-key'], REDACTED_VALUE);
+    assert.equal(sanitized.options!.headers, `Referer: https://www.bilibili.com/\nCookie: ${REDACTED_VALUE}`);
+  });
+});

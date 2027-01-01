@@ -37,7 +37,7 @@
 - **maxFailedRatio**：分片下载存在失败时不直接失败，而是产出 `.partial` 文件（保留缓存以便续传补片）。默认 `0` 表示必须全部分片成功；`0 < v <= 1` 为允许的失败率阈值。
 - 边下边播：`lib/local-play.ts` 的 `toLocalM3u8` 用已落盘 ts 拼本地 m3u8，`localPlay` 起本地静态服务并跳转 `https://m3u8-player.lzw.me?url=...`。
 - 批量入口 `src/m3u8-batch-download.ts`：按 `options.type` 分派（`parser`→`VideoParser.download`、`file`→`fileDownload`，其余→`m3u8Download`）；空闲 worker 多时 `preDownLoad()` 预取下一集。
-- 缓存布局：`<cacheDir>/<md5(url)>/` 下为分片、`info.json`、`ffconcat.txt`（成功后删）；`<cacheDir>/` 根下为 `config.json`、`cache.json` 等服务端状态文件。
+- 缓存布局：`<cacheDir>/<md5(url)>/` 下为分片、`info.json`、`ffconcat.txt`（成功后删）；`<cacheDir>/` 根下为 `config.json`、`cache.json` 等服务端状态文件，以及**登录态账号库 `accounts.json`（权限 0600）**。
 
 ### ffmpeg
 
@@ -53,7 +53,7 @@ ffmpeg 是**可选组件**，按需获取，不随包发布。**不可用时只�
 
 `DLServer` = Express 5 + `ws`，默认端口 6600，缓存目录 `~/.m3u8-dl/cache`。
 
-- **路由与广播**：REST 路由**按功能域**注册在 `initRouters()` 调用的各个 `registerXRouters` 方法里（`registerBaseRouters` / `registerStorageRouters` / `registerSearchRouters` / `registerSubscriptionRouters` / `registerFfmpegRouters` / `registerTaskRouters` / `registerLocalRouters` / `registerConversionRouters`）。新增路由请放进语义最接近的那一个，不要新开方法。需要主动推送的状态经 `wsSend(type, data)` 广播；WS 鉴权失败 `close(1008)`。
+- **路由与广播**：REST 路由**按功能域**注册在 `initRouters()` 调用的各个 `registerXRouters` 方法里（`registerBaseRouters` / `registerStorageRouters` / `registerSearchRouters` / `registerSubscriptionRouters` / `registerFfmpegRouters` / `registerTaskRouters` / `registerLocalRouters` / `registerConversionRouters` / `registerAccountRouters`）。新增路由请放进语义最接近的那一个，不要新开方法。需要主动推送的状态经 `wsSend(type, data)` 广播；WS 鉴权失败 `close(1008)`。
 - **鉴权与文件访问**：token 比对 `md5(token).slice(0,8)`（`auth.ts` 用 `timingSafeEqual` 比较并按 socket IP 限流失败尝试）；`/localplay` 始终限制在 cacheDir/saveDir 内（`safe-serve.ts` 做 realpath 边界校验，支持根内相对路径与根内绝对路径），`limitFileAccess` / `DS_LIMTE_FILE_ACCESS` 已失效。敏感配置字段由 `routes/base.ts` 脱敏，保存时 `saveConfig` 用 `context.ts` 的固定键白名单而非 `in` 判断。
 - **持久化**：`config.json`（`webOptions` + `dlOptions`，载入时 `assign` 合并）与 `cache.json`（`[url, CacheItem][]`，`resume→pause`，防抖 1s 落盘，`immediate` 跳过窗口）。并发上限 `webOptions.maxDownloads`。
 - **监听地址切换**：`/api/host` 先返回响应再在连接关闭后异步调用 `rebind`（严禁在请求处理中 `await oldServer.close()`，否则等待当前 HTTP 连接结束形成自锁）；`rebind` 内部负责失败回滚旧监听。
@@ -61,7 +61,18 @@ ffmpeg 是**可选组件**，按需获取，不随包发布。**不可用时只�
 
 ### CLI（`src/cli.ts`）
 
-commander。主命令收多个 url → `m3u8BatchDownload`；子命令 `server`、`search|s`（`lib/video-search.ts` + `lib/search-api/`，enquirer 交互）、`info`（打印 `VideoParser.parse` 结果）。`getOptions()` 统一处理 `--lang`、`--debug/--silent`。
+commander。主命令收多个 url → `m3u8BatchDownload`；子命令 `server`、`search|s`（`lib/video-search.ts` + `lib/search-api/`，enquirer 交互）、`info`（打印 `VideoParser.parse` 结果）、`account`（账号库：`list`/`add`/`remove`/`check`）。`getOptions()` 统一处理 `--lang`、`--debug/--silent`；`--account <id|site>` 为任务指定账号。
+
+### 登录态与请求头
+
+登录态（Cookie）是**结构化数据**，不是可以随手拼进 `headers` 的字符串。
+
+- **唯一入口**：`src/lib/credentials.ts` 的 `resolveRequestHeaders({ url, taskHeaders, defaultHeaders, cookies })`，优先级 **账号 Cookie < 默认请求头 < 任务请求头**；任务显式提供请求头（含空串）时不再回退默认头。不要在别处再写一套合并逻辑。
+- **账号库**：`src/server/credentials-manager.ts` 持久化到 `<cacheDir>/accounts.json`（0600），对外只暴露 `AccountProfile`（含 Cookie 名称，不含值）。任务只保存 `accountId` 引用；结构化 Cookie（`M3u8DLOptions.cookies`）只存在于内存，**不落盘、不下发**。
+- **作用域**：账号 Cookie 按目标 URL 的域/路径/secure/过期匹配注入，**只用于解析与页面抓取，不注入媒体直链下载**（避免泄露给 CDN）。
+- **脱敏**：安全头白名单（UA/Referer/Origin/Accept/Accept-Language/Accept-Encoding/Range）之外的请求头一律视为私密。`/api/config`、`/api/tasks`、WS 广播与订阅列表必须走 `redactHeaderText` / `sanitizeTaskItem({ redact: true })`；保存时占位符 `***` 或空值表示「保持原值」，显式删除的行才会被移除。日志同样不能打印请求头明文。
+- **yt-dlp**：Cookie 一律写成 `0600` 的临时 Netscape 文件并用 `--cookies` 传入，**禁止** `--add-header Cookie:`（会暴露在进程列表且无作用域）。
+- **降级要可感知**：未登录、账号权限不足导致的画质降级走 `warnings`（`VideoInfo.warnings` → `VideoParser.download` 合并进结果），不得静默。
 
 ### 视频解析（`src/video-parser/`）
 

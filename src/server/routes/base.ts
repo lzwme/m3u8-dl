@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import { redactHeaderText } from '../../lib/credentials.js';
 import { GH_PROXY_MIRRORS } from '../../lib/github-mirror.js';
 import { t } from '../../lib/i18n.js';
 import { headersToText, logger } from '../../lib/utils.js';
@@ -38,9 +39,14 @@ const SENSITIVE_KEYS = new Set([
  * 生成用于返回给前端的配置快照：敏感字段只回显是否有值。
  *
  * 前端据此显示「已配置」而不是明文；保存时若该字段为空串则保留原值。
+ * 默认请求头同样脱敏：安全头白名单之外的请求头（Cookie / Authorization / 自定义密钥）只回显占位符。
  */
 function redactConfig(cfg: ServerRuntimeConfig) {
-  const data: Record<string, unknown> = { ...cfg.dlOptions, ...cfg.webOptions, headers: headersToText(cfg.dlOptions.headers) };
+  const data: Record<string, unknown> = {
+    ...cfg.dlOptions,
+    ...cfg.webOptions,
+    headers: redactHeaderText(headersToText(cfg.dlOptions.headers)),
+  };
   const hasValue: Record<string, boolean> = {};
   for (const key of SENSITIVE_KEYS) {
     const value = data[key];

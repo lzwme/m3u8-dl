@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, promises as fsPromises, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { mkdirp } from '@lzwme/fe-utils';
+import { domainMatches, getCookieHeaderForUrl, getCookieNames, getEarliestExpiry, parseCookieText, type CookieEntry } from '../lib/credentials.js';
+import { getLang, t } from '../lib/i18n.js';
+import { getRetry, logger } from '../lib/utils.js';
+import type { AccountInput, AccountProfile, AccountSite, AccountStatus } from '../types/contract.js';
+
+/** 各站点 Cookie 的默认域，用于把用户粘贴的 Cookie 串归入正确的域 */
+export const ACCOUNT_SITE_DOMAINS: Record<AccountSite, string> = {
+  bilibili: '.bilibili.com',
+  weibo: '.weibo.com',
+  douyin: '.douyin.com',
+};
+
+/** 落盘形态：Cookie 明文只存在本文件（权限 0600），对外一律只回显脱敏后的 profile */
+interface AccountRecord {
+  id: string;
+  site: AccountSite;
+  label: string;
+  status: AccountStatus;
+  checkedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+  cookies: CookieEntry[];
+}
+
+interface AccountsFile {
+  version: number;
+  accounts: AccountRecord[];
+}
+
+/** B 站登录态校验结果 */
+interface VerifyResult {
+  status: AccountStatus;
+  /** 登录昵称，可用于账号展示名 */
+  nickname?: string;
+}
+
+/**
+ * 站点账号库：登录态（Cookie）的持久化、选择与校验。
+ *
+ * - 独立文件 `<cacheDir>/accounts.json`，与 `config.json` / `cache.json` 分离，权限 0600。
+ * - 对外只暴露 `AccountProfile`（含 Cookie 名称，不含值），Cookie 明文不进入任何 API 响应。
+ * - 任务只保存账号 id，下载时按目标 URL 的域/路径注入 Cookie。
+ */
+export class CredentialsManager {
+  private readonly records = new Map<string, AccountRecord>();
+
+  constructor(private readonly filePath: string) {}
+
+  /** 同步读取账号库；文件不存在或损坏时保持为空，不影响服务启动 */
+  load() {
+    try {
+      if (!existsSync(this.filePath)) return;
+      const raw = JSON.parse(readFileSync(this.filePath, 'utf8')) as AccountsFile;
+      for (const record of raw?.accounts || []) {
+        if (record?.id && Array.isArray(record.cookies)) this.records.set(record.id, record);
+      }
+    } catch (error) {
+      logger.error('[accounts]读取账号库失败:', (error as Error)?.message || error);
+    }
+  }
+
+  /** 账号列表（脱敏） */
+  list(): AccountProfile[] {
+    return [...this.records.values()].map(record => this.toProfile(record));
+  }
+
+  /** 按 id 取账号（脱敏） */
+  get(id: string): AccountProfile | undefined {
+    const record = this.records.get(id);
+    return record ? this.toProfile(record) : undefined;
+  }
+
+  /**
+   * 选择任务使用的账号。
+   *
+   * 显式指定 id 或站点名时按指定值查找；未指定时按目标地址的域名自动匹配账号。
+   */
+  resolve(idOrSite: string | undefined, url: string): { id: string; site: AccountSite; cookies: CookieEntry[] } | undefined {
+    const wanted = String(idOrSite || '').trim();
+    if (wanted) {
+      const byId = this.records.get(wanted);
+      if (byId) return { id: byId.id, site: byId.site, cookies: byId.cookies };
+      const bySite = [...this.records.values()].find(record => record.site === wanted);
+      return bySite ? { id: bySite.id, site: bySite.site, cookies: bySite.cookies } : undefined;
+    }
+
+    let host = '';
+    try {
+      host = new URL(url).hostname.toLowerCase();
+    } catch {
+      return undefined;
+    }
+
+    const matched = [...this.records.values()].find(record => domainMatches(host, ACCOUNT_SITE_DOMAINS[record.site]));
+    return matched ? { id: matched.id, site: matched.site, cookies: matched.cookies } : undefined;
+  }
+
+  /** 新增或更新账号；成功后立即校验登录态（站点支持时） */
+  async upsert(input: AccountInput): Promise<AccountProfile> {
+    const lang = getLang();
+    const site = input?.site;
+    if (!site || !ACCOUNT_SITE_DOMAINS[site]) throw new Error(t('account.error.unsupportedSite', lang));
+
+    const cookies = parseCookieText(input.cookie || '', ACCOUNT_SITE_DOMAINS[site]);
+    if (!cookies.length) throw new Error(t('account.error.emptyCookie', lang));
+
+    const now = Date.now();
+    const existing = input.id ? this.records.get(input.id) : undefined;
+    const record: AccountRecord = {
+      id: existing?.id || randomUUID(),
+      site,
+      label: input.label?.trim() || existing?.label || site,
+      status: existing?.status || 'unknown',
+      checkedAt: existing?.checkedAt,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+      cookies,
+    };
+    this.records.set(record.id, record);
+
+    const verified = await this.verify(record);
+    if (verified.nickname && !input.label?.trim()) record.label = verified.nickname;
+    record.status = verified.status;
+    record.checkedAt = Date.now();
+
+    await this.persist();
+    return this.toProfile(record);
+  }
+
+  /** 删除账号 */
+  async remove(id: string) {
+    const removed = this.records.delete(id);
+    if (removed) await this.persist();
+    return removed;
+  }
+
+  /** 重新校验登录态并更新状态 */
+  async check(id: string): Promise<AccountProfile> {
+    const record = this.records.get(id);
+    if (!record) throw new Error(t('account.error.notFound', getLang()));
+
+    const verified = await this.verify(record);
+    record.status = verified.status;
+    record.checkedAt = Date.now();
+    if (verified.nickname) record.label = verified.nickname;
+    record.updatedAt = Date.now();
+
+    await this.persist();
+    return this.toProfile(record);
+  }
+
+  private toProfile(record: AccountRecord): AccountProfile {
+    return {
+      id: record.id,
+      site: record.site,
+      label: record.label,
+      status: record.status,
+      cookieNames: getCookieNames(record.cookies),
+      checkedAt: record.checkedAt,
+      expiresAt: getEarliestExpiry(record.cookies),
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    };
+  }
+
+  /** 校验登录态；站点不支持或请求失败时返回 `unknown`，不阻塞账号保存 */
+  private async verify(record: AccountRecord): Promise<VerifyResult> {
+    if (record.site !== 'bilibili') return { status: 'unknown' };
+
+    const url = 'https://api.bilibili.com/x/web-interface/nav';
+    const cookie = getCookieHeaderForUrl(record.cookies, url);
+    if (!cookie) return { status: 'expired' };
+
+    try {
+      const { data } = await getRetry<{ code?: number; data?: { isLogin?: boolean; uname?: string } }>(url, {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        referer: 'https://www.bilibili.com/',
+        cookie,
+      });
+
+      if (data?.code === 0 && data.data?.isLogin) return { status: 'active', nickname: data.data.uname };
+      return { status: 'expired' };
+    } catch (error) {
+      logger.warn('[accounts]校验登录态失败:', (error as Error)?.message || error);
+      return { status: 'unknown' };
+    }
+  }
+
+  private async persist() {
+    const payload: AccountsFile = { version: 1, accounts: [...this.records.values()] };
+    await mkdirp(dirname(this.filePath));
+
+    const tmpFile = `${this.filePath}.${process.pid}.tmp`;
+    await fsPromises.writeFile(tmpFile, JSON.stringify(payload, null, 2), { mode: 0o600 });
+    await fsPromises.rename(tmpFile, this.filePath);
+    // 临时文件的权限会随 rename 保留，这里再兜底一次，避免历史文件权限过宽
+    await fsPromises.chmod(this.filePath, 0o600).catch((): void => undefined);
+  }
+}

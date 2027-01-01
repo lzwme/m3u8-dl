@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { isAbsolute, resolve } from 'node:path';
 import { pathToFileURL, URL } from 'node:url';
 import { md5 } from '@lzwme/fe-utils';
 import { VIDEO_EXT_RE } from '../lib/container.js';
+import { resolveRequestHeaders } from '../lib/credentials.js';
 import { dashDownload } from '../lib/dash-download';
 import { fileDownload } from '../lib/file-download';
 import { getLang, t } from '../lib/i18n.js';
@@ -114,7 +116,11 @@ export class VideoParser {
       options.proxyUrl?.trim() || '',
       options.ffmpegPath?.trim() || '',
     ].join('\n');
-    return `${url}\n${optionKey}\n${JSON.stringify(headerKey)}`;
+    const cookieKey = (options.cookies || []).map(cookie => `${cookie.domain}|${cookie.name}|${cookie.value}`).join('\n');
+    // 缓存键不能长期保存登录态明文：统一摘要化，不同凭证仍得到不同键
+    return createHash('sha1')
+      .update(`${url}\n${optionKey}\n${JSON.stringify(headerKey)}\n${cookieKey}`)
+      .digest('hex');
   }
 
   /**
@@ -275,11 +281,13 @@ export class VideoParser {
   public static async download(url: string, options: M3u8DLOptions): Promise<M3u8DLResult> {
     // 始终使用原始请求头回源，避免上一次解析生成的 Referer 覆盖新直链的 Referer
     const requestHeaders = formatHeaders(options.headers);
+    // 解析接口需要登录态：账号 Cookie 按目标地址的作用域注入，不进入下载直链的请求头
+    const parseHeaders = resolveRequestHeaders({ url, taskHeaders: options.headers, cookies: options.cookies });
     let hasRefreshed = false;
 
     while (true) {
       // 透传请求头：部分平台（如 B 站、微博）需要 cookie 才能取到可用地址
-      const info = await VideoParser.parse(url, requestHeaders, options);
+      const info = await VideoParser.parse(url, parseHeaders, options);
       logger.debug('解析视频信息', info);
 
       if (info.code || !info.data?.url) return { errmsg: info.message || '解析视频信息失败', options };
@@ -331,6 +339,11 @@ export class VideoParser {
         );
       } else {
         result = await fileDownload(info.data.url, downloadOptions);
+      }
+
+      // 解析阶段的告警（如未登录导致画质降级）必须带到任务结果，否则用户无从感知
+      if (info.data.warnings?.length) {
+        result.warnings = [...info.data.warnings, ...(result.warnings || [])];
       }
 
       if (hasRefreshed || !result.errmsg || !isExpiredUrlStatus(result)) return result;

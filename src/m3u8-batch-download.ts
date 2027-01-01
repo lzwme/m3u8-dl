@@ -10,6 +10,7 @@ import { existsSync, promises } from 'node:fs';
 import { basename } from 'node:path';
 import { gray, red } from 'console-log-colors';
 import { applyEpisodeNumbering } from './lib/episode-numbering';
+import { resolveRequestHeaders } from './lib/credentials';
 import { fileDownload } from './lib/file-download';
 import { formatOptions } from './lib/format-options';
 import { m3u8Download, preDownLoad, workPollPublic } from './lib/m3u8-download';
@@ -44,7 +45,12 @@ async function formatUrls(urls: string[], options: M3u8DLOptions): Promise<Map<s
       }
     }
 
-    const sources = await VideoParser.expand(url, options.headers, options.bilibiliPages);
+    const sources = await VideoParser.expand(
+      url,
+      // 列表展开（分 P / 收藏夹 / 稍后再看）需要登录态：账号 Cookie 按目标地址作用域注入
+      resolveRequestHeaders({ url, taskHeaders: options.headers, cookies: options.cookies }),
+      options.bilibiliPages
+    );
     for (const source of sources) {
       const urlOptions = applyEpisodeNumbering(options, {
         totalUrls: urls.length,

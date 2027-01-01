@@ -274,6 +274,84 @@
         </div>
       </div>
 
+      <!-- 站点账号（登录态） -->
+      <div
+        v-show="activeTab === 'accounts'"
+        id="config-panel-accounts"
+        role="tabpanel"
+        aria-labelledby="config-tab-accounts"
+        class="space-y-6"
+      >
+        <div class="card p-6">
+          <h2 class="text-base font-semibold mb-2">{{ $t('account.title') }}</h2>
+          <p class="text-sm text-gray-600 mb-6">{{ $t('account.desc') }}</p>
+
+          <form class="space-y-4" @submit.prevent="handleSaveAccount">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="field-label">{{ $t('account.site') }}</label>
+                <select v-model="accountForm.site" class="field">
+                  <option v-for="site in accountSites" :key="site" :value="site">{{ site }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">{{ $t('account.label') }}</label>
+                <input v-model="accountForm.label" class="field" :placeholder="$t('account.labelPlaceholder')" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="field-label">{{ $t('account.cookie') }}</label>
+                <textarea
+                  v-model="accountForm.cookie"
+                  rows="4"
+                  class="field font-mono text-xs"
+                  :placeholder="$t('account.cookiePlaceholder')"
+                ></textarea>
+                <p class="field-hint">{{ $t('account.cookieHint') }}</p>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="btn btn-primary" :disabled="accountsStore.saving">{{ $t('account.save') }}</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card p-6">
+          <h2 class="text-base font-semibold mb-4">{{ $t('account.list') }}</h2>
+          <p v-if="!accountsStore.accounts.length" class="text-sm text-gray-500">{{ $t('account.empty') }}</p>
+          <ul v-else class="space-y-3">
+            <li
+              v-for="account in accountsStore.accounts"
+              :key="account.id"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-4"
+            >
+              <div>
+                <div class="text-sm font-medium">
+                  {{ account.label }}
+                  <span class="text-xs text-gray-500 ml-2">{{ account.site }}</span>
+                  <span
+                    class="text-xs ml-2"
+                    :class="account.status === 'active' ? 'text-status-active' : account.status === 'expired' ? 'text-status-error' : 'text-gray-500'"
+                  >
+                    {{ $t(`account.status.${account.status}`) }}
+                  </span>
+                </div>
+                <div class="text-xs text-gray-500 mt-1">
+                  {{ $t('account.cookieNames', { names: account.cookieNames.join(', ') || '-' }) }}
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-secondary" @click="handleCheckAccount(account.id)">
+                  {{ $t('account.check') }}
+                </button>
+                <button type="button" class="btn btn-secondary" @click="handleRemoveAccount(account.id)">
+                  {{ $t('account.remove') }}
+                </button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
       <!-- 磁盘与分片缓存治理 -->
       <div
         v-show="activeTab === 'storage'"
@@ -799,11 +877,12 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import type { CacheCleanupResult, StorageUsage } from '@lzwme/m3u8-dl/contract';
-import type { GithubMirrorPrefix } from '@/types/api';
+import type { AccountSite, GithubMirrorPrefix } from '@/types/api';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import AppIcon from '@/components/AppIcon.vue';
+import { useAccountsStore } from '@/stores/accounts';
 import { useConfigStore } from '@/stores/config';
 import { useFfmpegStore } from '@/stores/ffmpeg';
 import { useYtDlpStore } from '@/stores/ytdlp';
@@ -819,6 +898,46 @@ const { t } = useI18n();
 
 const configStore = useConfigStore();
 const ffmpegStore = useFfmpegStore();
+const accountsStore = useAccountsStore();
+/** 支持保存登录态的站点 */
+const accountSites: AccountSite[] = ['bilibili', 'weibo', 'douyin'];
+const accountForm = ref<{ site: AccountSite; label: string; cookie: string }>({
+  site: 'bilibili',
+  label: '',
+  cookie: '',
+});
+
+async function handleSaveAccount() {
+  if (!accountForm.value.cookie.trim()) {
+    toast({ text: t('account.cookieRequired'), type: 'error' });
+    return;
+  }
+
+  const result = await accountsStore.save({
+    site: accountForm.value.site,
+    cookie: accountForm.value.cookie,
+    label: accountForm.value.label.trim() || undefined,
+  });
+  toast({ text: result.message || (result.code ? t('account.saveFailed') : t('account.saved')), type: result.code ? 'error' : 'success' });
+
+  if (!result.code) {
+    // 保存成功后立即清空输入：Cookie 明文不应留在表单里
+    accountForm.value.cookie = '';
+    accountForm.value.label = '';
+  }
+}
+
+async function handleCheckAccount(id: string) {
+  const result = await accountsStore.check(id);
+  toast({ text: result.message || (result.code ? t('account.checkFailed') : t('account.checked')), type: result.code ? 'error' : 'success' });
+}
+
+async function handleRemoveAccount(id: string) {
+  if (!window.confirm(t('account.removeConfirm'))) return;
+  const result = await accountsStore.remove(id);
+  toast({ text: result.message || (result.code ? t('account.removeFailed') : t('account.removed')), type: result.code ? 'error' : 'success' });
+}
+
 const token = ref(configStore.token || '');
 /** 监听地址：改动后立即生效（服务端重启 HTTP 监听） */
 const host = ref(configStore.config.host || '127.0.0.1');
@@ -850,9 +969,9 @@ const showCacheCleanupConfirm = ref(false);
 
 const { connect } = useWebSocket('');
 
-type ConfigTabKey = 'general' | 'storage' | 'notification' | 'components' | 'local';
+type ConfigTabKey = 'general' | 'accounts' | 'storage' | 'notification' | 'components' | 'local';
 const CONFIG_TAB_STORAGE_KEY = 'm3u8dl-config-tab';
-const CONFIG_TAB_KEYS: ConfigTabKey[] = ['general', 'storage', 'notification', 'components', 'local'];
+const CONFIG_TAB_KEYS: ConfigTabKey[] = ['general', 'accounts', 'storage', 'notification', 'components', 'local'];
 
 /** 旧版把两个组件放在 'ffmpeg' 标签里，这里兼容该持久化值与 ?tab=ffmpeg 查询参数 */
 const LEGACY_TAB_KEYS: Record<string, ConfigTabKey> = { ffmpeg: 'components' };
@@ -887,6 +1006,7 @@ const componentTabStatusTitle = computed(() =>
 
 const tabs = computed(() => [
   { key: 'general' as const, label: t('config.tabs.general'), icon: 'fa-sliders-h' },
+  { key: 'accounts' as const, label: t('config.tabs.accounts'), icon: 'fa-user' },
   { key: 'storage' as const, label: t('config.tabs.storage'), icon: 'fa-database' },
   { key: 'notification' as const, label: t('config.tabs.notification'), icon: 'fa-bell' },
   {
@@ -1442,6 +1562,7 @@ onMounted(async () => {
   void loadFfmpegStatus();
   void loadYtDlpStatus();
   void loadStorage();
+  void accountsStore.load();
   void ffmpegStore.loadSources().then(list => {
     if (!list.length) return;
     // 首次加载优先选第一个源（配置了自定义前缀时它就是 custom-prefix）

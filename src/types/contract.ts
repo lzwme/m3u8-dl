@@ -111,6 +111,12 @@ export interface TaskOptions {
   library?: MediaLibraryOptions;
   /** 请求头，`Key: Value` 每行一条。任务显式提供时以任务为准，留空串表示不使用全局默认 */
   headers?: string;
+  /**
+   * 站点账号 id（账号库引用）。
+   *
+   * 登录态只存账号库，任务仅保存引用；未指定时按目标地址的域名自动匹配账号。
+   */
+  accountId?: string;
   /** 普通文件下载后端；未设置时使用服务端全局配置 */
   downloadBackend?: DownloadBackend;
   aria2RpcUrl?: string;
@@ -570,3 +576,44 @@ export interface ApiResponse<T = unknown> {
   message?: string;
   data?: T;
 }
+
+/** 支持保存登录态的站点 */
+export type AccountSite = 'bilibili' | 'weibo' | 'douyin';
+
+/**
+ * 账号登录态。
+ *
+ * - `active`：最近一次校验确认已登录
+ * - `expired`：Cookie 已过期或校验确认未登录
+ * - `unknown`：站点未提供校验接口，仅表示 Cookie 已保存
+ */
+export type AccountStatus = 'active' | 'expired' | 'unknown';
+
+/** 站点账号（对外形态，**不含 Cookie 明文**） */
+export interface AccountProfile {
+  id: string;
+  site: AccountSite;
+  /** 展示名称：登录昵称或用户备注 */
+  label: string;
+  status: AccountStatus;
+  /** 已保存的 Cookie 名称，不含值 */
+  cookieNames: string[];
+  /** 最近一次校验登录态的时间 */
+  checkedAt?: number;
+  /** 最早的非会话 Cookie 过期时间（秒级时间戳） */
+  expiresAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** 新增或更新账号的输入 */
+export interface AccountInput {
+  /** 指定 id 时更新已有账号，否则按站点新增或覆盖 */
+  id?: string;
+  site: AccountSite;
+  /** 用户粘贴的 Cookie 文本：`Cookie: a=1; b=2` 或 Netscape `cookies.txt` */
+  cookie: string;
+  /** 备注名；留空时取登录昵称或站点名 */
+  label?: string;
+}
+

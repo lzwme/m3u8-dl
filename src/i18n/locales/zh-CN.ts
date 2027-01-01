@@ -13,9 +13,15 @@ export default {
       info: {
         description: '解析视频 URL 并输出详细信息',
       },
+      account: {
+        description: '管理站点账号登录态（list / add / remove / check）',
+      },
     },
     info: {
       parsing: '正在解析视频 URL:',
+    },
+    account: {
+      unknownAction: '未知的账号操作：',
     },
     server: {
       missingDependency: '启动服务失败：缺少依赖模块',
@@ -60,6 +66,11 @@ export default {
       noConvert: '下载成功后，是否不合并转换为 mp4 文件。默认为 true。',
       ffmpegPath: '指定 ffmpeg 可执行文件路径。如果未指定，则尝试使用系统 PATH 中的 ffmpeg',
       headers: '自定义请求头。格式为 key1=value1\nkey2=value2',
+      account: '指定站点账号（账号 id 或站点名），用于携带登录态；未指定时按域名自动匹配账号库',
+      accountSite: '账号所属站点，如 bilibili、weibo、douyin',
+      accountCookie: '账号 Cookie 文本，支持 `Cookie: a=1; b=2` 或 Netscape cookies.txt',
+      accountLabel: '账号备注名；留空时取登录昵称',
+      accountId: '账号 id（更新、删除、校验时必填）',
       type: '指定下载类型。默认根据URL自动识别，如果是批量下载多个不同 URL 类型，请不要设置。可选值：m3u8, file, parser',
       ignoreSegments: '忽略的视频片段，用-分割起始时间点，多个用逗号分隔。如：0-10,20-30',
       noFilterAds: '关闭自动识别并过滤疑似广告分片（默认开启）',
@@ -136,6 +147,20 @@ export default {
     videoInfoNotFound: '未找到 B 站视频信息：{bvid}',
     streamNotFound: '未获取到 B 站视频流地址：{bvid}',
     parseFailed: '解析失败：{message}',
+    notLoggedIn: '未登录 B 站账号，已降级为未登录画质（最高 1080P）',
+    qualityLimited: '缺少更高画质：{missing}，可能需要登录账号或大会员',
+  },
+  account: {
+    error: {
+      unsupportedSite: '不支持的站点',
+      emptyCookie: '未解析到有效的 Cookie',
+      notFound: '账号不存在',
+    },
+    success: {
+      saved: '账号已保存',
+      removed: '账号已删除',
+      checked: '登录态已更新',
+    },
   },
   subtitle: {
     empty: '字幕为空：{uri}',

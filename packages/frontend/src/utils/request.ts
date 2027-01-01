@@ -2,6 +2,8 @@
 
 import { detectBrowserLanguage, i18n } from '@/i18n';
 import type {
+  AccountInput,
+  AccountProfile,
   ApiResponse,
   FfmpegLatestRelease,
   FfmpegSource,
@@ -175,10 +177,16 @@ export async function renameDownload(url: string, newFilename: string): Promise<
  * @param url 视频播放页地址
  * @param headers 自定义请求头
  * @param subUrlRegex 子页面 URL 正则表达式（可选）
+ * @param accountId 站点账号 id（可选），用于携带登录态抓取页面
  * @returns M3U8 URLs 数组，格式为 [url, filename] 的元组数组
  */
-export async function getM3u8Urls(url: string, headers?: string, subUrlRegex?: string): Promise<M3u8UrlsResponse> {
-  return post<Array<[string, string]>>('/api/getM3u8Urls', { url, headers, subUrlRegex }) as Promise<M3u8UrlsResponse>;
+export async function getM3u8Urls(
+  url: string,
+  headers?: string,
+  subUrlRegex?: string,
+  accountId?: string
+): Promise<M3u8UrlsResponse> {
+  return post<Array<[string, string]>>('/api/getM3u8Urls', { url, headers, subUrlRegex, accountId }) as Promise<M3u8UrlsResponse>;
 }
 
 /**
@@ -268,4 +276,25 @@ export async function cancelYtDlpDownload(): Promise<OperationResponse> {
 export async function fetchLatestYtDlpRelease(): Promise<FfmpegLatestRelease | null> {
   const result = await get<FfmpegLatestRelease>('/api/ytdlp/latest');
   return result.code === 0 && result.data?.release ? result.data : null;
+}
+
+/** 获取站点账号列表（脱敏，不含 Cookie 明文） */
+export async function fetchAccounts(): Promise<AccountProfile[]> {
+  const result = await get<AccountProfile[]>('/api/accounts');
+  return result.code === 0 && result.data ? result.data : [];
+}
+
+/** 新增或更新站点账号（`id` 存在时更新） */
+export async function saveAccount(input: AccountInput): Promise<ApiResponse<AccountProfile>> {
+  return post<AccountProfile>('/api/accounts', input);
+}
+
+/** 重新校验账号登录态 */
+export async function checkAccount(id: string): Promise<ApiResponse<AccountProfile>> {
+  return post<AccountProfile>('/api/accounts/check', { id });
+}
+
+/** 删除账号 */
+export async function deleteAccount(id: string): Promise<OperationResponse> {
+  return post<never>('/api/accounts/delete', { id }) as Promise<OperationResponse>;
 }

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { redactHeaderText } from '../lib/credentials.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
-import type { Subscription, SubscriptionCheckResult } from '../types/contract.js';
+import type { Subscription, SubscriptionCheckResult, TaskOptions } from '../types/contract.js';
 import type { M3u8DLOptions } from '../types/m3u8.js';
 import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
@@ -10,6 +11,8 @@ interface SubscriptionManagerOptions {
   filePath: string;
   hasTask: (url: string) => boolean;
   startDownload: (url: string, options: M3u8DLOptions) => Promise<unknown>;
+  /** 解析最终生效的请求头（账号 Cookie < 默认请求头 < 任务请求头） */
+  resolveHeaders?: (url: string, options: TaskOptions) => Record<string, string>;
 }
 
 export type SubscriptionInput = Partial<Subscription> & Pick<Subscription, 'url'>;
@@ -21,6 +24,12 @@ export class SubscriptionManager {
   private timer: NodeJS.Timeout | null = null;
 
   constructor(private options: SubscriptionManagerOptions) {}
+
+  /** 对外形态：请求头脱敏，避免订阅里的登录态随接口外泄 */
+  private toPublic(item: Subscription): Subscription {
+    if (!item.options?.headers) return item;
+    return { ...item, options: { ...item.options, headers: redactHeaderText(item.options.headers) } };
+  }
 
   load() {
     try {
@@ -39,7 +48,7 @@ export class SubscriptionManager {
   }
 
   list() {
-    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt);
+    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt).map(item => this.toPublic(item));
   }
 
   add(input: SubscriptionInput) {
@@ -59,7 +68,7 @@ export class SubscriptionManager {
     };
     this.items.set(item.id, item);
     this.save();
-    return item;
+    return this.toPublic(item);
   }
 
   update(id: string, input: SubscriptionInput) {
@@ -76,7 +85,7 @@ export class SubscriptionManager {
     if (input.enabled != null) item.enabled = input.enabled;
     if (input.options) item.options = input.options;
     this.save();
-    return item;
+    return this.toPublic(item);
   }
 
   remove(id: string) {
@@ -93,12 +102,13 @@ export class SubscriptionManager {
 
     try {
       const isDirectVideo = /\.(m3u8|mp4)(?:$|\?)/i.test(item.url);
+      const headers = this.options.resolveHeaders?.(item.url, item.options) ?? item.options.headers;
       const found = isDirectVideo
         ? ([[item.url, item.name]] as Array<[string, string]>)
         : Array.from(
             await getM3u8Urls({
               url: item.url,
-              headers: item.options.headers,
+              headers,
               subUrlRegex: item.subUrlRegex,
             })
           );

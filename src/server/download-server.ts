@@ -5,6 +5,7 @@ import { cyan, gray, red } from 'console-log-colors';
 import type { Express } from 'express';
 import type { WebSocketServer } from 'ws';
 import { getCacheDir, getDirSummary, resolveServerConfigPath } from '../lib/base-dir.js';
+import { mergeRedactedHeaderText, redactHeadersObject, resolveRequestHeaders } from '../lib/credentials.js';
 import { fileDownload } from '../lib/file-download.js';
 import { formatOptions } from '../lib/format-options.js';
 import { getM3u8Urls } from '../lib/getM3u8Urls.js';
@@ -13,7 +14,7 @@ import { getLang, t } from '../lib/i18n.js';
 import { initProxy } from '../lib/init-proxy.js';
 import { m3u8Download } from '../lib/m3u8-download.js';
 import { sendNotification } from '../lib/notifier.js';
-import { checkFileExists, headersToText, logger, resolveHeaders } from '../lib/utils.js';
+import { checkFileExists, headersToText, logger } from '../lib/utils.js';
 import type { ServerConfig, ServerInfo } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLResult, M3u8WorkerPool } from '../types/m3u8.js';
 import { VideoParser } from '../video-parser/index.js';
@@ -23,8 +24,10 @@ import { hashToken } from './auth.js';
 import { CacheStorageManager } from './cache-storage.js';
 import { SERVER_DERIVED_CONFIG_KEYS, SERVER_DL_OPTION_KEYS, SERVER_WEB_OPTION_KEYS, type ServerRuntimeConfig } from './context.js';
 import { ConversionManager } from './conversion-manager.js';
+import { CredentialsManager } from './credentials-manager.js';
 import { FfmpegManager, isCommandName } from './ffmpeg-manager.js';
 import { readJsonFile, writeJsonFileAtomic } from './json-file.js';
+import { registerAccountRouters } from './routes/accounts.js';
 import { registerBaseRouters } from './routes/base.js';
 import { registerConversionRouters } from './routes/conversion.js';
 import { registerFfmpegRouters } from './routes/ffmpeg.js';
@@ -36,7 +39,7 @@ import { registerTaskRouters } from './routes/tasks.js';
 import { registerYtDlpRouters } from './routes/ytdlp.js';
 import { SearchApiManager } from './search-api-manager.js';
 import { SubscriptionManager } from './subscription-manager.js';
-import { type CacheItem, TaskStore } from './task-store.js';
+import { type CacheItem, sanitizeTaskItem, TaskStore } from './task-store.js';
 import { YtDlpManager } from './ytdlp-manager.js';
 
 interface DLServerOptions {
@@ -171,6 +174,8 @@ export class DLServer {
   private ytDlpManager: YtDlpManager;
   /** 采集 API 配置管理 */
   private searchApiManager: SearchApiManager;
+  /** 站点账号库：登录态（Cookie）的持久化与按域注入 */
+  private credentialsManager: CredentialsManager;
   /** 正在下载的任务数量 */
   private get downloading() {
     return Array.from(this.taskStore.items.values()).filter(item => item.status === 'resume').length;
@@ -188,6 +193,8 @@ export class DLServer {
     });
     this.searchApiManager = new SearchApiManager(resolve(opts.cacheDir, 'api-sites.json'));
     this.searchApiManager.load();
+    this.credentialsManager = new CredentialsManager(resolve(opts.cacheDir, 'accounts.json'));
+    this.credentialsManager.load();
 
     if (opts.token) opts.token = hashToken(opts.token);
     this.ffmpegManager = new FfmpegManager({
@@ -251,6 +258,13 @@ export class DLServer {
       filePath: resolve(this.options.cacheDir, 'subscriptions.json'),
       hasTask: url => this.taskStore.items.has(url),
       startDownload: (url, options) => this.startDownload(url, options),
+      resolveHeaders: (url, options) =>
+        resolveRequestHeaders({
+          url,
+          taskHeaders: options.headers,
+          defaultHeaders: this.cfg.dlOptions.headers,
+          cookies: this.credentialsManager.resolve(options.accountId, url)?.cookies,
+        }),
     });
     this.subscriptionManager.load();
     const handle = await createServerApp({
@@ -259,7 +273,7 @@ export class DLServer {
       token: this.options.token,
       serverInfo: this.serverInfo,
       checkDLFiles: () => this.taskStore.checkFiles(),
-      getTasks: () => Object.fromEntries(this.taskStore.clone()),
+      getTasks: () => Object.fromEntries(this.taskStore.cloneForClient()),
     });
     this.app = handle.app;
     this.serverHandle = handle;
@@ -381,9 +395,13 @@ export class DLServer {
     }
 
     for (const [key, value] of Object.entries(config)) {
-      // 请求头统一以 `Key: Value` 文本保存，方便前端编辑
+      // 请求头统一以 `Key: Value` 文本保存；前端回显的是脱敏文本，占位符表示「保持原值」
       if (key === 'headers') {
-        this.cfg.dlOptions.headers = headersToText(value as M3u8DLOptions['headers']);
+        if (value === undefined || value === null) continue;
+        this.cfg.dlOptions.headers = mergeRedactedHeaderText(
+          headersToText(value as M3u8DLOptions['headers']),
+          headersToText(this.cfg.dlOptions.headers)
+        );
         continue;
       }
       // 侧栏隐藏项只接受字符串数组并去重
@@ -436,11 +454,24 @@ export class DLServer {
     if (!url) return logger.error('[satartDownload]Invalid URL:', url);
     options = options || {};
 
-    // 任务显式提供的请求头（含空串）优先；未提供时回退到全局默认请求头
-    const mergedHeaders = resolveHeaders(options.headers, this.cfg.dlOptions.headers);
+    // 登录态来自账号库：显式指定 accountId 时按指定值取，否则按域名自动匹配
+    const account = this.credentialsManager.resolve(options.accountId, url);
+    // 下载请求头只含默认头与任务头：账号 Cookie 不注入媒体直链，避免泄露给 CDN 等第三方域名
+    const mergedHeaders = resolveRequestHeaders({
+      url,
+      taskHeaders: options.headers,
+      defaultHeaders: this.cfg.dlOptions.headers,
+    });
 
     if (url.endsWith('.html')) {
-      const item = Array.from(await getM3u8Urls({ url, headers: mergedHeaders }))[0];
+      // 页面嗅探需要登录态：按目标地址的作用域注入账号 Cookie
+      const pageHeaders = resolveRequestHeaders({
+        url,
+        taskHeaders: options.headers,
+        defaultHeaders: this.cfg.dlOptions.headers,
+        cookies: account?.cookies,
+      });
+      const item = Array.from(await getM3u8Urls({ url, headers: pageHeaders }))[0];
       if (!item) return logger.error('[startDownload]不是有效(包含)M3U8的地址:', url);
       url = item[0];
       if (!options.filename) options.filename = item[1];
@@ -450,6 +481,11 @@ export class DLServer {
     const mergedOptions: M3u8DLOptions = { ...this.cfg.dlOptions, ...options, cacheDir: this.options.cacheDir };
     if (Object.keys(mergedHeaders).length) mergedOptions.headers = mergedHeaders;
     else delete mergedOptions.headers;
+    // 账号引用写入任务参数（可落盘），结构化 Cookie 只留在内存供本次运行使用
+    if (account) {
+      mergedOptions.accountId = account.id;
+      mergedOptions.cookies = account.cookies;
+    }
 
     // config.json 中可能残留旧的 ffmpegPath（如 WebUI 曾下载到 /app/bin/ffmpeg 但镜像重建后文件不存在）。
     // 用 configured → managed → system 的探测结果作为最终生效路径，避免状态显示可用但下载仍使用失效路径。
@@ -460,7 +496,8 @@ export class DLServer {
     const { options: dlOptions } = await formatOptions(url, mergedOptions);
     if (!dlOptions.saveDir) dlOptions.saveDir = this.cfg.dlOptions.saveDir;
     const cacheItem = this.taskStore.items.get(url) || { options, dlOptions, status: 'pending', url };
-    logger.debug('startDownload', url, dlOptions, cacheItem.status);
+    // 日志不能打印登录态：请求头脱敏后再输出
+    logger.debug('startDownload', url, { ...dlOptions, headers: redactHeadersObject(dlOptions.headers) }, cacheItem.status);
 
     if (cacheItem.status === 'resume') return;
 
@@ -604,7 +641,7 @@ export class DLServer {
       };
 
       if (dlOptions.type === 'parser') {
-        console.log('\n\nDownloading with VideoParser\n\n', dlOptions, url);
+        console.log('\n\nDownloading with VideoParser\n\n', { ...dlOptions, headers: redactHeadersObject(dlOptions.headers) }, url);
         VideoParser.download(url, opts)
           .then(r => settle(r))
           .catch(onError);
@@ -688,13 +725,12 @@ export class DLServer {
     // rebind 后 this.wss 指向新实例，统一从这里取
     const wss = this.serverHandle?.getWss() || this.wss;
     if (type === 'tasks' && !data) {
-      data = Object.fromEntries(this.taskStore.clone());
+      data = Object.fromEntries(this.taskStore.cloneForClient());
     } else if (type === 'progress' && typeof data === 'string') {
       const item = this.taskStore.items.get(data);
       if (!item) return;
 
-      const { workPoll, ...stats } = item;
-      data = [{ ...stats, url: data }];
+      data = [{ ...sanitizeTaskItem(item, { redact: true }), url: data }];
     }
 
     // 广播进度信息给所有客户端
@@ -729,6 +765,10 @@ export class DLServer {
     registerSearchRouters(app, {
       cfg: this.cfg,
       searchApiManager: this.searchApiManager,
+      credentialsManager: this.credentialsManager,
+    });
+    registerAccountRouters(app, {
+      credentialsManager: this.credentialsManager,
     });
     registerSubscriptionRouters(app, {
       subscriptionManager: this.subscriptionManager,
@@ -742,12 +782,14 @@ export class DLServer {
     registerTaskRouters(app, {
       cfg: this.cfg,
       taskStore: this.taskStore,
+      credentialsManager: this.credentialsManager,
       startDownload: (url, options) => this.startDownload(url, options),
       startNextPending: () => this.startNextPending(),
       wsSend: (type, data) => this.wsSend(type, data),
     });
     registerLocalRouters(app, {
       cfg: this.cfg,
+      credentialsManager: this.credentialsManager,
       options: {
         cacheDir: this.options.cacheDir,
         limitFileAccess: this.options.limitFileAccess,
