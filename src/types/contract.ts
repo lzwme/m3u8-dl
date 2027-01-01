@@ -639,3 +639,21 @@ export interface AccountInput {
   /** 备注名；留空时取登录昵称或站点名 */
   label?: string;
 }
+
+/** B 站扫码登录二维码 */
+export interface AccountQrCode {
+  /** 扫码地址，前端据此渲染二维码 */
+  url: string;
+  /** 轮询用的二维码 key */
+  key: string;
+}
+
+/** 扫码轮询状态 */
+export type AccountQrStatus = 'pending' | 'scanned' | 'success' | 'expired' | 'error';
+
+/** 扫码轮询结果；登录成功后由服务端直接写入账号库，前端只拿到账号信息 */
+export interface AccountQrPollResult {
+  status: AccountQrStatus;
+  message?: string;
+  profile?: AccountProfile;
+}

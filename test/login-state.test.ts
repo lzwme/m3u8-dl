@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { getMissingQualities } from '../src/video-parser/parsers/bilibili/api';
+import { parseSetCookieHeader } from '../src/video-parser/parsers/bilibili/login';
 import { prepareCookieArgs } from '../src/video-parser/parsers/ytdlp-parser';
 
 describe('B 站缺失画质', () => {
@@ -19,6 +20,36 @@ describe('B 站缺失画质', () => {
     assert.deepEqual(getMissingQualities(playUrl, new Set([80])), ['高清 1080P60', '4K 超清']);
     assert.deepEqual(getMissingQualities(playUrl, new Set([80, 112, 120])), []);
     assert.deepEqual(getMissingQualities({ quality: 80, accept_quality: [] }, new Set()), []);
+  });
+});
+
+describe('B 站扫码登录 Cookie 解析', () => {
+  it('解析 Set-Cookie 的域、路径、secure 与过期时间', () => {
+    const now = Date.UTC(2026, 0, 1);
+    const cookies = parseSetCookieHeader(
+      [
+        'SESSDATA=abc; Domain=.bilibili.com; Path=/; Secure; Max-Age=3600',
+        'bili_jct=def; Path=/',
+        'DedeUserID=123; Expires=Wed, 01 Jan 2027 00:00:00 GMT',
+        'invalid-without-equals',
+      ],
+      now
+    );
+
+    assert.equal(cookies.length, 3);
+    assert.deepEqual(cookies[0], {
+      name: 'SESSDATA',
+      value: 'abc',
+      domain: '.bilibili.com',
+      path: '/',
+      secure: true,
+      expires: Math.floor(now / 1000) + 3600,
+    });
+    // 缺省域归入 .bilibili.com，缺省过期时间视为会话 Cookie
+    assert.equal(cookies[1].domain, '.bilibili.com');
+    assert.equal(cookies[1].secure, false);
+    assert.equal(cookies[1].expires, 0);
+    assert.equal(cookies[2].expires, Math.floor(Date.parse('Wed, 01 Jan 2027 00:00:00 GMT') / 1000));
   });
 });
 

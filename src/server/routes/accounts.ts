@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import { t } from '../../lib/i18n.js';
 import { logger } from '../../lib/utils.js';
 import type { AccountInput } from '../../types/contract.js';
+import { createQrCode, pollQrCode } from '../../video-parser/parsers/bilibili/login.js';
 import { getLangFromRequest } from '../app.js';
 import type { CredentialsManager } from '../credentials-manager.js';
 
@@ -55,6 +56,47 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
       res.json({ code: 0, message: t('account.success.removed', lang) });
     } catch (error) {
       const message = (error as Error)?.message || t('api.error.unknown', lang);
+      res.status(400).json({ code: 1, message });
+    }
+  });
+
+  /** 申请 B 站扫码登录二维码 */
+  app.post('/api/accounts/qrcode', async (_req, res) => {
+    try {
+      const info = await createQrCode();
+      res.json({ code: 0, data: info });
+    } catch (error) {
+      const message = (error as Error)?.message || '获取二维码失败';
+      logger.warn('[accounts]获取二维码失败:', message);
+      res.status(400).json({ code: 1, message });
+    }
+  });
+
+  /**
+   * 轮询扫码结果。
+   *
+   * 登录成功后由服务端直接写入账号库，Cookie 不经过前端；前端只拿到账号信息。
+   */
+  app.get('/api/accounts/qrcode/poll', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    const key = String(req.query.key || '').trim();
+    if (!key) {
+      res.status(400).json({ code: 1, message: t('api.error.invalidParams', lang) });
+      return;
+    }
+
+    try {
+      const result = await pollQrCode(key);
+      if (result.status !== 'success') {
+        res.json({ code: 0, data: { status: result.status, message: result.message } });
+        return;
+      }
+
+      const profile = await credentialsManager.upsert({ site: 'bilibili', cookies: result.cookies });
+      res.json({ code: 0, message: t('account.success.saved', lang), data: { status: 'success', profile } });
+    } catch (error) {
+      const message = (error as Error)?.message || t('api.error.unknown', lang);
+      logger.warn('[accounts]扫码登录失败:', message);
       res.status(400).json({ code: 1, message });
     }
   });

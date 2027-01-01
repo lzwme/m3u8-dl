@@ -4,6 +4,8 @@ import { detectBrowserLanguage, i18n } from '@/i18n';
 import type {
   AccountInput,
   AccountProfile,
+  AccountQrCode,
+  AccountQrPollResult,
   ApiResponse,
   FfmpegLatestRelease,
   FfmpegSource,
@@ -292,4 +294,14 @@ export async function checkAccount(id: string): Promise<ApiResponse<AccountProfi
 /** 删除账号 */
 export async function deleteAccount(id: string): Promise<OperationResponse> {
   return post<never>('/api/accounts/delete', { id }) as Promise<OperationResponse>;
+}
+
+/** 申请 B 站扫码登录二维码 */
+export async function createAccountQrCode(): Promise<ApiResponse<AccountQrCode>> {
+  return post<AccountQrCode>('/api/accounts/qrcode', {});
+}
+
+/** 轮询扫码结果；登录成功后服务端直接写入账号库 */
+export async function pollAccountQrCode(key: string): Promise<ApiResponse<AccountQrPollResult>> {
+  return get<AccountQrPollResult>(`/api/accounts/qrcode/poll?key=${encodeURIComponent(key)}`);
 }

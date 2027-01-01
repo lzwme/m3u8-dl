@@ -317,6 +317,19 @@
                 </button>
                 <span class="text-xs text-gray-500">{{ $t('account.importHint') }}</span>
               </div>
+              <div v-if="accountForm.site === 'bilibili'" class="md:col-span-2 flex flex-wrap items-center gap-2">
+                <button type="button" class="btn btn-secondary" :disabled="qrLoading" @click="handleStartQrLogin">
+                  {{ $t('account.qrLogin') }}
+                </button>
+                <span class="text-xs text-gray-500">{{ $t('account.qrHint') }}</span>
+              </div>
+              <div v-if="qrCode" class="md:col-span-2 flex flex-wrap items-center gap-4 rounded-lg bg-gray-50 p-4">
+                <QrcodeVue :value="qrCode.url" :size="168" level="M" render-as="svg" :margin="2" />
+                <div class="space-y-2">
+                  <p class="text-sm">{{ qrStatusText }}</p>
+                  <button type="button" class="btn btn-secondary" @click="handleCloseQrLogin">{{ $t('account.qrClose') }}</button>
+                </div>
+              </div>
             </div>
             <div class="flex justify-end">
               <button type="submit" class="btn btn-primary" :disabled="accountsStore.saving">{{ $t('account.save') }}</button>
@@ -882,11 +895,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import QrcodeVue from 'qrcode.vue';
 import type { CacheCleanupResult, StorageUsage } from '@lzwme/m3u8-dl/contract';
-import type { AccountSite, GithubMirrorPrefix } from '@/types/api';
+import type { AccountQrCode, AccountQrStatus, AccountSite, GithubMirrorPrefix } from '@/types/api';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -901,7 +915,7 @@ import { envConfig } from '@/utils/env';
 import { formatSize } from '@/utils/format';
 import { getHeaderTemplates, readHeaderTemplateValue } from '@/utils/headers';
 import { isNavItemHidden, NAV_ITEMS } from '@/utils/nav-items';
-import { get, post } from '@/utils/request';
+import { createAccountQrCode, get, pollAccountQrCode, post } from '@/utils/request';
 import { toast } from '@/utils/toast';
 
 const { t } = useI18n();
@@ -918,6 +932,67 @@ const accountForm = ref<{ site: AccountSite; label: string; cookie: string }>({
 });
 /** 正在从内置浏览器会话导入登录态 */
 const importing = ref(false);
+
+/** B 站扫码登录 */
+const qrCode = ref<AccountQrCode | null>(null);
+const qrStatus = ref<AccountQrStatus>('pending');
+const qrLoading = ref(false);
+let qrTimer: number | null = null;
+
+const qrStatusText = computed(() => t(`account.qrStatus.${qrStatus.value}`));
+
+function stopQrPolling() {
+  if (qrTimer !== null) {
+    window.clearInterval(qrTimer);
+    qrTimer = null;
+  }
+}
+
+async function handleStartQrLogin() {
+  qrLoading.value = true;
+  stopQrPolling();
+  try {
+    const result = await createAccountQrCode();
+    if (result.code !== 0 || !result.data) {
+      toast({ text: result.message || t('account.qrFailed'), type: 'error' });
+      return;
+    }
+
+    qrCode.value = result.data;
+    qrStatus.value = 'pending';
+    qrTimer = window.setInterval(() => void handlePollQrCode(), 2000);
+  } finally {
+    qrLoading.value = false;
+  }
+}
+
+async function handlePollQrCode() {
+  if (!qrCode.value) return;
+  const result = await pollAccountQrCode(qrCode.value.key);
+  if (result.code !== 0 || !result.data) {
+    qrStatus.value = 'error';
+    stopQrPolling();
+    return;
+  }
+
+  qrStatus.value = result.data.status;
+  if (result.data.status === 'success') {
+    // Cookie 由服务端直接写入账号库，前端只刷新账号列表
+    stopQrPolling();
+    qrCode.value = null;
+    await accountsStore.load();
+    toast({ text: t('account.qrSuccess'), type: 'success' });
+  } else if (['expired', 'error'].includes(result.data.status)) {
+    stopQrPolling();
+  }
+}
+
+function handleCloseQrLogin() {
+  stopQrPolling();
+  qrCode.value = null;
+}
+
+onUnmounted(() => stopQrPolling());
 
 async function handleSaveAccount() {
   if (!accountForm.value.cookie.trim()) {
@@ -948,7 +1023,6 @@ async function handleCheckAccount(id: string) {
 function handleOpenSiteLogin() {
   openSiteLogin(accountForm.value.site);
 }
-
 /** 把内置浏览器会话中的站点 Cookie 导入账号库（仅桌面端） */
 async function handleImportFromBrowser() {
   importing.value = true;
