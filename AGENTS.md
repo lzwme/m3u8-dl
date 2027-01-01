@@ -69,6 +69,7 @@ commander。主命令收多个 url → `m3u8BatchDownload`；子命令 `server`�
 
 - **唯一入口**：`src/lib/credentials.ts` 的 `resolveRequestHeaders({ url, taskHeaders, defaultHeaders, cookies })`，优先级 **账号 Cookie < 默认请求头 < 任务请求头**；任务显式提供请求头（含空串）时不再回退默认头。任务头是文本时，客户端回显的脱敏占位符会被还原为默认头里的真实值（否则会把 `***` 发给站点）。不要在别处再写一套合并逻辑。
 - **账号库**：`src/server/credentials-manager.ts` 持久化到 `<cacheDir>/accounts.json`（0600），对外只暴露 `AccountProfile`（含 Cookie 名称，不含值）。任务只保存 `accountId` 引用；结构化 Cookie（`M3u8DLOptions.cookies`）只存在于内存，**不落盘、不下发**。
+- **账号选择策略**（唯一实现在 `CredentialsManager.resolve`，勿另写）：显式账号 id → 显式站点名的默认账号 → 按目标域名匹配站点的默认账号；站点内没有默认账号时取**最近更新**的账号（不依赖写入顺序）。每个站点最多一个默认账号，`setDefault` 设置新默认时自动清除同站点旧默认。
 - **作用域**：账号 Cookie 按目标 URL 的域/路径/secure/过期匹配注入，**只用于解析与页面抓取，不注入媒体直链下载**（避免泄露给 CDN）。
 - **脱敏**：安全头白名单（UA/Referer/Origin/Accept/Accept-Language/Accept-Encoding/Range）之外的请求头一律视为私密。`/api/config`、`/api/tasks`、WS 广播与订阅列表必须走 `redactHeaderText` / `sanitizeTaskItem({ redact: true })`；保存时占位符 `***` 或空值表示「保持原值」，显式删除的行才会被移除。日志同样不能打印请求头明文。
 - **登录态来源**：账号库是唯一凭证源，导入方式只是不同的「写入来源」——粘贴文本、Electron 内置浏览器会话（`account:session-cookies`，**只读站点白名单内的域**）、yt-dlp `--cookies-from-browser`（仅 CLI 显式 `--from-browser`，必须带超时：macOS 钥匙串会挂住进程）、B 站扫码登录（服务端写库，**Cookie 不经过前端**）。新增来源时不要另起一套存储。

@@ -14,7 +14,7 @@ export default {
         description: 'Parse a video URL and output detailed information',
       },
       account: {
-        description: 'Manage site account login state (list / add / remove / check)',
+        description: 'Manage site account login state (list / add / remove / check / default)',
       },
     },
     info: {
@@ -76,6 +76,7 @@ export default {
         'Read this site cookies from a local browser (via yt-dlp); optionally pass a browser name such as chrome, edge or firefox (defaults to chrome)',
       accountLabel: 'Account display name; falls back to the login nickname when omitted',
       accountId: 'Account id (required for update, remove and check)',
+      accountOff: 'Used with default: unset the default flag of this account',
       type: 'Specify download type. Default is auto-detect based on URL. If batch downloading multiple different URL types, do not set this. Options: m3u8, file, parser',
       ignoreSegments:
         'Ignore video segments, use - to separate start and end time points, multiple separated by commas. Example: 0-10,20-30',
@@ -169,6 +170,7 @@ export default {
       saved: 'Account saved',
       removed: 'Account removed',
       checked: 'Login status updated',
+      defaultUpdated: 'Default account updated',
     },
   },
   subtitle: {

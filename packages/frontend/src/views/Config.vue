@@ -342,7 +342,8 @@
         </div>
 
         <div class="card p-6">
-          <h2 class="text-base font-semibold mb-4">{{ $t('account.list') }}</h2>
+          <h2 class="text-base font-semibold mb-2">{{ $t('account.list') }}</h2>
+          <p class="text-sm text-gray-600 mb-4">{{ $t('account.defaultHint') }}</p>
           <p v-if="!accountsStore.accounts.length" class="text-sm text-gray-500">{{ $t('account.empty') }}</p>
           <ul v-else class="space-y-3">
             <li
@@ -360,12 +361,16 @@
                   >
                     {{ $t(`account.status.${account.status}`) }}
                   </span>
+                  <span v-if="account.isDefault" class="badge badge-active ml-2">{{ $t('account.defaultBadge') }}</span>
                 </div>
                 <div class="text-xs text-gray-500 mt-1">
                   {{ $t('account.cookieNames', { names: account.cookieNames.join(', ') || '-' }) }}
                 </div>
               </div>
               <div class="flex items-center gap-2">
+                <button type="button" class="btn btn-secondary" @click="handleToggleDefaultAccount(account)">
+                  {{ account.isDefault ? $t('account.unsetDefault') : $t('account.setDefault') }}
+                </button>
                 <button type="button" class="btn btn-secondary" @click="handleEditAccount(account)">
                   {{ $t('account.edit') }}
                 </button>
@@ -1036,6 +1041,15 @@ function handleCancelEditAccount() {
 async function handleCheckAccount(id: string) {
   const result = await accountsStore.check(id);
   toast({ text: result.message || (result.code ? t('account.checkFailed') : t('account.checked')), type: result.code ? 'error' : 'success' });
+}
+
+/** 设置或取消站点默认账号：任务未显式指定账号时使用它 */
+async function handleToggleDefaultAccount(account: AccountProfile) {
+  const result = await accountsStore.setDefault(account.id, !account.isDefault);
+  toast({
+    text: result.message || (result.code ? t('account.defaultFailed') : t('account.defaultUpdated')),
+    type: result.code ? 'error' : 'success',
+  });
 }
 
 /** 在内置浏览器中打开所选站点的登录页（仅桌面端） */

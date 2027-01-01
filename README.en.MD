@@ -250,7 +250,13 @@ m3u8dl account list     # account info only, never cookie values
 m3u8dl account check --id <account-id>
 m3u8dl account remove --id <account-id>
 
-# Use a specific account; when omitted, the account library is matched by domain
+# Default account: used when a task does not specify one; at most one per site,
+# falling back to the most recently updated account when unset
+m3u8dl account default --id <account-id>
+m3u8dl account default --id <account-id> --off   # unset
+m3u8dl account default                           # list default accounts
+
+# Use a specific account; when omitted, the default account of the matched site is used
 m3u8dl "https://www.bilibili.com/video/BVxxx" --account bilibili
 ```
 

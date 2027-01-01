@@ -260,7 +260,12 @@ m3u8dl account list     # 只输出账号信息，不含 Cookie 值
 m3u8dl account check --id <账号id>
 m3u8dl account remove --id <账号id>
 
-# 下载时指定账号；不指定则按链接域名自动匹配
+# 默认账号：任务未显式指定账号时使用；每个站点最多一个，未设置时取最近更新的账号
+m3u8dl account default --id <账号id>
+m3u8dl account default --id <账号id> --off   # 取消默认
+m3u8dl account default                       # 查看各站点默认账号
+
+# 下载时指定账号；不指定则按域名匹配站点的默认账号
 m3u8dl "https://www.bilibili.com/video/BVxxx" --account bilibili
 ```
 

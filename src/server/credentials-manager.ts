@@ -34,6 +34,8 @@ interface AccountRecord {
   site: AccountSite;
   label: string;
   status: AccountStatus;
+  /** 是否为该站点的默认账号（每个站点最多一个） */
+  isDefault?: boolean;
   checkedAt?: number;
   createdAt: number;
   updatedAt: number;
@@ -91,15 +93,23 @@ export class CredentialsManager {
   /**
    * 选择任务使用的账号。
    *
-   * 显式指定 id 或站点名时按指定值查找；未指定时按目标地址的域名自动匹配账号。
+   * 选择策略（唯一实现，勿在别处另写）：
+   * 1. 显式账号 id → 直接使用
+   * 2. 显式站点名 → 该站点的默认账号
+   * 3. 未指定 → 按目标地址域名匹配站点 → 该站点的默认账号
+   *
+   * 站点内没有默认账号时退化为「最近更新的账号」，保证结果稳定可预期，
+   * 不依赖账号的写入顺序。
    */
   resolve(idOrSite: string | undefined, url: string): { id: string; site: AccountSite; cookies: CookieEntry[] } | undefined {
+    const toResult = (record?: AccountRecord) => (record ? { id: record.id, site: record.site, cookies: record.cookies } : undefined);
+
     const wanted = String(idOrSite || '').trim();
     if (wanted) {
       const byId = this.records.get(wanted);
-      if (byId) return { id: byId.id, site: byId.site, cookies: byId.cookies };
-      const bySite = [...this.records.values()].find(record => record.site === wanted);
-      return bySite ? { id: bySite.id, site: bySite.site, cookies: bySite.cookies } : undefined;
+      if (byId) return toResult(byId);
+      // 仅接受已知站点名，避免把任意字符串当成站点
+      return ACCOUNT_SITE_DOMAINS[wanted as AccountSite] ? toResult(this.pickForSite(wanted as AccountSite)) : undefined;
     }
 
     let host = '';
@@ -109,8 +119,50 @@ export class CredentialsManager {
       return undefined;
     }
 
-    const matched = [...this.records.values()].find(record => domainMatches(host, ACCOUNT_SITE_DOMAINS[record.site]));
-    return matched ? { id: matched.id, site: matched.site, cookies: matched.cookies } : undefined;
+    const site = (Object.keys(ACCOUNT_SITE_DOMAINS) as AccountSite[]).find(item => domainMatches(host, ACCOUNT_SITE_DOMAINS[item]));
+    return site ? toResult(this.pickForSite(site)) : undefined;
+  }
+
+  /**
+   * 取站点内应使用的账号：默认账号优先，否则取最近更新的一个。
+   *
+   * 同站点存在多个账号但未设默认时，「最近更新」比「先写入」更符合直觉
+   * （用户刚导入/刚校验过的账号通常是当前在用的那个）。
+   */
+  private pickForSite(site: AccountSite): AccountRecord | undefined {
+    const list = [...this.records.values()].filter(record => record.site === site);
+    if (!list.length) return undefined;
+
+    const preferred = list.find(record => record.isDefault);
+    if (preferred) return preferred;
+
+    return list.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))[0];
+  }
+
+  /**
+   * 设置或取消站点默认账号。
+   *
+   * 每个站点最多一个默认账号：设置新默认时自动清除同站点旧默认。
+   */
+  async setDefault(id: string, value = true): Promise<AccountProfile> {
+    const record = this.records.get(id);
+    if (!record) throw new Error(t('account.error.notFound', getLang()));
+
+    if (value) {
+      for (const item of this.records.values()) {
+        if (item.site === record.site && item.id !== record.id && item.isDefault) {
+          item.isDefault = false;
+          item.updatedAt = Date.now();
+        }
+      }
+      record.isDefault = true;
+    } else {
+      delete record.isDefault;
+    }
+    record.updatedAt = Date.now();
+
+    await this.persist();
+    return this.toProfile(record);
   }
 
   /** 新增或更新账号；成功后立即校验登录态（站点支持时） */
@@ -141,12 +193,23 @@ export class CredentialsManager {
       site,
       label: input.label?.trim() || existing?.label || site,
       status: existing?.status || 'unknown',
+      isDefault: existing?.isDefault,
       checkedAt: existing?.checkedAt,
       createdAt: existing?.createdAt || now,
       updatedAt: now,
       cookies,
     };
     this.records.set(record.id, record);
+
+    // 显式指定默认状态时以输入为准；同一站点只保留一个默认账号
+    if (input.isDefault === true) {
+      for (const item of this.records.values()) {
+        if (item.site === site && item.id !== record.id) item.isDefault = false;
+      }
+      record.isDefault = true;
+    } else if (input.isDefault === false) {
+      delete record.isDefault;
+    }
 
     const verified = await this.verify(record);
     if (verified.nickname && !input.label?.trim()) record.label = verified.nickname;
@@ -185,6 +248,7 @@ export class CredentialsManager {
       site: record.site,
       label: record.label,
       status: record.status,
+      isDefault: Boolean(record.isDefault),
       cookieNames: getCookieNames(record.cookies),
       checkedAt: record.checkedAt,
       expiresAt: getEarliestExpiry(record.cookies),

@@ -596,6 +596,12 @@ export interface AccountProfile {
   /** 展示名称：登录昵称或用户备注 */
   label: string;
   status: AccountStatus;
+  /**
+   * 是否为该站点的默认账号。
+   *
+   * 每个站点最多一个默认账号；任务未显式指定账号时优先使用它。
+   */
+  isDefault?: boolean;
   /** 已保存的 Cookie 名称，不含值 */
   cookieNames: string[];
   /** 最近一次校验登录态的时间 */
@@ -636,6 +642,8 @@ export interface AccountInput {
   cookie?: string;
   /** 结构化 Cookie（优先于 `cookie` 文本），用于浏览器会话导入等场景 */
   cookies?: AccountCookie[];
+  /** 保存时同时设为该站点的默认账号；`false` 表示取消默认 */
+  isDefault?: boolean;
   /** 备注名；留空时取登录昵称或站点名 */
   label?: string;
 }

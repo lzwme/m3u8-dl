@@ -291,6 +291,11 @@ export async function checkAccount(id: string): Promise<ApiResponse<AccountProfi
   return post<AccountProfile>('/api/accounts/check', { id });
 }
 
+/** 设置或取消站点默认账号 */
+export async function setAccountDefault(id: string, isDefault = true): Promise<ApiResponse<AccountProfile>> {
+  return post<AccountProfile>('/api/accounts/default', { id, isDefault });
+}
+
 /** 删除账号 */
 export async function deleteAccount(id: string): Promise<OperationResponse> {
   return post<never>('/api/accounts/delete', { id }) as Promise<OperationResponse>;

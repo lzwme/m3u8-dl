@@ -187,11 +187,20 @@ program
   .option('--from-browser [browser]', t('cli.option.accountFromBrowser', initialLang))
   .option('--label <label>', t('cli.option.accountLabel', initialLang))
   .option('--id <id>', t('cli.option.accountId', initialLang))
+  .option('--off', t('cli.option.accountOff', initialLang))
   .option('--lang <lang>', t('cli.option.lang', initialLang))
   .action(
     async (
       action: string | undefined,
-      options: { site?: string; cookie?: string; fromBrowser?: string | boolean; label?: string; id?: string; lang?: string }
+      options: {
+        site?: string;
+        cookie?: string;
+        fromBrowser?: string | boolean;
+        label?: string;
+        id?: string;
+        off?: boolean;
+        lang?: string;
+      }
     ) => {
       const lang = getLang(options.lang);
       if (options.lang) setLanguage(lang);
@@ -237,6 +246,23 @@ program
           case 'check': {
             const profile = await manager.check(options.id || '');
             logger.info(t('account.success.checked', lang), profile.label, profile.status);
+            break;
+          }
+          case 'default': {
+            // 不带 --id 时只列出各站点当前的默认账号
+            if (!options.id) {
+              console.log(
+                JSON.stringify(
+                  manager.list().filter(item => item.isDefault),
+                  null,
+                  2
+                )
+              );
+              break;
+            }
+
+            const profile = await manager.setDefault(options.id, !options.off);
+            logger.info(t('account.success.defaultUpdated', lang), profile.label, profile.site);
             break;
           }
           default:

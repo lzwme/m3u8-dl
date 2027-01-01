@@ -106,6 +106,78 @@ describe('账号库', () => {
   });
 });
 
+describe('默认账号选择策略', () => {
+  let base: string;
+  let manager: CredentialsManager;
+
+  const wait = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), 'm3u8dl-accounts-default-'));
+    manager = new CredentialsManager(join(base, 'accounts.json'));
+    manager.load();
+  });
+
+  after(async () => {
+    await rm(base, { recursive: true, force: true });
+  });
+
+  it('未设默认时取站点内最近更新的账号', async () => {
+    const first = await manager.upsert({ site: 'weibo', cookie: 'SUB=a', label: 'A' });
+    await wait();
+    const second = await manager.upsert({ site: 'weibo', cookie: 'SUB=b', label: 'B' });
+
+    assert.equal(manager.resolve(undefined, 'https://weibo.com/tv/show/1')?.id, second.id);
+    assert.equal(manager.resolve('weibo', 'https://example.com')?.id, second.id);
+    assert.equal(first.id === second.id, false);
+  });
+
+  it('默认账号优先于最近更新，显式 id 优先级最高', async () => {
+    const [first, second] = manager.list();
+    await manager.setDefault(first.id);
+
+    assert.equal(manager.list().find(item => item.id === first.id)?.isDefault, true);
+    assert.equal(manager.resolve(undefined, 'https://weibo.com/tv/show/1')?.id, first.id);
+    assert.equal(manager.resolve('weibo', 'https://example.com')?.id, first.id);
+    // 任务显式指定账号时不受默认账号影响
+    assert.equal(manager.resolve(second.id, 'https://weibo.com')?.id, second.id);
+  });
+
+  it('设置新默认会清除同站点旧默认，取消后回退最近更新', async () => {
+    const [first, second] = manager.list();
+    await manager.setDefault(second.id);
+
+    assert.equal(manager.list().filter(item => item.isDefault).length, 1);
+    assert.equal(manager.resolve(undefined, 'https://weibo.com')?.id, second.id);
+
+    await manager.setDefault(second.id, false);
+    assert.equal(
+      manager.list().some(item => item.isDefault),
+      false
+    );
+    assert.equal(manager.resolve(undefined, 'https://weibo.com')?.id, second.id);
+    assert.notEqual(first.id, second.id);
+  });
+
+  it('保存时可直接指定默认状态', async () => {
+    const [first] = manager.list();
+    await manager.upsert({ id: first.id, site: 'weibo', cookie: 'SUB=a', isDefault: true });
+    assert.equal(manager.resolve(undefined, 'https://weibo.com')?.id, first.id);
+
+    await manager.upsert({ id: first.id, site: 'weibo', cookie: 'SUB=a', isDefault: false });
+    assert.equal(
+      manager.list().some(item => item.isDefault),
+      false
+    );
+  });
+
+  it('未知站点名与无匹配域名时不注入账号', async () => {
+    assert.equal(manager.resolve('unknown-site', 'https://weibo.com'), undefined);
+    assert.equal(manager.resolve(undefined, 'https://www.bilibili.com/video/BV1'), undefined);
+    assert.equal(manager.resolve(undefined, 'not-a-url'), undefined);
+  });
+});
+
 describe('账号接口', () => {
   let base: string;
   let server: import('node:http').Server;

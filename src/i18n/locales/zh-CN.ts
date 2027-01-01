@@ -14,7 +14,7 @@ export default {
         description: '解析视频 URL 并输出详细信息',
       },
       account: {
-        description: '管理站点账号登录态（list / add / remove / check）',
+        description: '管理站点账号登录态（list / add / remove / check / default）',
       },
     },
     info: {
@@ -72,6 +72,7 @@ export default {
       accountFromBrowser: '从本机浏览器读取该站点 Cookie（借助 yt-dlp），可指定浏览器名如 chrome、edge、firefox；缺省为 chrome',
       accountLabel: '账号备注名；留空时取登录昵称',
       accountId: '账号 id（更新、删除、校验时必填）',
+      accountOff: '配合 default 使用：取消该账号的默认状态',
       type: '指定下载类型。默认根据URL自动识别，如果是批量下载多个不同 URL 类型，请不要设置。可选值：m3u8, file, parser',
       ignoreSegments: '忽略的视频片段，用-分割起始时间点，多个用逗号分隔。如：0-10,20-30',
       noFilterAds: '关闭自动识别并过滤疑似广告分片（默认开启）',
@@ -163,6 +164,7 @@ export default {
       saved: '账号已保存',
       removed: '账号已删除',
       checked: '登录态已更新',
+      defaultUpdated: '默认账号已更新',
     },
   },
   subtitle: {

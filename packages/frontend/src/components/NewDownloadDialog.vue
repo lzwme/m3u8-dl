@@ -217,7 +217,8 @@
               <select v-model="accountId" class="field">
                 <option value="">{{ $t('newDownload.accountAuto') }}</option>
                 <option v-for="account in accountsStore.accounts" :key="account.id" :value="account.id">
-                  {{ account.label }}（{{ account.site }} · {{ $t(`account.status.${account.status}`) }}）
+                  {{ account.label }}（{{ account.site }} · {{ $t(`account.status.${account.status}`)
+                  }}{{ account.isDefault ? ` · ${$t('account.defaultBadge')}` : '' }}）
                 </option>
               </select>
             </div>

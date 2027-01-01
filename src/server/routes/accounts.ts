@@ -45,6 +45,18 @@ export function registerAccountRouters(app: Express, deps: AccountRouterOptions)
     }
   });
 
+  /** 设置或取消站点默认账号（`isDefault` 缺省为 true） */
+  app.post('/api/accounts/default', async (req, res) => {
+    const lang = getLangFromRequest(req);
+    try {
+      const profile = await credentialsManager.setDefault(String(req.body?.id || ''), req.body?.isDefault !== false);
+      res.json({ code: 0, message: t('account.success.defaultUpdated', lang), data: profile });
+    } catch (error) {
+      const message = (error as Error)?.message || t('api.error.unknown', lang);
+      res.status(400).json({ code: 1, message });
+    }
+  });
+
   app.post('/api/accounts/delete', async (req, res) => {
     const lang = getLangFromRequest(req);
     try {
