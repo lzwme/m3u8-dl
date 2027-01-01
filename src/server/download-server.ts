@@ -116,6 +116,8 @@ export class DLServer {
   wss: WebSocketServer | null = null;
   /** 底层 HTTP/WS 句柄，rebind 后通过它取新的 wss */
   private serverHandle: ServerHandle | null = null;
+  /** 异步初始化完成信号（服务就绪后再访问接口/端口） */
+  readonly ready: Promise<void>;
   /** DS 参数 */
   options: DLServerOptions = {
     port: Number(process.env.DS_PORT) || 6600,
@@ -274,7 +276,15 @@ export class DLServer {
       this.taskStore.flushSync();
       process.exit(0);
     });
-    this.init();
+    this.ready = this.init();
+  }
+
+  /** 关闭 HTTP/WS 监听并落盘任务队列（用于优雅停机与测试清理） */
+  async close(): Promise<void> {
+    this.taskStore.flushSync();
+    await this.serverHandle?.close();
+    this.serverHandle = null;
+    this.wss = null;
   }
   private async init() {
     const pkgFile = resolve(rootDir, 'package.json');
@@ -332,6 +342,7 @@ export class DLServer {
     this.app = handle.app;
     this.serverHandle = handle;
     this.wss = handle.getWss() as never;
+    this.options.port = handle.getPort();
     this.initRouters();
     // 重启后 pending 任务无人触发：主动调度一次，后续由完成回调接力（issue #47）
     this.startNextPending();
@@ -798,8 +809,9 @@ export class DLServer {
   }
 
   private wsSend(type = 'progress', data?: unknown) {
-    // rebind 后 this.wss 指向新实例，统一从这里取
+    // rebind 后 this.wss 指向新实例，统一从这里取；服务关闭后可能为空，直接忽略
     const wss = this.serverHandle?.getWss() || this.wss;
+    if (!wss) return;
     if (type === 'tasks' && !data) {
       data = Object.fromEntries(this.taskStore.cloneForClient());
     } else if (type === 'progress' && typeof data === 'string') {

@@ -73,6 +73,8 @@ export interface ServerHandle {
   app: Express;
   /** 当前 WebSocketServer；rebind 后指向新实例 */
   getWss(): WebSocketServer;
+  /** 当前实际监听端口（传入端口 0 时为系统分配值） */
+  getPort(): number;
   /**
    * 重新绑定监听地址/端口（WebUI 切换「局域网访问」后调用）。
    *
@@ -332,5 +334,5 @@ export async function createServerApp(options: CreateServerAppOptions): Promise<
     });
   };
 
-  return { app, getWss: () => wss, rebind, close };
+  return { app, getWss: () => wss, getPort: () => currentPort, rebind, close };
 }
