@@ -401,6 +401,27 @@
         </div>
       </div>
 
+      <!-- 提交结果：存在失败项时保留弹窗，展示明细并支持只重试失败项 -->
+      <div v-if="submitFailures.length" class="submit-failures shrink-0 px-3 sm:px-6 pb-3">
+        <div class="submit-failures-head">
+          <span class="text-xs font-medium text-status-error">
+            {{ $t('newDownload.submitFailedTitle', { count: submitFailures.length }) }}
+          </span>
+          <div class="flex gap-2">
+            <button class="btn btn-secondary btn-sm" :disabled="submitting" @click="handleRetryFailed">
+              {{ $t('newDownload.retryFailed') }}
+            </button>
+            <button class="btn btn-secondary btn-sm" @click="submitFailures = []">{{ $t('newDownload.dismissFailed') }}</button>
+          </div>
+        </div>
+        <ul class="submit-failures-list">
+          <li v-for="failure in submitFailures" :key="failure.url">
+            <code class="font-mono">{{ failure.url }}</code>
+            <span>{{ failure.error }}</span>
+          </li>
+        </ul>
+      </div>
+
       <div class="dialog-foot shrink-0 px-3 sm:px-6">
         <span v-if="parsedCount" class="foot-hint tnum">
           {{ $t('newDownload.detectedCount', { count: parsedCount }) }}
@@ -520,6 +541,7 @@ const resetToDefault = () => {
   // 恢复为全局默认请求头，避免每次都要重新填写
   headers.value = defaultHeaders.value;
   accountId.value = '';
+  submitFailures.value = [];
   subUrlRegex.value = '';
   saveDir.value = configStore.config.saveDir || '';
   showAdvanced.value = false;
@@ -742,13 +764,31 @@ async function handleSubmit() {
       : undefined,
   }));
 
-  // 内置下载逻辑处理
+  await submitList(downloadList);
+}
+
+/** 本次提交中失败的项：保留原始参数，便于只重试失败项 */
+interface SubmitFailure {
+  url: string;
+  error: string;
+  item: DownloadTaskOptions & { url: string };
+}
+
+const submitFailures = ref<SubmitFailure[]>([]);
+
+/**
+ * 提交一批任务。
+ *
+ * 服务端会返回逐项结果：全部成功则关闭弹窗；存在失败项时保留弹窗并展示失败明细，
+ * 用户可以只重试失败项，而不必整批重来。
+ */
+async function submitList(list: Array<DownloadTaskOptions & { url: string }>) {
   submitting.value = true;
   // 仅回滚本次新插入的乐观任务，避免误删已存在任务
   const optimisticUrls: string[] = [];
   try {
     // 乐观更新：立即在列表中展示新任务（此前 updateTask 会忽略不存在的 url）
-    downloadList.forEach(item => {
+    list.forEach(item => {
       if (!/\.html?$/.test(item.url)) {
         if (!tasksStore.tasks[item.url]) {
           optimisticUrls.push(item.url);
@@ -766,15 +806,29 @@ async function handleSubmit() {
       }
     });
 
-    // 提交下载请求
-    const result = await startDownload(downloadList);
-    if (!result.code) {
-      toast({ text: result.message || t('toast.downloadStarted'), type: 'success' });
-      close();
-    } else {
-      if (optimisticUrls.length) tasksStore.deleteTasks(optimisticUrls);
-      toast({ text: result.message || t('toast.downloadFailed'), type: 'error' });
+    const result = await startDownload(list);
+    const failed = (result.results || []).filter(item => !item.ok);
+    submitFailures.value = failed
+      .map(entry => ({
+        url: entry.url,
+        error: entry.error || t('error.unknownError'),
+        item: list.find(item => item.url === entry.url),
+      }))
+      .filter((item): item is SubmitFailure => Boolean(item.item));
+
+    // 失败项的乐观任务必须撤回，否则列表里会留下永远 pending 的假任务
+    if (submitFailures.value.length && optimisticUrls.length) {
+      const failedUrls = new Set(submitFailures.value.map(item => item.url));
+      tasksStore.deleteTasks(optimisticUrls.filter(url => failedUrls.has(url)));
     }
+
+    if (!submitFailures.value.length) {
+      toast({ text: result.message || t('toast.downloadStarted'), type: result.code ? 'error' : 'success' });
+      close();
+      return;
+    }
+
+    toast({ text: result.message || t('toast.downloadFailed'), type: 'error' });
   } catch (error) {
     if (optimisticUrls.length) tasksStore.deleteTasks(optimisticUrls);
     console.error('批量下载失败:', error);
@@ -782,6 +836,13 @@ async function handleSubmit() {
   } finally {
     submitting.value = false;
   }
+}
+
+/** 只重试上次失败的项 */
+async function handleRetryFailed() {
+  const items = submitFailures.value.map(item => item.item);
+  if (!items.length) return;
+  await submitList(items);
 }
 
 useModalClose(
@@ -867,6 +928,43 @@ defineExpose({
   padding-bottom: 14px;
   background-color: var(--surface);
   border-top: 1px solid var(--line);
+}
+
+/* 提交失败明细：与页脚同层，失败项需要可见但不能挤掉表单 */
+.submit-failures {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.submit-failures-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.submit-failures-list {
+  max-height: 132px;
+  margin-top: 8px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.submit-failures-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.submit-failures-list code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
 }
 
 .foot-hint {

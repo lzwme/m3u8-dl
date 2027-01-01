@@ -8,6 +8,7 @@ import { t } from '../../lib/i18n.js';
 import { m3u8DLStop } from '../../lib/m3u8-download.js';
 import { isWithinRoot } from '../../lib/safe-path.js';
 import { checkFileExists, logger } from '../../lib/utils.js';
+import type { DownloadSubmitResult } from '../../types/contract.js';
 import type { M3u8DLOptions } from '../../types/m3u8.js';
 import { VideoParser } from '../../video-parser/index.js';
 import { getLangFromRequest } from '../app.js';
@@ -91,13 +92,19 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
       let startedCount = 0;
       let failedCount = 0;
       let firstError = '';
-      const downloadList: Array<{ url: string; options: M3u8DLOptions }> = [];
+      /** 逐项结果：让前端能精确知道哪几条失败、为什么失败，从而只重试失败项 */
+      const results: DownloadSubmitResult[] = [];
+      /** 展开后的待启动任务，保留与提交项的归属关系 */
+      const prepared: Array<{ entry: DownloadSubmitResult; tasks: Array<{ url: string; options: M3u8DLOptions }> }> = [];
       // 与 CLI 批量下载（m3u8-batch-download.ts）保持一致：集号在整个提交列表内连续递增
       let episodeOffset = 0;
 
       for (const item of list) {
         const { url, ...options } = item;
         if (!url) continue;
+
+        const entry: DownloadSubmitResult = { url, ok: false };
+        results.push(entry);
 
         try {
           // 列表展开（分 P / 收藏夹 / 稍后再看）同样需要登录态：按账号或域名解析最终请求头
@@ -109,55 +116,81 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
             cookies: account?.cookies,
           });
           const sources = await VideoParser.expand(url, headers, options.bilibiliPages);
+          const tasks: Array<{ url: string; options: M3u8DLOptions }> = [];
           for (const source of sources) {
             const taskOptions = applyEpisodeNumbering(options, {
               totalUrls: list.length,
               totalSources: sources.length,
               offset: episodeOffset,
             });
-            downloadList.push({ url: source.url, options: taskOptions });
+            tasks.push({ url: source.url, options: taskOptions });
             episodeOffset++;
           }
+          entry.count = tasks.length;
+          prepared.push({ entry, tasks });
         } catch (error) {
           failedCount++;
-          firstError ||= (error as Error)?.message || String(error);
+          entry.error = (error as Error)?.message || String(error);
+          firstError ||= entry.error;
         }
       }
 
       const expandFailedCount = failedCount;
 
       // 检查并统计重复的 URL，但仍允许下载
-      const downloadPromises = downloadList.map(({ url, options }) => {
-        if (items.has(url)) duplicateCount++;
-        else startedCount++;
-        // 必须等待任务写入 dlCache 后再广播，否则前端收不到新任务
-        return startDownload(url, options);
-      });
+      const startTasks = prepared.flatMap(({ entry, tasks }) =>
+        tasks.map(task => {
+          if (items.has(task.url)) {
+            duplicateCount++;
+            entry.duplicate = true;
+          } else {
+            startedCount++;
+          }
+          // 必须等待任务写入 dlCache 后再广播，否则前端收不到新任务
+          return { entry, promise: startDownload(task.url, task.options) };
+        })
+      );
 
       // 使用 allSettled：部分失败时仍广播已入库任务，避免整批 500 导致前端回滚/丢状态
-      const settled = await Promise.allSettled(downloadPromises);
-      for (const result of settled) {
-        if (result.status === 'rejected') {
-          failedCount++;
-          firstError ||= result.reason instanceof Error ? result.reason.message : String(result.reason || '');
+      const settled = await Promise.allSettled(startTasks.map(item => item.promise));
+      const failedByEntry = new Map<DownloadSubmitResult, string[]>();
+
+      settled.forEach((result, index) => {
+        if (result.status !== 'rejected') return;
+        const { entry } = startTasks[index];
+        const reason = result.reason instanceof Error ? result.reason.message : String(result.reason || '');
+        failedCount++;
+        firstError ||= reason;
+        failedByEntry.set(entry, [...(failedByEntry.get(entry) || []), reason]);
+      });
+
+      for (const { entry, tasks } of prepared) {
+        const errors = failedByEntry.get(entry);
+        if (!errors?.length) {
+          entry.ok = true;
+          continue;
         }
+        // 只有部分任务启动成功时也标记为未完全成功：用户需要知道这一条里有任务没起来
+        entry.ok = tasks.length > errors.length;
+        entry.error = errors[0];
       }
 
-      const totalCount = downloadList.length + expandFailedCount;
+      const totalCount = startTasks.length + expandFailedCount;
       if (failedCount === totalCount && totalCount > 0) {
         res.status(500).json({
           code: 1,
           message: `${t('api.error.downloadFailed', lang)}: ${firstError}`,
           failedCount,
+          results,
         });
         return;
       }
 
       let message = '';
       if (duplicateCount > 0) {
-        message = `${t('api.success.downloadStarted', lang, { count: downloadList.length })}，${t('api.error.duplicateDownload', lang, { count: duplicateCount })}`;
+        message = `${t('api.success.downloadStarted', lang, { count: startTasks.length })}，${t('api.error.duplicateDownload', lang, { count: duplicateCount })}`;
       } else {
-        message = t('api.success.downloadStarted', lang, { count: downloadList.length });
+        message = t('api.success.downloadStarted', lang, { count: startTasks.length });
       }
       if (failedCount > 0) {
         message = `${message}，${t('api.error.downloadFailed', lang)}: ${failedCount}`;
@@ -169,6 +202,7 @@ export function registerTaskRouters(app: Express, deps: TaskRouterOptions) {
         duplicateCount,
         startedCount,
         failedCount,
+        results,
       });
       wsSend('tasks');
     } catch (error) {

@@ -137,6 +137,20 @@ export interface TaskOptions {
   aria2Secret?: string;
 }
 
+/** 批量提交中单个输入项的结果 */
+export interface DownloadSubmitResult {
+  /** 提交时的原始地址 */
+  url: string;
+  /** 该项是否至少成功启动了一个任务 */
+  ok: boolean;
+  /** 展开出的任务数量 */
+  count?: number;
+  /** 该项已存在相同地址的任务 */
+  duplicate?: boolean;
+  /** 展开或启动失败的原因 */
+  error?: string;
+}
+
 /** 服务端下发到客户端的任务数据（CacheItem 去除内部字段后的形态） */
 export interface TaskItem extends DownloadStats {
   /** 任务地址，同时作为任务的唯一标识 */

@@ -7,6 +7,7 @@ import type {
   AccountQrCode,
   AccountQrPollResult,
   ApiResponse,
+  DownloadSubmitResponse,
   FfmpegLatestRelease,
   FfmpegSource,
   FfmpegStatus,
@@ -141,9 +142,11 @@ export async function fetchTasks(): Promise<Record<string, DownloadTask>> {
 
 /**
  * 开始下载
+ *
+ * 响应附带逐项结果（`results`）：存在失败项时可据此展示明细并只重试失败项。
  */
-export async function startDownload(list: Array<DownloadTaskOptions & { url: string }>): Promise<OperationResponse> {
-  return post<never>('/api/download', { list }) as Promise<OperationResponse>;
+export async function startDownload(list: Array<DownloadTaskOptions & { url: string }>): Promise<DownloadSubmitResponse> {
+  return post<never>('/api/download', { list }) as Promise<DownloadSubmitResponse>;
 }
 
 /**

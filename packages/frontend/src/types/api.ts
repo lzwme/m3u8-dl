@@ -1,5 +1,5 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: any is used for compatibility
-import type { ApiResponse as BaseApiResponse, ServerInfo as BaseServerInfo } from '@lzwme/m3u8-dl/contract';
+import type { ApiResponse as BaseApiResponse, ServerInfo as BaseServerInfo, DownloadSubmitResult } from '@lzwme/m3u8-dl/contract';
 
 export type {
   AccountCookie,
@@ -10,6 +10,7 @@ export type {
   AccountQrStatus,
   AccountSite,
   AccountStatus,
+  DownloadSubmitResult,
   FailureAction,
   FailureCategory,
   FailureDiagnosis,
@@ -43,6 +44,11 @@ export interface ServerInfo extends BaseServerInfo {
 export interface OperationResponse extends ApiResponse<{ count?: number }> {
   message?: string;
   count?: number;
+}
+
+/** 批量提交下载的响应：附带逐项结果，用于展示失败明细与只重试失败项 */
+export interface DownloadSubmitResponse extends OperationResponse {
+  results?: DownloadSubmitResult[];
 }
 
 /** M3U8 URLs 提取响应。强制要求 data 存在，提供类型安全 */
