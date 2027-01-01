@@ -56,11 +56,7 @@ describe('批量提交逐项结果', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        list: [
-          { url: 'https://example.com/a.m3u8' },
-          { url: 'https://example.com/fail.m3u8' },
-          { url: 'https://example.com/b.m3u8' },
-        ],
+        list: [{ url: 'https://example.com/a.m3u8' }, { url: 'https://example.com/fail.m3u8' }, { url: 'https://example.com/b.m3u8' }],
       }),
     });
 
