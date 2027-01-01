@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -175,6 +175,73 @@ describe('默认账号选择策略', () => {
     assert.equal(manager.resolve('unknown-site', 'https://weibo.com'), undefined);
     assert.equal(manager.resolve(undefined, 'https://www.bilibili.com/video/BV1'), undefined);
     assert.equal(manager.resolve(undefined, 'not-a-url'), undefined);
+  });
+});
+
+describe('账号告警', () => {
+  let base: string;
+
+  before(async () => {
+    base = await mkdtemp(join(tmpdir(), 'm3u8dl-accounts-warn-'));
+  });
+
+  after(async () => {
+    await rm(base, { recursive: true, force: true });
+  });
+
+  const createManager = (file = 'accounts.json') => {
+    const manager = new CredentialsManager(join(base, file));
+    manager.load();
+    return manager;
+  };
+
+  it('显式指定但不存在的账号产生告警', () => {
+    const { account, warnings } = createManager('empty.json').resolveWithWarnings('missing-id', 'https://weibo.com');
+
+    assert.equal(account, undefined);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /missing-id/);
+  });
+
+  it('账号登录态已过期时产生告警', async () => {
+    // 直接落盘 status=expired 的账号，避免依赖网络校验
+    await writeFile(
+      join(base, 'expired.json'),
+      JSON.stringify({
+        version: 1,
+        accounts: [
+          {
+            id: 'a1',
+            site: 'weibo',
+            label: 'WB',
+            status: 'expired',
+            createdAt: 1,
+            updatedAt: 1,
+            cookies: [{ name: 'SUB', value: 'v', domain: '.weibo.com', path: '/' }],
+          },
+        ],
+      })
+    );
+
+    const { account, warnings } = createManager('expired.json').resolveWithWarnings('a1', 'https://weibo.com');
+    assert.equal(account?.status, 'expired');
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /WB/);
+  });
+
+  it('未指定账号且站点没有账号时不告警', () => {
+    const { account, warnings } = createManager('empty.json').resolveWithWarnings(undefined, 'https://weibo.com');
+    assert.equal(account, undefined);
+    assert.deepEqual(warnings, []);
+  });
+
+  it('正常账号不告警', async () => {
+    const manager = createManager('active.json');
+    const profile = await manager.upsert({ site: 'weibo', cookie: 'SUB=v' });
+    const { account, warnings } = manager.resolveWithWarnings(profile.id, 'https://weibo.com');
+
+    assert.equal(account?.id, profile.id);
+    assert.deepEqual(warnings, []);
   });
 });
 

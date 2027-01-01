@@ -109,11 +109,13 @@ program
       // 显式指定账号时注入登录态；未指定时由解析层按域名自动匹配账号库
       const accountRef = (options as CliOptions & { account?: string }).account;
       if (accountRef) {
-        const account = createCredentialsManager().resolve(accountRef, urls[0]);
+        const { account, warnings } = createCredentialsManager().resolveWithWarnings(accountRef, urls[0]);
         if (!account) {
           logger.error(t('account.error.notFound', getLang(options.lang)));
           process.exit(1);
         }
+        // 登录态已过期等告警必须可见，避免用户误以为画质本来如此
+        warnings.forEach(warning => logger.warn(warning));
         options.accountId = account.id;
         options.cookies = account.cookies;
       }

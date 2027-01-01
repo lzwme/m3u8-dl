@@ -54,6 +54,15 @@ interface VerifyResult {
   nickname?: string;
 }
 
+/** 账号解析结果：除 Cookie 外带上状态与名称，便于调用方给出告警 */
+export interface ResolvedAccount {
+  id: string;
+  site: AccountSite;
+  label: string;
+  status: AccountStatus;
+  cookies: CookieEntry[];
+}
+
 /**
  * 站点账号库：登录态（Cookie）的持久化、选择与校验。
  *
@@ -101,8 +110,9 @@ export class CredentialsManager {
    * 站点内没有默认账号时退化为「最近更新的账号」，保证结果稳定可预期，
    * 不依赖账号的写入顺序。
    */
-  resolve(idOrSite: string | undefined, url: string): { id: string; site: AccountSite; cookies: CookieEntry[] } | undefined {
-    const toResult = (record?: AccountRecord) => (record ? { id: record.id, site: record.site, cookies: record.cookies } : undefined);
+  resolve(idOrSite: string | undefined, url: string): ResolvedAccount | undefined {
+    const toResult = (record?: AccountRecord) =>
+      record ? { id: record.id, site: record.site, label: record.label, status: record.status, cookies: record.cookies } : undefined;
 
     const wanted = String(idOrSite || '').trim();
     if (wanted) {
@@ -121,6 +131,27 @@ export class CredentialsManager {
 
     const site = (Object.keys(ACCOUNT_SITE_DOMAINS) as AccountSite[]).find(item => domainMatches(host, ACCOUNT_SITE_DOMAINS[item]));
     return site ? toResult(this.pickForSite(site)) : undefined;
+  }
+
+  /**
+   * 选择账号并给出需要告知用户的告警。
+   *
+   * 账号缺失或登录态过期都会让任务静默变成「匿名下载」，因此必须显式告警：
+   * - 显式指定了账号但解析不到（账号被删除 / id 写错）
+   * - 解析到的账号最近一次校验为已过期
+   *
+   * 未指定账号且站点没有可用账号属于正常情况，不产生告警。
+   */
+  resolveWithWarnings(idOrSite: string | undefined, url: string): { account?: ResolvedAccount; warnings: string[] } {
+    const lang = getLang();
+    const wanted = String(idOrSite || '').trim();
+    const account = this.resolve(idOrSite, url);
+    const warnings: string[] = [];
+
+    if (wanted && !account) warnings.push(t('account.warning.notFound', lang, { ref: wanted }));
+    else if (account?.status === 'expired') warnings.push(t('account.warning.expired', lang, { label: account.label }));
+
+    return { account, warnings };
   }
 
   /**
@@ -143,6 +174,7 @@ export class CredentialsManager {
    * 设置或取消站点默认账号。
    *
    * 每个站点最多一个默认账号：设置新默认时自动清除同站点旧默认。
+   * 默认标记属于偏好设置，**不刷新 `updatedAt`**：否则会扰动「无默认账号时取最近更新」的选择结果。
    */
   async setDefault(id: string, value = true): Promise<AccountProfile> {
     const record = this.records.get(id);
@@ -150,16 +182,12 @@ export class CredentialsManager {
 
     if (value) {
       for (const item of this.records.values()) {
-        if (item.site === record.site && item.id !== record.id && item.isDefault) {
-          item.isDefault = false;
-          item.updatedAt = Date.now();
-        }
+        if (item.site === record.site && item.id !== record.id && item.isDefault) item.isDefault = false;
       }
       record.isDefault = true;
     } else {
       delete record.isDefault;
     }
-    record.updatedAt = Date.now();
 
     await this.persist();
     return this.toProfile(record);

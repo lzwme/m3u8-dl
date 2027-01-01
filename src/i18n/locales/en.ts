@@ -172,6 +172,10 @@ export default {
       checked: 'Login status updated',
       defaultUpdated: 'Default account updated',
     },
+    warning: {
+      notFound: 'The specified account ({ref}) does not exist or was removed; this run is treated as signed out',
+      expired: 'The login state of account "{label}" has expired, which may downgrade quality or features; please sign in again',
+    },
   },
   subtitle: {
     empty: 'The subtitle track is empty: {uri}',

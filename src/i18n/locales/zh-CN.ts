@@ -166,6 +166,10 @@ export default {
       checked: '登录态已更新',
       defaultUpdated: '默认账号已更新',
     },
+    warning: {
+      notFound: '指定的账号（{ref}）不存在或已删除，本次按未登录处理',
+      expired: '账号「{label}」登录态已过期，可能导致画质或功能降级，建议重新登录',
+    },
   },
   subtitle: {
     empty: '字幕为空：{uri}',

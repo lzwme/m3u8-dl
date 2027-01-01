@@ -454,8 +454,9 @@ export class DLServer {
     if (!url) return logger.error('[satartDownload]Invalid URL:', url);
     options = options || {};
 
-    // 登录态来自账号库：显式指定 accountId 时按指定值取，否则按域名自动匹配
-    const account = this.credentialsManager.resolve(options.accountId, url);
+    // 登录态来自账号库：显式指定 accountId 时按指定值取，否则按域名自动匹配。
+    // 账号缺失或已过期必须显式告警，否则任务会静默变成匿名下载。
+    const { account, warnings: accountWarnings } = this.credentialsManager.resolveWithWarnings(options.accountId, url);
     // 下载请求头只含默认头与任务头：账号 Cookie 不注入媒体直链，避免泄露给 CDN 等第三方域名
     const mergedHeaders = resolveRequestHeaders({
       url,
@@ -528,6 +529,8 @@ export class DLServer {
     // pending 优先级靠后
     if (cacheItem.status === 'pending' && this.taskStore.items.has(url)) this.taskStore.items.delete(url);
     this.taskStore.items.set(url, cacheItem);
+    // 账号告警在入队时就写入，前端无需等到下载结束才看到
+    if (accountWarnings.length) cacheItem.warnings = [...new Set([...(cacheItem.warnings || []), ...accountWarnings])];
     // pending 任务也必须立即落盘：否则重启后队列里未启动的任务全部丢失（issue #47）
     this.taskStore.save(true);
     this.wsSend('progress', url);
@@ -601,8 +604,11 @@ export class DLServer {
 
       item.endTime = Date.now();
       item.errmsg = r.errmsg;
-      // 非致命告警：可选步骤失败（如缺少 ffmpeg 未能合并外挂音轨），不影响任务成功状态
-      item.warnings = r.warnings;
+      // 非致命告警：可选步骤失败（如缺少 ffmpeg 未能合并外挂音轨），不影响任务成功状态。
+      // 账号相关的告警（缺失/过期）在入队时已写入，这里与下载结果合并去重。
+      const warnings = [...new Set([...accountWarnings, ...(r.warnings || [])])];
+      if (warnings.length) item.warnings = warnings;
+      else delete item.warnings;
       item.status = r.isExist ? 'done' : r.errmsg ? 'error' : 'done';
       logger.info('Download complete:', item.status, red(r.errmsg), gray(url), cyan(r.filepath));
 
