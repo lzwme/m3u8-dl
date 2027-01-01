@@ -116,7 +116,7 @@ describe('服务端端到端回归', () => {
     await waitForWsMessage(ws, wsMessages, msg => msg.type === 'tasks');
   });
 
-  it('保存账号：响应与 WS 广播都不含 Cookie 明文，账号库文件权限 0600', async () => {
+  it('保存账号：响应与 WS 广播都不含 Cookie 明文，账号库文件保存 Cookie（POSIX 下权限 0600）', async () => {
     const res = await api('/api/accounts', {
       method: 'POST',
       body: JSON.stringify({
@@ -140,8 +140,10 @@ describe('服务端端到端回归', () => {
     assert.ok(listText.includes('e2e-account'));
     assert.ok(!listText.includes(ACCOUNT_COOKIE_VALUE));
 
-    const fileStat = await stat(join(tmpDir, 'accounts.json'));
-    assert.equal(fileStat.mode & 0o777, 0o600);
+    if (process.platform !== 'win32') {
+      const fileStat = await stat(join(tmpDir, 'accounts.json'));
+      assert.equal(fileStat.mode & 0o777, 0o600);
+    }
   });
 
   it('提交任务：返回逐项结果，任务列表与 WS 推送都脱敏请求头', async () => {

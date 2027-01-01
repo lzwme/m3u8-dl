@@ -35,12 +35,14 @@ describe('账号库', () => {
     assert.equal(JSON.stringify(profile).includes('abc'), false);
   });
 
-  it('账号库文件权限为 0600 且保存 Cookie 明文（仅服务端可读）', async () => {
+  it('账号库文件保存 Cookie 明文（POSIX 下权限为 0600）', async () => {
     const file = join(base, 'accounts.json');
     const content = JSON.parse(await readFile(file, 'utf8'));
     assert.equal(content.accounts.length, 1);
     assert.equal(content.accounts[0].cookies[0].value, 'abc');
-    assert.equal((await stat(file)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') {
+      assert.equal((await stat(file)).mode & 0o777, 0o600);
+    }
   });
 
   it('Cookie 为空时报错', async () => {

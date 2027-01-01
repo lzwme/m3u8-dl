@@ -64,7 +64,7 @@ describe('B 站扫码登录状态映射', () => {
 });
 
 describe('yt-dlp Cookie 参数', () => {
-  it('账号 Cookie 写成 0600 临时 Netscape 文件并可清理', async () => {
+  it('账号 Cookie 写成临时 Netscape 文件并可清理（POSIX 下权限为 0600）', async () => {
     const { args, cleanup } = await prepareCookieArgs('https://www.bilibili.com/video/BV1', {}, [
       { name: 'SESSDATA', value: 'abc', domain: '.bilibili.com', path: '/', secure: true, expires: 1893456000 },
     ]);
@@ -72,7 +72,9 @@ describe('yt-dlp Cookie 参数', () => {
     assert.equal(args[0], '--cookies');
     const file = args[1];
     assert.match(await readFile(file, 'utf8'), /# Netscape HTTP Cookie File/);
-    assert.equal((await stat(file)).mode & 0o777, 0o600);
+    if (process.platform !== 'win32') {
+      assert.equal((await stat(file)).mode & 0o777, 0o600);
+    }
 
     await cleanup();
     await assert.rejects(() => stat(file));
