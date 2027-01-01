@@ -235,6 +235,27 @@ m3u8dl "https://example.com/video.mp4" --type file
 m3u8dl "https://example.com/video.mp4" --type file --download-backend aria2 --aria2-secret your-secret
 ```
 
+### Site accounts (login state)
+
+Login state lives in the account library (`~/.m3u8-dl/cache/accounts.json`, mode 0600). Tasks only reference an account: cookie values are never returned by the API and are never sent to media CDNs.
+
+```bash
+# Paste cookie text (`Cookie: a=1; b=2` or a Netscape cookies.txt)
+m3u8dl account add --site bilibili --cookie "SESSDATA=xxx; bili_jct=yyy"
+
+# Read from a local browser (via yt-dlp; you must be signed in there)
+m3u8dl account add --site bilibili --from-browser chrome
+
+m3u8dl account list     # account info only, never cookie values
+m3u8dl account check --id <account-id>
+m3u8dl account remove --id <account-id>
+
+# Use a specific account; when omitted, the account library is matched by domain
+m3u8dl "https://www.bilibili.com/video/BVxxx" --account bilibili
+```
+
+The WebUI (Settings → Site Accounts) supports pasting cookies and Bilibili QR login; the desktop app can also import the built-in browser session in one click.
+
 Full option list:
 
 ```bash

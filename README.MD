@@ -245,6 +245,27 @@ m3u8dl "https://example.com/video.mp4" --type file \
   --download-backend aria2 --aria2-secret your-secret
 ```
 
+### 站点账号（登录态）
+
+登录态保存在账号库（`~/.m3u8-dl/cache/accounts.json`，权限 0600），任务只引用账号，Cookie 不会随接口下发，也不会发给媒体 CDN。
+
+```bash
+# 粘贴 Cookie 文本（支持 `Cookie: a=1; b=2` 或 Netscape cookies.txt）
+m3u8dl account add --site bilibili --cookie "SESSDATA=xxx; bili_jct=yyy"
+
+# 从本机浏览器读取（借助 yt-dlp，需本机已登录）
+m3u8dl account add --site bilibili --from-browser chrome
+
+m3u8dl account list     # 只输出账号信息，不含 Cookie 值
+m3u8dl account check --id <账号id>
+m3u8dl account remove --id <账号id>
+
+# 下载时指定账号；不指定则按链接域名自动匹配
+m3u8dl "https://www.bilibili.com/video/BVxxx" --account bilibili
+```
+
+WebUI「配置 → 站点账号」支持粘贴 Cookie、B 站扫码登录，桌面端还可从内置浏览器会话一键导入。
+
 查看完整选项：
 
 ```bash
