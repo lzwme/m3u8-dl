@@ -7,13 +7,32 @@ import type { Subscription, SubscriptionCheckResult, TaskOptions } from '../type
 import type { M3u8DLOptions } from '../types/m3u8.js';
 import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
+/** 订阅扫描的请求上下文：最终请求头 + 需要告知用户的告警（如账号失效） */
+export interface SubscriptionRequestContext {
+  headers: Record<string, string> | string | undefined;
+  warnings: string[];
+}
+
+/** 订阅异常通知内容 */
+export interface SubscriptionNotice {
+  title: string;
+  message: string;
+  url?: string;
+  error?: string;
+}
+
 interface SubscriptionManagerOptions {
   filePath: string;
   hasTask: (url: string) => boolean;
   startDownload: (url: string, options: M3u8DLOptions) => Promise<unknown>;
-  /** 解析最终生效的请求头（账号 Cookie < 默认请求头 < 任务请求头） */
-  resolveHeaders?: (url: string, options: TaskOptions) => Record<string, string>;
+  /** 解析最终生效的请求头与账号告警（账号 Cookie < 默认请求头 < 任务请求头） */
+  resolveContext?: (url: string, options: TaskOptions) => SubscriptionRequestContext;
+  /** 扫描失败或账号失效时发送通知；失败不影响扫描结果 */
+  notify?: (notice: SubscriptionNotice) => void | Promise<void>;
 }
+
+/** 同一订阅的相同异常在该时间窗内只通知一次，避免定时扫描反复刷屏 */
+const NOTIFY_DEDUP_INTERVAL = 6 * 60 * 60 * 1000;
 
 export type SubscriptionInput = Partial<Subscription> & Pick<Subscription, 'url'>;
 
@@ -22,8 +41,25 @@ export class SubscriptionManager {
   private items = new Map<string, Subscription>();
   private scanning = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
+  /** 已通知过的异常：订阅 id → { 内容, 时间 }，用于去重 */
+  private notified = new Map<string, { message: string; at: number }>();
 
   constructor(private options: SubscriptionManagerOptions) {}
+
+  /** 发送异常通知（去重 + 失败不影响扫描） */
+  private async notifyOnce(item: Subscription, title: string, message: string) {
+    if (!this.options.notify) return;
+
+    const last = this.notified.get(item.id);
+    if (last && last.message === message && Date.now() - last.at < NOTIFY_DEDUP_INTERVAL) return;
+    this.notified.set(item.id, { message, at: Date.now() });
+
+    try {
+      await this.options.notify({ title, message, url: item.url, error: message });
+    } catch (error) {
+      logger.error('[subscription] 发送通知失败:', (error as Error)?.message || error);
+    }
+  }
 
   /** 对外形态：请求头脱敏，避免订阅里的登录态随接口外泄 */
   private toPublic(item: Subscription): Subscription {
@@ -102,13 +138,13 @@ export class SubscriptionManager {
 
     try {
       const isDirectVideo = /\.(m3u8|mp4)(?:$|\?)/i.test(item.url);
-      const headers = this.options.resolveHeaders?.(item.url, item.options) ?? item.options.headers;
+      const context = this.options.resolveContext?.(item.url, item.options) ?? { headers: item.options.headers, warnings: [] };
       const found = isDirectVideo
         ? ([[item.url, item.name]] as Array<[string, string]>)
         : Array.from(
             await getM3u8Urls({
               url: item.url,
-              headers,
+              headers: context.headers,
               subUrlRegex: item.subUrlRegex,
             })
           );
@@ -127,13 +163,24 @@ export class SubscriptionManager {
 
       item.knownUrls = [...known].slice(-5000);
       item.lastCheckAt = Date.now();
-      delete item.lastError;
+
+      // 账号缺失/过期等告警不会让扫描失败，但必须可见：写入 lastError 并通知一次
+      if (context.warnings.length) {
+        const message = context.warnings.join('；');
+        item.lastError = message;
+        await this.notifyOnce(item, t('subscription.notifyWarning', getLang(), { name: item.name }), message);
+      } else {
+        delete item.lastError;
+        this.notified.delete(item.id);
+      }
+
       this.save();
       return { found: found.length, added };
     } catch (error) {
       item.lastCheckAt = Date.now();
       item.lastError = (error as Error).message || String(error);
       this.save();
+      await this.notifyOnce(item, t('subscription.notifyFailed', getLang(), { name: item.name }), item.lastError);
       throw error;
     } finally {
       this.scanning.delete(id);

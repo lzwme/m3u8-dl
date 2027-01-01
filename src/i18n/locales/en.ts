@@ -111,6 +111,8 @@ export default {
     urlInvalid: 'Subscription URL must use HTTP/HTTPS',
     notFound: 'Subscription not found',
     scanning: 'This subscription is already being scanned',
+    notifyFailed: 'Subscription "{name}" scan failed',
+    notifyWarning: 'Subscription "{name}" needs attention',
   },
   library: {
     unknownToken: 'Unknown media library naming variable: {token}',

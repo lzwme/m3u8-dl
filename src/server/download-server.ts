@@ -260,13 +260,26 @@ export class DLServer {
       filePath: resolve(this.options.cacheDir, 'subscriptions.json'),
       hasTask: url => this.taskStore.items.has(url),
       startDownload: (url, options) => this.startDownload(url, options),
-      resolveHeaders: (url, options) =>
-        resolveRequestHeaders({
-          url,
-          taskHeaders: options.headers,
-          defaultHeaders: this.cfg.dlOptions.headers,
-          cookies: this.credentialsManager.resolve(options.accountId, url)?.cookies,
-        }),
+      resolveContext: (url, options) => {
+        const { account, warnings } = this.credentialsManager.resolveWithWarnings(options.accountId, url);
+        return {
+          headers: resolveRequestHeaders({
+            url,
+            taskHeaders: options.headers,
+            defaultHeaders: this.cfg.dlOptions.headers,
+            cookies: account?.cookies,
+          }),
+          warnings,
+        };
+      },
+      // 扫描失败与账号失效都要主动通知，否则追更会静默停摆
+      notify: notice => {
+        const { notifyType, notifyEvents } = this.cfg.webOptions;
+        if (!notifyType || !['all', 'error'].includes(notifyEvents)) return;
+        void sendNotification(this.cfg.webOptions, { event: 'error', ...notice }).catch(error =>
+          logger.error('[subscription][notify]', error?.message || error)
+        );
+      },
     });
     this.subscriptionManager.load();
     const handle = await createServerApp({

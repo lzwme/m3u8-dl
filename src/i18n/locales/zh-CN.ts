@@ -106,6 +106,8 @@ export default {
     urlInvalid: '订阅地址必须是 HTTP/HTTPS URL',
     notFound: '订阅不存在',
     scanning: '该订阅正在扫描中',
+    notifyFailed: '订阅「{name}」扫描失败',
+    notifyWarning: '订阅「{name}」需要处理',
   },
   library: {
     unknownToken: '未知媒体库命名变量：{token}',
