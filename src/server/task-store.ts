@@ -2,6 +2,7 @@ import { existsSync, promises as fsPromises } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { concurrency } from '@lzwme/fe-utils';
 import { redactHeadersObject, redactHeaderText } from '../lib/credentials.js';
+import { diagnoseFailure } from '../lib/failure-diagnosis.js';
 import { getLang, t } from '../lib/i18n.js';
 import { checkFileExists, logger } from '../lib/utils.js';
 import type { TaskItem } from '../types/contract.js';
@@ -26,6 +27,7 @@ export interface CacheItem extends Omit<TaskItem, 'options' | 'dlOptions'> {
  *
  * `redact` 为真时额外脱敏请求头，用于 `/api/tasks` 与 WebSocket 广播；
  * 落盘时不能脱敏，否则任务恢复后会丢失用户显式填写的请求头。
+ * 失败任务同时附带失败诊断（分类 + 建议动作），原始 `errmsg` 保持不变。
  */
 export function sanitizeTaskItem(item: CacheItem, { redact = false }: { redact?: boolean } = {}): CacheItem {
   const { workPoll, ...rest } = item;
@@ -48,6 +50,16 @@ export function sanitizeTaskItem(item: CacheItem, { redact = false }: { redact?:
           : (redactHeadersObject(options.headers) as M3u8DLOptions['headers']);
     }
     result[key] = options;
+  }
+
+  if (redact && result.status === 'error') {
+    result.diagnosis = diagnoseFailure({
+      errmsg: result.errmsg,
+      warnings: result.warnings,
+      tsFailed: result.tsFailed,
+      tsCount: result.tsCount,
+      hasAccount: Boolean(result.options?.accountId || result.dlOptions?.accountId),
+    });
   }
 
   return result;

@@ -91,6 +91,10 @@
         </div>
         <div class="progress-meta">
           <span class="tnum pct">{{ percent }}%</span>
+          <!-- 失败分类：先告诉用户「这是哪一类问题」，再展开原始报错 -->
+          <span v-if="task.status === 'error' && task.diagnosis" class="diagnosis-badge">
+            {{ $t(`diagnosis.category.${task.diagnosis.category}`) }}
+          </span>
           <!-- 失败原因直接可展开，不用 hover 猜 -->
           <button
             v-if="task.status === 'error' && task.errmsg"
@@ -414,6 +418,18 @@ const warnings = computed(() => props.task.warnings || []);
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--status-error-text);
+}
+
+/* 失败分类徽标：与原始报错区分开，避免用户只看到一长串技术信息 */
+.diagnosis-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--status-error) 14%, transparent);
+  color: var(--status-error-text);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 /* 失败原因可展开：hover 只能看到截断文本，点一下才能看全 */

@@ -121,6 +121,24 @@
             <p class="error-box">{{ task.errmsg }}</p>
           </div>
 
+          <div v-if="task.diagnosis" class="detail-block">
+            <span class="k">{{ $t('diagnosis.title') }}</span>
+            <div class="diagnosis-box">
+              <p class="diagnosis-category">{{ $t(`diagnosis.category.${task.diagnosis.category}`) }}</p>
+              <p class="diagnosis-hint">{{ $t(`diagnosis.hint.${task.diagnosis.category}`) }}</p>
+              <div class="diagnosis-actions">
+                <button
+                  v-for="action in task.diagnosis.actions"
+                  :key="action"
+                  class="btn btn-secondary btn-sm"
+                  @click="runDiagnosisAction(action)"
+                >
+                  {{ $t(`diagnosis.action.${action}`) }}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div v-if="warnings.length" class="detail-block">
             <span class="k">{{ $t('task.warnings') }}</span>
             <ul class="warning-box">
@@ -143,8 +161,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+import type { FailureAction } from '@/types/api';
 import type { DownloadTask } from '@/types/task';
 import { formatSize, formatTimeCost } from '@/utils/format';
+import { resumeDownload } from '@/utils/request';
 import { toast } from '@/utils/toast';
 import { copyToClipboard } from '@/utils/clipboard';
 import { useAccountsStore } from '@/stores/accounts';
@@ -152,6 +173,7 @@ import { useOpenFolder } from '@/composables/useOpenFolder';
 import { useModalClose } from '@/composables/useModal';
 
 const { t, te } = useI18n();
+const router = useRouter();
 const { openFolder, isNativeApp } = useOpenFolder();
 const accountsStore = useAccountsStore();
 
@@ -220,6 +242,28 @@ function copy(text: string) {
       console.error('复制失败:', error);
       toast({ text: t('toast.copyFailed'), type: 'error' });
     });
+}
+
+/** 失败诊断建议动作：重试直接恢复任务，其余跳到对应的设置页 */
+async function runDiagnosisAction(action: FailureAction) {
+  const url = props.task?.url;
+  if (!url) return;
+
+  if (action === 'retry') {
+    const result = await resumeDownload([url]);
+    toast({ text: result.message || t('diagnosis.retried'), type: result.code ? 'error' : 'success' });
+    close();
+    return;
+  }
+
+  const tab: Record<Exclude<FailureAction, 'retry'>, string> = {
+    account: 'accounts',
+    ffmpeg: 'components',
+    storage: 'storage',
+    headers: 'general',
+  };
+  close();
+  void router.push({ path: '/page/config', query: { tab: tab[action] } });
 }
 
 useModalClose(
@@ -339,6 +383,33 @@ useModalClose(
   display: flex;
   gap: 6px;
   align-items: flex-start;
+}
+
+/* 失败诊断：分类 + 建议动作，与原始报错区分开 */
+.diagnosis-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  background-color: var(--surface-2);
+  border-radius: 10px;
+}
+
+.diagnosis-category {
+  font-weight: 600;
+  color: var(--status-error-text);
+}
+
+.diagnosis-hint {
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+
+.diagnosis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .seg-ok {

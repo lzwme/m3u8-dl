@@ -61,6 +61,20 @@ export interface DownloadStats {
 /** 任务状态 */
 export type TaskStatus = 'pause' | 'resume' | 'done' | 'pending' | 'error';
 
+/** 失败类别：用于把原始报错归类成「哪一类问题」 */
+export type FailureCategory =
+  'auth' | 'forbidden' | 'expired' | 'notFound' | 'segments' | 'ffmpeg' | 'parse' | 'disk' | 'network' | 'unknown';
+
+/** 建议动作：前端据此渲染一键入口 */
+export type FailureAction = 'retry' | 'account' | 'ffmpeg' | 'storage' | 'headers';
+
+/** 失败诊断结果。仅作为建议，不改变任务的失败状态 */
+export interface FailureDiagnosis {
+  category: FailureCategory;
+  /** 建议动作，按优先级排列 */
+  actions: FailureAction[];
+}
+
 /** 普通文件下载后端 */
 export type DownloadBackend = 'builtin' | 'aria2';
 
@@ -136,6 +150,8 @@ export interface TaskItem extends DownloadStats {
   options?: TaskOptions;
   /** 格式化后实际下载使用的参数 */
   dlOptions?: TaskOptions;
+  /** 失败诊断：分类与建议动作，仅在任务失败时给出 */
+  diagnosis?: FailureDiagnosis;
 }
 
 /** 播放页订阅。定时提取页面中的视频地址，仅将新增地址加入下载队列 */
