@@ -812,6 +812,9 @@ const VIEW_MODE_KEY = 'collectionViewMode';
 const SHOW_COVER_KEY = 'collectionShowCover';
 const HISTORY_KEY = 'collectionSearchHistory';
 const MODE_KEY = 'collectionSearchMode';
+const BROWSE_SITE_KEY = 'collectionBrowseSiteId';
+const BROWSE_CATEGORY_KEY = 'collectionBrowseCategories';
+const SORT_KEY = 'collectionSortBy';
 
 /** 内置可用测试源（实测支持 ac=list / ac=videolist、分页与分类） */
 const PRESET_SITES = [{ name: '红牛', api: 'http://hongniuzy2.com/api.php/provide/vod/' }];
@@ -886,7 +889,10 @@ const activeTypeId = ref('');
 
 // 列表交互
 const activeSourceFilter = ref('');
-const sortBy = ref<'default' | 'time' | 'year' | 'name'>('default');
+const SORT_VALUES = ['default', 'time', 'year', 'name'] as const;
+type SortValue = (typeof SORT_VALUES)[number];
+const storedSortBy = readStored(SORT_KEY, 'default') as SortValue;
+const sortBy = ref<SortValue>(SORT_VALUES.includes(storedSortBy) ? storedSortBy : 'default');
 const viewMode = ref<'poster' | 'list'>(
   readStored(VIEW_MODE_KEY, 'list') === 'poster' ? 'poster' : 'list'
 );
@@ -1017,6 +1023,42 @@ watch(mode, val => {
   localStorage.setItem(MODE_KEY, val);
 });
 
+watch(browseSiteId, val => {
+  try {
+    localStorage.setItem(BROWSE_SITE_KEY, val);
+  } catch {}
+});
+
+watch(sortBy, val => {
+  try {
+    localStorage.setItem(SORT_KEY, val);
+  } catch {}
+});
+
+// ---------- 分类按站点记忆 ----------
+function readStoredCategories(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BROWSE_CATEGORY_KEY) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+const browseCategories = readStoredCategories();
+
+function restoreCategoryFor(siteId: string) {
+  activeTypeId.value = browseCategories[siteId] || '';
+}
+
+function persistCategoryFor(siteId: string, typeId: string) {
+  if (typeId) browseCategories[siteId] = typeId;
+  else delete browseCategories[siteId];
+  try {
+    localStorage.setItem(BROWSE_CATEGORY_KEY, JSON.stringify(browseCategories));
+  } catch {}
+}
+
 // ---------- 通用存储工具 ----------
 function readStored(key: string, fallback: string) {
   try {
@@ -1040,6 +1082,7 @@ function readStoredSelection(): string[] {
 }
 
 // ---------- 源管理逻辑 ----------
+let initialLoadDone = false;
 async function loadApis() {
   apisLoading.value = true;
   try {
@@ -1056,12 +1099,19 @@ async function loadApis() {
       selectedIds.value = enabledIds;
     }
 
-    // 自动选定默认浏览源（优先已存在且支持列表的红牛源）
+    // 恢复上次浏览的源；无效时自动选定默认浏览源（优先已存在且支持列表的红牛源）
     if (!browseSiteId.value || !enabledIds.includes(browseSiteId.value)) {
       const browseEnabled = result.data.filter(s => s.enabled && s.supportsCollection);
+      const storedSiteId = readStored(BROWSE_SITE_KEY, '');
       const hongniu = browseEnabled.find(s => s.api.includes('hongniuzy'));
-      browseSiteId.value = hongniu?.id || browseEnabled[0]?.id || '';
+      browseSiteId.value =
+        (storedSiteId && browseEnabled.some(s => s.id === storedSiteId) ? storedSiteId : '') ||
+        hongniu?.id ||
+        browseEnabled[0]?.id ||
+        '';
+      if (browseSiteId.value && !activeTypeId.value && !initialLoadDone) restoreCategoryFor(browseSiteId.value);
     }
+    initialLoadDone = true;
   } finally {
     apisLoading.value = false;
   }
@@ -1250,6 +1300,7 @@ async function confirmDeleteSite() {
     return;
   }
   selectedIds.value = selectedIds.value.filter(id => id !== target.id);
+  persistCategoryFor(target.id, '');
   if (browseSiteId.value === target.id) {
     browseItems.value = [];
     categories.value = [];
@@ -1263,7 +1314,6 @@ async function confirmDeleteSite() {
 function switchMode(next: 'search' | 'browse') {
   mode.value = next;
   activeSourceFilter.value = '';
-  sortBy.value = 'default';
   if (next === 'browse') {
     if (!browseSiteId.value) {
       const firstBrowsable = browseSites.value.find(s => s.supportsCollection);
@@ -1276,7 +1326,7 @@ function switchMode(next: 'search' | 'browse') {
 }
 
 function onBrowseSiteChange() {
-  activeTypeId.value = '';
+  restoreCategoryFor(browseSiteId.value);
   browseKeyword.value = '';
   appliedBrowseKeyword.value = '';
   categories.value = [];
@@ -1288,11 +1338,10 @@ function onBrowseSiteChange() {
 function startBrowseSite(site: CollectionApiSite) {
   mode.value = 'browse';
   browseSiteId.value = site.id;
-  activeTypeId.value = '';
+  restoreCategoryFor(site.id);
   browseKeyword.value = '';
   appliedBrowseKeyword.value = '';
   categories.value = [];
-  sortBy.value = 'default';
   activeSourceFilter.value = '';
   void fetchBrowseList(1);
 }
@@ -1413,6 +1462,7 @@ function mergeCategories(prev: CollectionCategory[], next: CollectionCategory[])
 
 function selectCategory(typeId: string) {
   activeTypeId.value = activeTypeId.value === typeId ? '' : typeId;
+  persistCategoryFor(browseSiteId.value, activeTypeId.value);
   void fetchBrowseList(1);
 }
 
