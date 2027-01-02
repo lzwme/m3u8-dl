@@ -2,6 +2,88 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.0.0](https://github.com/lzwme/m3u8-dl/compare/v1.14.0...v2.0.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **docker:** Docker 数据目录布局变更。compose 从三个独立挂载
+（./cache、./downloads、./log）改为单个 ./data:/app/data，升级后
+原有数据仍在旧目录，需手动迁移到 ./data/ 下：
+  mv cache data/cache
+  mv downloads data/downloads
+  mv log data/log
+或者保留旧路径：在 compose 中继续显式设置 DS_CACHE_DIR、
+DS_SAVE_DIR、DS_LOG_DIR 指向原目录。
+未使用 Docker 的部署不受影响。
+* **server:** 服务默认只监听 127.0.0.1，不再绑定所有网卡。
+此前未设置 DS_HOST 的局域网部署升级后外部设备将无法访问，
+需在环境变量或 WebUI 设置中显式设置 DS_HOST=0.0.0.0。
+* **server:** 日志默认写入 $DS_BASE_DIR/log（~/.m3u8-dl/log），
+此前只输出到控制台。不需要落盘的环境可设置 DS_LOG_DIR 为空或
+DS_LOG_RETENTION_DAYS=0。
+
+### Features
+
+* **account:** CLI 支持从本机浏览器导入站点 Cookie ([489a42b](https://github.com/lzwme/m3u8-dl/commit/489a42b3a56b1625332c09936e039803ef3d50f3))
+* **account:** 多账号编辑、订阅与任务详情的账号绑定 ([9072234](https://github.com/lzwme/m3u8-dl/commit/907223464a3f98ad542fd7881880541b2663f01d))
+* **account:** 支持 B 站扫码登录 ([9448632](https://github.com/lzwme/m3u8-dl/commit/94486323f52fcf22be51708ab38b85f6bc328c5f))
+* **account:** 支持从 Electron 内置浏览器会话导入登录态 ([e5296c9](https://github.com/lzwme/m3u8-dl/commit/e5296c9c2764a2788ade14e39c801e6fd13fb0cb))
+* **account:** 新增账号健康看板与重新登录，通知支持每日汇总与级别分级 ([4853cb6](https://github.com/lzwme/m3u8-dl/commit/4853cb6b0136d4f357a54cce01f7cb73e3d7422f))
+* **account:** 站点账号库管理登录态，请求头统一解析与全链路脱敏 ([55047c0](https://github.com/lzwme/m3u8-dl/commit/55047c0831c30cd93138bd6cd4b0e9d5af8f3438))
+* **account:** 站点默认账号与确定性选择策略 ([26ddd31](https://github.com/lzwme/m3u8-dl/commit/26ddd31ba5e53680848c24dd8409307716e30581))
+* **account:** 账号状态推送与登录态过期巡检 ([af3f799](https://github.com/lzwme/m3u8-dl/commit/af3f79979e930107a11090bcd44318c63af7e7e5))
+* **account:** 账号缺失或过期时显式告警，不再静默匿名下载 ([6780843](https://github.com/lzwme/m3u8-dl/commit/6780843df9af7ddf4345b3cae4e4252185cf0b6b))
+* **ad-filter:** add detection stats and pre-download ad preview ([c82dda5](https://github.com/lzwme/m3u8-dl/commit/c82dda5986eb362a96a2206f6d1dbd5e0de10d12))
+* **capture:** 列表多选批量、筛选搜索、单条删除与连接检测 ([3ec8315](https://github.com/lzwme/m3u8-dl/commit/3ec831580f541942b32c5d13c23e3594b524c0b6))
+* **capture:** 升级深色玻璃设计系统、线性图标与克制动效 ([a4617fd](https://github.com/lzwme/m3u8-dl/commit/a4617fd798ec7b32043c361e4822cb9ba7b92646))
+* **capture:** 新增 POST 直传下载模式，默认保留跳转 WebUI ([cb3ac36](https://github.com/lzwme/m3u8-dl/commit/cb3ac364d5c33dcefd7dbb2a7186833ad02d2326))
+* **capture:** 油猴脚本支持导入站点登录态到账号库 ([e3b5b54](https://github.com/lzwme/m3u8-dl/commit/e3b5b54a01457c924dc419660d49001b1c8c9b58))
+* **capture:** 视觉适配、无障碍与中英 i18n ([ece9904](https://github.com/lzwme/m3u8-dl/commit/ece9904ef85457570d05ad80cff6767dfc8eda38))
+* **config:** 统一组件交互并抽出全局 GitHub 加速设置 ([807aab5](https://github.com/lzwme/m3u8-dl/commit/807aab5bb144f87a7d0e3ac2354d2c2869e28571))
+* **conversion:** 新增格式转换中心 ([6508fec](https://github.com/lzwme/m3u8-dl/commit/6508fec851e3da88f972ec75834016026430c4bf))
+* **conversion:** 转换中心支持目录浏览选择输入文件 ([42e4f3f](https://github.com/lzwme/m3u8-dl/commit/42e4f3f2d8bed156d5c1e8cc55bb5323330176e0))
+* **docker:** 数据目录统一为 ./data:/app/data ([2f2c935](https://github.com/lzwme/m3u8-dl/commit/2f2c935417058fbc8789c5e6ecbf1b82293f0a30))
+* **search:** 优化影视搜索详情预览与接口缓存并修正列表样式 ([9831039](https://github.com/lzwme/m3u8-dl/commit/98310397b39e04acb24584ba5cacfa6a7c4e0c3f))
+* **server:** 新增一键诊断包导出接口与 WebUI 入口 ([96284e5](https://github.com/lzwme/m3u8-dl/commit/96284e5cb68510a3adab49f07622a716753c1c20))
+* **server:** 统一 DS_BASE_DIR 并支持运行时切换监听地址 ([9c2a598](https://github.com/lzwme/m3u8-dl/commit/9c2a59880364f92859a100792de26bb5b12e6c52))
+* **site-rules:** 新增可远程更新的站点规则包与捕获端规则消费 ([21c0208](https://github.com/lzwme/m3u8-dl/commit/21c0208d849b820ac0d9f5b2b084335d50e9caef))
+* **subscription:** 扫描失败与账号失效主动通知 ([ac93f23](https://github.com/lzwme/m3u8-dl/commit/ac93f23058bb357cbb81ffe172751c13764dfeed))
+* **task:** 失败原因分类与一键修复入口 ([60a9f7d](https://github.com/lzwme/m3u8-dl/commit/60a9f7d348158c9f1f9841711aed8b207dbcc26a))
+* **task:** 批量提交返回逐项结果并支持只重试失败项 ([6566d90](https://github.com/lzwme/m3u8-dl/commit/6566d906a492bce83c8ac31b81e25734aaa77f9c))
+* **ui:** InfoTip 内联帮助、对话框固定头尾、表单记忆与移动端底部导航 ([ddea8ed](https://github.com/lzwme/m3u8-dl/commit/ddea8ed3fc38133dfc7b100cab418b898216ab16))
+* **ui:** 任务列表状态化操作与批量链接逐行预览 ([4715986](https://github.com/lzwme/m3u8-dl/commit/4715986173b63d1878c995ebf51bd58c377cc5bc))
+* **ytdlp:** 支持按需检测、安装与更新 yt-dlp ([bfd78cc](https://github.com/lzwme/m3u8-dl/commit/bfd78cc33bcda01a3a1b76620072a804a90d6e4f))
+* 完善影视搜索页交互并支持采集站列表浏览、分类筛选与详情预览 ([e73a3c1](https://github.com/lzwme/m3u8-dl/commit/e73a3c12fbfaa373c385ba6c84ae67f7b483ad4b))
+* 将 m3u8-media-downloader skill 技能移动至根目录并纳入 npm 发布列表 ([11e3a24](https://github.com/lzwme/m3u8-dl/commit/11e3a2442ea70ca4688687dbb83c147fe04601b0))
+* 支持从远程配置 URL 导入采集站并兼容 ziyuanzhan JSON 格式 ([069250b](https://github.com/lzwme/m3u8-dl/commit/069250bb6fec23b992409a794f41623553e53d69))
+* 支持自动过滤点播广告分片并防止误删 ([0d41dd4](https://github.com/lzwme/m3u8-dl/commit/0d41dd46137f8dfb77b8366a4d158eefe713766d)), closes [#49](https://github.com/lzwme/m3u8-dl/issues/49)
+
+
+### Bug Fixes
+
+* **auth:** 修复鉴权绕过并加固 token 比较 ([ccfc449](https://github.com/lzwme/m3u8-dl/commit/ccfc44998e3bc93f29133f51039e0a4648357d43))
+* **capture:** POST 与跳转模式保留 Cookie 等认证请求头 ([abc7fd0](https://github.com/lzwme/m3u8-dl/commit/abc7fd08fa55a44d201bbeadca09f58751759c72))
+* **capture:** 增量渲染修复列表重排与点击丢失，消除 Swal 样式竞态 ([ebdd84a](https://github.com/lzwme/m3u8-dl/commit/ebdd84aa7f08c704f0cd284b4e31123eed6734b8))
+* **capture:** 恢复捕获认证请求头透传 ([e62772b](https://github.com/lzwme/m3u8-dl/commit/e62772b1ec9df40b83f6a2c7b1e210a7c094b3eb))
+* **config:** 凭据不再随 /api/config 明文下发 ([f96819d](https://github.com/lzwme/m3u8-dl/commit/f96819d09f5ee2303db8c82ff7fea785fdae6e33))
+* **download:** 修复暂停/删除后下载 Promise 悬挂 ([03fac4b](https://github.com/lzwme/m3u8-dl/commit/03fac4b82ede6b81e5745f8ace233d37539de6d5))
+* **download:** 清洗下载文件名并约束保存目录边界 ([9b19cc2](https://github.com/lzwme/m3u8-dl/commit/9b19cc2d30af0db268daa077dc9ec566e29d0d06))
+* **frontend:** GitHub 下载加速仅在组件与加速 tab 顶部显示 ([795b394](https://github.com/lzwme/m3u8-dl/commit/795b394d89d2cfe6292773a656a1c2c1aaf78fa5))
+* **frontend:** 修复侧栏「格式转换」图标不显示 ([84f693a](https://github.com/lzwme/m3u8-dl/commit/84f693a718f09f6bb12417c34d74b015146e69b5))
+* **frontend:** 修复小屏幕下 flex-col 输入框高度被压缩 ([9695f32](https://github.com/lzwme/m3u8-dl/commit/9695f32b30046ad018acf4471acfa449080cab9a))
+* **frontend:** 修复新建下载弹窗页脚左右贴边问题 ([a739377](https://github.com/lzwme/m3u8-dl/commit/a7393779c7fc7804ee7d7aa64a719893769d7a84))
+* **frontend:** 设置页补上「格式转换」导航开关 ([f443516](https://github.com/lzwme/m3u8-dl/commit/f443516f5b4a17250c88418e2e45494ab3a12efe))
+* **frontend:** 转换页空列表使用专属空状态文案 ([ded4d71](https://github.com/lzwme/m3u8-dl/commit/ded4d71ac9b57e1fe9e354b61d4bcfe2b7bb9740))
+* **i18n:** 自动识别系统语言并支持 --lang 影响 CLI help ([3e2921b](https://github.com/lzwme/m3u8-dl/commit/3e2921b65fa8f7f9c287aa53c7cfe1fcba90d95a))
+* **localplay:** 重写本地播放的文件访问约束 ([63522cd](https://github.com/lzwme/m3u8-dl/commit/63522cdcad35bc5237cf94b5e66850629a75fe5b))
+* **server:** 提高 JSON body 上限并结构化返回超限错误 ([7e0b50e](https://github.com/lzwme/m3u8-dl/commit/7e0b50ef6a4e258d2b8f6a6563711844bf6a3fe3))
+* **server:** 重命名校验目录边界，配置写入加字段白名单 ([6fdcd1e](https://github.com/lzwme/m3u8-dl/commit/6fdcd1e46b9a5d2341143561a0841f0d3477ab4d))
+* 修复代码审查发现的构建、切换监听、路径访问与转换中心问题 ([9b8dac9](https://github.com/lzwme/m3u8-dl/commit/9b8dac9dcf9c57168411c5661e9062f01b703d38))
+* 修复审查发现的账号匹配、扫码状态、订阅脱敏与规则缓存问题 ([8c19e11](https://github.com/lzwme/m3u8-dl/commit/8c19e11166e42fa6669cd0b8f34ddba490fd7aeb))
+* 加固账号凭证处理与任务提交 ([fd47bf0](https://github.com/lzwme/m3u8-dl/commit/fd47bf0a1ed9922a735669e13940ca3768cd76e7))
+* 收敛捕获请求头白名单并加固凭证脱敏 ([f1f21ac](https://github.com/lzwme/m3u8-dl/commit/f1f21ac31393642bb518290b1d48733f8885a438))
+
 ## [1.14.0](https://github.com/lzwme/m3u8-dl/compare/v1.13.0...v1.14.0) (2026-12-17)
 
 
