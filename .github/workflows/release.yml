@@ -189,12 +189,37 @@ jobs:
           # GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_OPTIONS: --max-old-space-size=12288
 
+      # release 正文取自 CHANGELOG 中当前版本对应的段落（standard-version 打 tag 时已写入）
+      - name: Extract release notes from CHANGELOG
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.get-tag.outputs.tag }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const tag = process.env.RELEASE_TAG;
+            const ver = tag.replace(/^v/, "");
+            const lines = fs.readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
+            const start = lines.findIndex((l) => l.startsWith(`## [${ver}]`) || l.startsWith(`## ${ver}`));
+            let body;
+            if (start < 0) {
+              console.log(`::warning::CHANGELOG.md 中未找到 ${ver}，Release 正文使用兜底内容`);
+              body = `## ${tag}\n\n详见 [CHANGELOG.md](https://github.com/${process.env.GITHUB_REPOSITORY}/blob/main/CHANGELOG.md)。\n`;
+            } else {
+              let end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+              if (end < 0) end = lines.length;
+              body = lines.slice(start, end).join("\n").trim() + "\n";
+            }
+            fs.writeFileSync("RELEASE_BODY.md", body);
+          '
+
       - name: Release
         uses: ncipollo/release-action@v1
         with:
           draft: true
           allowUpdates: true
           makeLatest: false
+          bodyFile: RELEASE_BODY.md
           tag: ${{ steps.get-tag.outputs.tag }}
           artifacts: 'packages/m3u8dl-app/dist/app/*.exe,packages/m3u8dl-app/dist/app/*.zip,packages/m3u8dl-app/dist/app/*.7z,packages/m3u8dl-app/dist/app/*.dmg,packages/m3u8dl-app/dist/app/*.AppImage,packages/m3u8dl-app/dist/app/*.snap,packages/m3u8dl-app/dist/app/*.deb,packages/m3u8dl-app/dist/app/*.rpm,packages/m3u8dl-app/dist/app/*.tar.gz,packages/m3u8dl-app/dist/app/latest*.yml,packages/m3u8dl-app/dist/app/rc*.yml,packages/m3u8dl-app/dist/app/*.blockmap'
           # artifacts: 'packages/m3u8dl-app/dist/app/*.{exe,zip,dmg,AppImage,deb,rpm,tar.gz,snap,yml,tar.gz,blockmap},packages/m3u8dl-app/dist/app/{latest,rc}*.yml'
