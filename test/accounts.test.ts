@@ -32,7 +32,8 @@ describe('账号库', () => {
     assert.equal(profile.status, 'unknown');
     assert.deepEqual(profile.cookieNames, ['SUB', 'SUBP']);
     assert.equal('cookies' in profile, false);
-    assert.equal(JSON.stringify(profile).includes('abc'), false);
+    // id 是随机 UUID（hex 字符），可能随机包含与 Cookie 值相同的子串（如 abc），排除后再断言
+    assert.equal(JSON.stringify({ ...profile, id: '' }).includes('abc'), false);
   });
 
   it('账号库文件保存 Cookie 明文（POSIX 下权限为 0600）', async () => {
