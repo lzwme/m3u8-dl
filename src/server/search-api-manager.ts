@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { checkCollectionApi, normalizeCollectionApiInput, probeCollectionApi } from '../lib/collection-search.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
-import type { CollectionApiCheckResult, CollectionApiImportResult, CollectionApiProbeResult, CollectionApiSite, CollectionApiSiteInput } from '../types/contract.js';
+import type {
+  CollectionApiCheckResult,
+  CollectionApiImportResult,
+  CollectionApiProbeResult,
+  CollectionApiSite,
+  CollectionApiSiteInput,
+} from '../types/contract.js';
 import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
 export type CollectionApiSitePatch = Partial<CollectionApiSiteInput>;
