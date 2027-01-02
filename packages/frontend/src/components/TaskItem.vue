@@ -95,6 +95,13 @@
           <span v-if="task.status === 'error' && task.diagnosis" class="diagnosis-badge">
             {{ $t(`diagnosis.category.${task.diagnosis.category}`) }}
           </span>
+          <span
+            v-if="task.adFilter?.status === 'filtered' && task.adFilter.removedDuration > 0"
+            class="ad-badge"
+            :title="$t('adFilter.title')"
+          >
+            {{ $t('task.adsBadge', { duration: task.adFilter.removedDuration }) }}
+          </span>
           <!-- 失败原因直接可展开，不用 hover 猜 -->
           <button
             v-if="task.status === 'error' && task.errmsg"
@@ -427,6 +434,17 @@ const warnings = computed(() => props.task.warnings || []);
   border-radius: 999px;
   background-color: color-mix(in srgb, var(--status-error) 14%, transparent);
   color: var(--status-error-text);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ad-badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--status-success-text) 14%, transparent);
+  color: var(--status-success-text);
   font-size: 11px;
   line-height: 1.5;
   white-space: nowrap;

@@ -1,4 +1,7 @@
+import type { AdFilterRange, AdFilterReason, AdFilterStats, AdFilterStatus } from '../types/contract.js';
 import type { TsItemInfo } from '../types/m3u8.js';
+
+export type { AdFilterReason };
 
 /**
  * 播放列表层广告分片识别与过滤。
@@ -34,17 +37,6 @@ const FPS_LIST = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
 /** 仅匹配完整路径段或文件名中的广告词，避免误伤 `adventure`、`load` 等词 */
 const AD_WORD_RE = /(^|[/_.-])(ad|ads|adv|advert|advertisement|guanggao|midroll|preroll|postroll)\d*([/_.-]|$)/i;
 
-export type AdFilterReason =
-  | 'source-marker'
-  | 'foreign-directory'
-  | 'ad-keyword'
-  | 'duplicate-uri'
-  | 'fps-mismatch'
-  | 'key-mismatch'
-  | 'name-length'
-  | 'numbering-gap'
-  | 'foreign-run';
-
 export interface AdFilterResult {
   /** 过滤后保留的分片 */
   data: TsItemInfo[];
@@ -57,6 +49,8 @@ export interface AdFilterResult {
   /** 是否因安全约束放弃过滤 */
   aborted: boolean;
   abortedReason?: 'too-few-segments' | 'ratio-exceeded';
+  /** 每个被剔除分片在原列表中的下标及其命中规则 */
+  removedReasons?: Map<number, Set<AdFilterReason>>;
 }
 
 interface Prepared {
@@ -315,6 +309,7 @@ export function filterAdSegments(segments: TsItemInfo[]): AdFilterResult {
     reasons: [],
     aborted,
     abortedReason,
+    removedReasons: new Map(),
   });
 
   if (segments.length < AD_MIN_SEGMENTS) return unchanged(true, 'too-few-segments');
@@ -603,5 +598,76 @@ export function filterAdSegments(segments: TsItemInfo[]): AdFilterResult {
     removedDuration: Number(removedDuration.toFixed(2)),
     reasons: [...reasons],
     aborted: false,
+    removedReasons: removeReasons,
   };
+}
+
+/**
+ * 将过滤结果汇总为可持久化、可展示的统计信息。
+ *
+ * 区间使用**过滤前的原始时间轴**：既便于用户在预览时定位，也能直接回填到
+ * `ignoreSegments`（该参数作用于重排前的播放列表）。
+ */
+export function buildAdFilterStats(
+  segments: TsItemInfo[],
+  result: AdFilterResult,
+  status: AdFilterStatus = result.removed.length ? 'filtered' : 'none'
+): AdFilterStats {
+  const originalDuration = Number(segments.reduce((sum, item) => sum + (Number(item.duration) || 0), 0).toFixed(2));
+  const base: AdFilterStats = {
+    status,
+    removedCount: result.removed.length,
+    removedDuration: result.removedDuration,
+    originalTsCount: segments.length,
+    originalDuration,
+    reasons: result.reasons,
+    ranges: [],
+  };
+  if (result.aborted && status === 'none') {
+    base.status = result.abortedReason === 'ratio-exceeded' ? 'aborted-ratio' : 'aborted-few-segments';
+  }
+  if (!result.removed.length) return base;
+
+  const removedSet = new Set(result.removed);
+  const ranges: AdFilterRange[] = [];
+  let current: AdFilterRange | null = null;
+  const pushRange = () => {
+    if (current) ranges.push(current);
+    current = null;
+  };
+
+  segments.forEach((seg, index) => {
+    if (!removedSet.has(seg)) {
+      pushRange();
+      return;
+    }
+    const start = Number(seg.timeline) || 0;
+    const end = start + (Number(seg.duration) || 0);
+    const reasons = [...(result.removedReasons?.get(index) || [])];
+    if (current && Math.abs(current.end - start) < 0.05) {
+      current.end = Number(end.toFixed(3));
+      current.duration = Number((current.duration + (Number(seg.duration) || 0)).toFixed(2));
+      current.count += 1;
+      for (const reason of reasons) {
+        if (!current.reasons.includes(reason)) current.reasons.push(reason);
+      }
+    } else {
+      pushRange();
+      current = {
+        start: Number(start.toFixed(3)),
+        end: Number(end.toFixed(3)),
+        duration: Number((Number(seg.duration) || 0).toFixed(2)),
+        count: 1,
+        reasons,
+      };
+    }
+  });
+  pushRange();
+  base.ranges = ranges;
+  return base;
+}
+
+/** 未执行过滤（关闭、非点播、外挂轨道等）时的统计占位 */
+export function emptyAdFilterStats(segments: TsItemInfo[], status: AdFilterStatus): AdFilterStats {
+  return buildAdFilterStats(segments, { data: segments, removed: [], removedDuration: 0, reasons: [], aborted: false }, status);
 }

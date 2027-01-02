@@ -3,9 +3,9 @@
  *
  * 这是服务端与 WebUI 之间的**唯一类型真相源**：
  * - 服务端：`src/server/download-server.ts` 直接使用；
- * - WebUI：`import type { ... } from '@lzwme/m3u8-dl/contract'`。
+ * - WebUI：从 `@lzwme/m3u8-dl/contract` 导入类型与纯函数。
  *
- * 约束：本文件只能定义纯数据结构，禁止 import 后端实现模块
+ * 约束：本文件只能定义纯数据结构与不依赖后端实现的纯函数，禁止 import 后端实现模块
  * （如 `./m3u8.js`、`@lzwme/fe-utils`），否则 WebUI 侧将无法解析类型。
  */
 
@@ -13,6 +13,51 @@ import type { AccountSite } from '../shared/account-sites.js';
 import type { SiteRule, SiteRuleset } from '../shared/site-rules.js';
 
 export type { AccountSite, SiteRule, SiteRuleset };
+
+/** 广告分片识别命中的规则（与 `src/lib/ad-filter.ts` 共用） */
+export type AdFilterReason =
+  | 'source-marker'
+  | 'foreign-directory'
+  | 'ad-keyword'
+  | 'duplicate-uri'
+  | 'fps-mismatch'
+  | 'key-mismatch'
+  | 'name-length'
+  | 'numbering-gap'
+  | 'foreign-run';
+
+/** 广告过滤结果状态 */
+export type AdFilterStatus =
+  'filtered' | 'none' | 'disabled' | 'skipped-not-vod' | 'skipped-external-tracks' | 'aborted-few-segments' | 'aborted-ratio';
+
+/** 一个连续疑似广告区间，时间为过滤前的原始播放列表时间轴（秒） */
+export interface AdFilterRange {
+  start: number;
+  end: number;
+  duration: number;
+  count: number;
+  reasons: AdFilterReason[];
+}
+
+/** 广告识别与过滤统计，随任务持久化并下发到 WebUI */
+export interface AdFilterStats {
+  status: AdFilterStatus;
+  /** 识别到（或已剔除）的疑似广告分片数 */
+  removedCount: number;
+  /** 疑似广告总时长（秒） */
+  removedDuration: number;
+  /** 过滤前的分片总数与总时长（秒） */
+  originalTsCount: number;
+  originalDuration: number;
+  reasons: AdFilterReason[];
+  /** 连续广告区间，可用于下载前预览与回填 ignoreSegments */
+  ranges: AdFilterRange[];
+}
+
+/** 把广告区间格式化为 `ignoreSegments` 可用的时间范围字符串 */
+export function adRangesToIgnoreSegments(ranges: AdFilterRange[]): string {
+  return ranges.map(range => `${range.start}-${range.end}`).join(',');
+}
 
 /** 下载进度统计（传输形态）。服务端的 M3u8DLProgressStats 是其必填化超集 */
 export interface DownloadStats {
@@ -61,6 +106,8 @@ export interface DownloadStats {
    * 缺少 ffmpeg 导致外挂音轨未能合并、字幕未能内嵌。
    */
   warnings?: string[];
+  /** 广告分片识别与过滤统计（正常信息，不影响任务成功状态） */
+  adFilter?: AdFilterStats;
 }
 
 /** 任务状态 */

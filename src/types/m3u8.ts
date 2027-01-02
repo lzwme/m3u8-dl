@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { AnyObject, DownloadResult } from '@lzwme/fe-utils';
 import type { CookieEntry } from '../lib/credentials';
 import type { WorkerPool } from '../lib/worker_pool';
-import type { DownloadBackend, DownloadStats, MediaLibraryOptions } from './contract.js';
+import type { AdFilterStats, DownloadBackend, DownloadStats, MediaLibraryOptions } from './contract.js';
 
 /**
  * 分片容器类型
@@ -312,6 +312,8 @@ export interface M3u8DLResult extends Partial<DownloadResult> {
    * 缺少 ffmpeg 导致外挂音轨未能合并、字幕未能内嵌。
    */
   warnings?: string[];
+  /** 广告分片识别与过滤统计 */
+  adFilter?: AdFilterStats;
   /** 下载成功的外挂字幕路径 */
   subtitlePath?: string;
   /** 生成的同名 NFO 文件路径 */

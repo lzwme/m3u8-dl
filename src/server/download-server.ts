@@ -703,6 +703,8 @@ export class DLServer {
 
       item.endTime = Date.now();
       item.errmsg = r.errmsg;
+      if (r.adFilter) item.adFilter = r.adFilter;
+      else delete item.adFilter;
       // 非致命告警：可选步骤失败（如缺少 ffmpeg 未能合并外挂音轨），不影响任务成功状态。
       // 账号相关的告警（缺失/过期）在入队时已写入，这里与下载结果合并去重。
       const warnings = [...new Set([...accountWarnings, ...(r.warnings || [])])];

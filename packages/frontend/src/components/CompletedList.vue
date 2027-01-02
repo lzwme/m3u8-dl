@@ -159,6 +159,13 @@
                     {{ task.url }}
                   </p>
                   <p v-if="task.status === 'error' && task.errmsg" class="text-xs text-red-600">{{ task.errmsg }}</p>
+                  <span
+                    v-if="task.adFilter?.status === 'filtered' && task.adFilter.removedDuration > 0"
+                    class="badge badge-success"
+                    :title="$t('adFilter.title')"
+                  >
+                    {{ $t('task.adsBadge', { duration: task.adFilter.removedDuration }) }}
+                  </span>
                   <ul v-if="taskWarnings(task).length" class="mt-1 space-y-0.5">
                     <li v-for="(warning, index) in taskWarnings(task)" :key="index" class="text-xs text-yellow-600 break-all">
                       <AppIcon icon="fa-exclamation-triangle" class="mr-1" />{{ warning }}

@@ -228,6 +228,17 @@
                 </button>
                 <div class="flex items-center gap-1 ml-auto shrink-0">
                   <button
+                    v-if="M3U8_URL_RE.test(episode.url)"
+                    type="button"
+                    class="btn btn-ghost btn-xs"
+                    :disabled="adPreviewLoading === episode.url"
+                    :title="$t('adFilter.detect')"
+                    @click="detectAds(episode)"
+                  >
+                    <AppIcon :icon="adPreviewLoading === episode.url ? 'fa-spinner fa-spin' : 'fa-ad'" />
+                    {{ adPreviewLoading === episode.url ? $t('adFilter.detecting') : $t('adFilter.detect') }}
+                  </button>
+                  <button
                     type="button"
                     class="btn btn-ghost btn-xs"
                     :title="$t('search.detail.previewInline')"
@@ -255,6 +266,16 @@
                     <AppIcon icon="fa-external-link-alt" />
                   </a>
                 </div>
+                <div v-if="adPreview[episode.url]" class="w-full pt-1">
+                  <AdFilterSummary
+                    :stats="adPreview[episode.url]"
+                    :selected="selectedAdRanges[episode.url]"
+                    @update:selected="selectedAdRanges[episode.url] = $event"
+                  />
+                </div>
+                <p v-else-if="adPreviewError[episode.url]" class="w-full text-red-600">
+                  {{ $t('adFilter.detectFailed') }}：{{ adPreviewError[episode.url] }}
+                </p>
               </div>
             </div>
           </div>
@@ -287,17 +308,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import type {
-  CollectionDetail,
-  CollectionEpisode,
-  CollectionPlayGroup,
-  CollectionSearchItem,
+import {
+  adRangesToIgnoreSegments,
+  type AdFilterStats,
+  type CollectionDetail,
+  type CollectionEpisode,
+  type CollectionPlayGroup,
+  type CollectionSearchItem,
 } from '@lzwme/m3u8-dl/contract';
+import AdFilterSummary from '@/components/AdFilterSummary.vue';
 import AppIcon from '@/components/AppIcon.vue';
 import { useConfigStore } from '@/stores/config';
 import { useModalClose } from '@/composables/useModal';
 import { copyToClipboard } from '@/utils/clipboard';
-import { startDownload } from '@/utils/request';
+import { previewAdFilter, startDownload } from '@/utils/request';
 import { safeImageUrl } from '@/utils/collection-fields';
 import { toast } from '@/utils/toast';
 
@@ -330,6 +354,11 @@ const previewUrl = ref('');
 const previewTitle = ref('');
 const downloading = ref(false);
 const copying = ref(false);
+/** 下载前广告预检结果，按剧集 URL 缓存 */
+const adPreview = ref<Record<string, AdFilterStats>>({});
+const selectedAdRanges = ref<Record<string, number[]>>({});
+const adPreviewLoading = ref('');
+const adPreviewError = ref<Record<string, string>>({});
 
 watch(
   () => [props.visible, props.item] as const,
@@ -341,6 +370,10 @@ watch(
       previewUrl.value = '';
       previewTitle.value = '';
       selectedEpisodes.value = [];
+      adPreview.value = {};
+      selectedAdRanges.value = {};
+      adPreviewError.value = {};
+      adPreviewLoading.value = '';
     }
   },
   { immediate: true }
@@ -494,26 +527,55 @@ function openOriginalPage() {
   if (firstPageUrl) window.open(firstPageUrl, '_blank', 'noopener,noreferrer');
 }
 
+/** 下载前预检：只解析播放列表，不下载分片 */
+async function detectAds(ep: CollectionEpisode) {
+  if (adPreviewLoading.value) return;
+  adPreviewLoading.value = ep.url;
+  delete adPreviewError.value[ep.url];
+  try {
+    const res = await previewAdFilter(ep.url, configStore.config.headers || '');
+    if (res.code || !res.data) {
+      adPreviewError.value = { ...adPreviewError.value, [ep.url]: res.message || '' };
+      return;
+    }
+    adPreview.value = { ...adPreview.value, [ep.url]: res.data };
+    selectedAdRanges.value = {
+      ...selectedAdRanges.value,
+      [ep.url]: res.data.ranges.map((_, index) => index),
+    };
+  } finally {
+    adPreviewLoading.value = '';
+  }
+}
+
 async function downloadSelected() {
   if (!selectedEpisodes.value.length) return;
   const title = infoTitle.value;
   const info = displayInfo.value;
   downloading.value = true;
   try {
-    const list = selectedEpisodes.value.map(ep => ({
-      url: ep.url,
-      filename: `${title} ${ep.name}`,
-      saveDir: configStore.config.saveDir || undefined,
-      headers: configStore.config.headers || '',
-      quality: 'best',
-      library: {
-        series: title,
-        episodeTitle: ep.name,
-        cover: info?.vod_pic || undefined,
-        year: info?.vod_year ? Number(info.vod_year) || undefined : undefined,
-        plot: info?.vod_blurb || info?.vod_content || undefined,
-      },
-    }));
+    const list = selectedEpisodes.value.map(ep => {
+      const preview = adPreview.value[ep.url];
+      const chosen = (selectedAdRanges.value[ep.url] || []).slice().sort((a, b) => a - b);
+      // 用户已预检过该集：按勾选区间跳过广告并关闭自动过滤，避免二次删片与时间轴错位；
+      // 若未勾选任何区间，则视为保留广告。
+      const customIgnore = preview ? adRangesToIgnoreSegments(chosen.map(i => preview.ranges[i]).filter(Boolean)) : '';
+      return {
+        url: ep.url,
+        filename: `${title} ${ep.name}`,
+        saveDir: configStore.config.saveDir || undefined,
+        headers: configStore.config.headers || '',
+        quality: 'best',
+        ...(preview ? { filterAds: false, ...(customIgnore ? { ignoreSegments: customIgnore } : {}) } : {}),
+        library: {
+          series: title,
+          episodeTitle: ep.name,
+          cover: info?.vod_pic || undefined,
+          year: info?.vod_year ? Number(info.vod_year) || undefined : undefined,
+          plot: info?.vod_blurb || info?.vod_content || undefined,
+        },
+      };
+    });
     const result = await startDownload(list);
     toast({
       text: result.message || t(result.code ? 'search.downloadFailed' : 'toast.downloadStarted'),

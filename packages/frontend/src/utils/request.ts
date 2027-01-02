@@ -6,6 +6,7 @@ import type {
   AccountProfile,
   AccountQrCode,
   AccountQrPollResult,
+  AdFilterStats,
   ApiResponse,
   DownloadSubmitResponse,
   FfmpegLatestRelease,
@@ -187,6 +188,11 @@ export async function renameDownload(url: string, newFilename: string): Promise<
  */
 export async function getM3u8Urls(url: string, headers?: string, subUrlRegex?: string, accountId?: string): Promise<M3u8UrlsResponse> {
   return post<Array<[string, string]>>('/api/getM3u8Urls', { url, headers, subUrlRegex, accountId }) as Promise<M3u8UrlsResponse>;
+}
+
+/** 下载前广告预检：只解析播放列表，不下载分片 */
+export async function previewAdFilter(url: string, headers?: string, accountId?: string): Promise<ApiResponse<AdFilterStats>> {
+  return post<AdFilterStats>('/api/ads/preview', { url, headers, accountId });
 }
 
 /**

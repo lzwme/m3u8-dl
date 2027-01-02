@@ -10,6 +10,8 @@ export type {
   AccountQrStatus,
   AccountSite,
   AccountStatus,
+  AdFilterReason,
+  AdFilterStats,
   DownloadSubmitResult,
   FailureAction,
   FailureCategory,

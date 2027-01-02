@@ -19,7 +19,7 @@ import type { CredentialsManager } from '../credentials-manager.js';
 import type { SearchApiManager } from '../search-api-manager.js';
 
 /** 简单 TTL 内存缓存：过期清理、容量上限与并发请求合并 */
-function createTtlCache<T>(ttl: number, max = 200) {
+export function createTtlCache<T>(ttl: number, max = 200) {
   const entries = new Map<string, { expiresAt: number; value: T }>();
   const pending = new Map<string, Promise<T>>();
 

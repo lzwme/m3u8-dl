@@ -5,8 +5,9 @@ import { dirname, resolve, sep } from 'node:path';
 import { Barrier, formatTimeCost, md5, rmrfAsync } from '@lzwme/fe-utils';
 import { formatByteSize } from '@lzwme/fe-utils/cjs/common/helper';
 import { blueBright, cyan, cyanBright, green, greenBright, magenta, magentaBright, yellowBright } from 'console-log-colors';
+import type { AdFilterStats } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
-import { AD_MAX_REMOVE_RATIO, filterAdSegments } from './ad-filter.js';
+import { AD_MAX_REMOVE_RATIO, buildAdFilterStats, emptyAdFilterStats, filterAdSegments } from './ad-filter.js';
 import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
@@ -135,6 +136,8 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
     filepath,
     errmsg: '',
     statusCode: undefined as number | undefined,
+    warnings: undefined as string[] | undefined,
+    adFilter: undefined as AdFilterStats | undefined,
   };
 
   if (cache.m3u8Info[url]) {
@@ -165,10 +168,14 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
       const hasExternalTracks = Boolean(m3u8Info.audioTrack || m3u8Info.subtitle);
       if (!isVod) {
         logger.debug('[filterAds] skipped: playlist has no EXT-X-ENDLIST (not VOD)');
+        result.adFilter = emptyAdFilterStats(m3u8Info.data, 'skipped-not-vod');
       } else if (hasExternalTracks) {
         logger.info(t('download.status.adsFilterSkippedTracks', lang));
+        addWarning(result, t('download.status.adsFilterSkippedTracks', lang));
+        result.adFilter = emptyAdFilterStats(m3u8Info.data, 'skipped-external-tracks');
       } else {
         const adResult = filterAdSegments(m3u8Info.data);
+        result.adFilter = buildAdFilterStats(m3u8Info.data, adResult);
         if (adResult.removed.length) {
           // 重排保留分片的 index 与秒级 timeline，保证后续 ignoreSegments（含 END-x）基于最终时间轴匹配
           let timeline = 0;
@@ -188,9 +195,13 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
             })
           );
         } else if (adResult.aborted && adResult.abortedReason === 'ratio-exceeded') {
-          logger.warn(t('download.status.adsFilterAborted', lang, { ratio: Math.round(AD_MAX_REMOVE_RATIO * 100) }));
+          const message = t('download.status.adsFilterAborted', lang, { ratio: Math.round(AD_MAX_REMOVE_RATIO * 100) });
+          logger.warn(message);
+          addWarning(result, message);
         }
       }
+    } else {
+      result.adFilter = emptyAdFilterStats(m3u8Info.data, 'disabled');
     }
 
     if (options.ignoreSegments) {

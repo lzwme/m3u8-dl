@@ -148,6 +148,19 @@
               </li>
             </ul>
           </div>
+
+          <div v-if="task.adFilter" class="detail-block">
+            <span class="k">{{ $t('adFilter.title') }}</span>
+            <AdFilterSummary :stats="task.adFilter" />
+            <div v-if="task.adFilter.status === 'filtered' && task.adFilter.ranges.length" class="ad-filter-actions">
+              <button type="button" class="btn btn-secondary btn-sm" @click="redownloadAdOption(false)">
+                {{ $t('adFilter.redownloadDetected') }}
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="redownloadAdOption(true)">
+                {{ $t('adFilter.redownloadKeepAds') }}
+              </button>
+            </div>
+          </div>
         </template>
       </div>
 
@@ -159,11 +172,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
+import { adRangesToIgnoreSegments } from '@lzwme/m3u8-dl/contract';
+import AdFilterSummary from '@/components/AdFilterSummary.vue';
 import type { FailureAction } from '@/types/api';
-import type { DownloadTask } from '@/types/task';
+import type { DownloadTask, DownloadTaskOptions } from '@/types/task';
 import { formatSize, formatTimeCost } from '@/utils/format';
 import { resumeDownload } from '@/utils/request';
 import { toast } from '@/utils/toast';
@@ -217,6 +232,29 @@ const statusClass = computed(() => {
 
 /** 非致命告警：任务本身成功，仅可选步骤未完成 */
 const warnings = computed(() => props.task?.warnings || []);
+
+/** 打开全局新建下载弹窗并预填广告处理参数 */
+const showGlobalNewDownload = inject<((data?: DownloadTaskOptions) => void) | undefined>('showGlobalNewDownload');
+
+function redownloadAdOption(keepAds: boolean) {
+  const task = props.task;
+  if (!task) return;
+  const ranges = task.adFilter?.ranges || [];
+  const ignoreSegments = keepAds || !ranges.length ? undefined : adRangesToIgnoreSegments(ranges);
+  const headers = task.options?.headers || (typeof task.dlOptions?.headers === 'string' ? task.dlOptions.headers : undefined);
+  const accountId = task.options?.accountId || task.dlOptions?.accountId;
+  const quality = task.dlOptions?.quality ?? task.options?.quality;
+  close();
+  showGlobalNewDownload?.({
+    url: task.url,
+    filename: task.options?.filename || task.dlOptions?.filename,
+    ignoreSegments,
+    filterAds: false,
+    headers,
+    accountId,
+    quality,
+  });
+}
 
 /** 任务使用的站点账号（仅展示名称，Cookie 不下发） */
 const accountLabel = computed(() => {
@@ -383,6 +421,13 @@ useModalClose(
   display: flex;
   gap: 6px;
   align-items: flex-start;
+}
+
+.ad-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 /* 失败诊断：分类 + 建议动作，与原始报错区分开 */

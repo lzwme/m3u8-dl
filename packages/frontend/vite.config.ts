@@ -10,7 +10,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(rootDir, 'src'),
-      // 前后端类型契约。仅 import type 使用，构建后会被完全擦除
+      // 前后端共享契约：类型与不依赖后端的纯函数
       '@lzwme/m3u8-dl/contract': resolve(rootDir, '../../src/types/contract.ts'),
       // 前后端共用的纯函数（标题/链接解析），避免两份实现漂移
       '@lzwme/m3u8-dl/shared': resolve(rootDir, '../../src/shared/format-title.ts'),
