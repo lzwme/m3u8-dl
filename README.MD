@@ -150,6 +150,30 @@ docker run -d --name m3u8dl \
 
 > 完整配置见 [Docker 部署](#-docker-部署)。
 
+### 方式五：AI 智能体（Skill）
+
+仓库内置 Agent Skill [`m3u8-media-downloader`](skills/m3u8-media-downloader/SKILL.md)（随 npm 包发布），支持 Skills 约定的 AI 智能体（Claude Code、Codex、OpenClaw 等）装上后即可用自然语言驱动下载、解析与搜索。
+
+用 [skills](https://skills.sh) CLI 安装：
+
+```bash
+npx skills add https://github.com/lzwme/m3u8-dl --skill m3u8-media-downloader
+```
+
+也可以不安装，直接让智能体使用该 Skill：
+
+```bash
+npx skills use "https://github.com/lzwme/m3u8-dl" --skill "m3u8-media-downloader"
+```
+
+安装后直接用自然语言下达任务即可，例如：
+
+> 使用 m3u8-media-downloader 下载这个视频：https://example.com/video.m3u8
+>
+> 用 m3u8-media-downloader 解析该视频信息并下载最高画质：https://www.bilibili.com/video/BV1x411c7mD
+
+Skill 会以固定版本调用 `m3u8dl`（缺失时按 Skill 内置方式安装），并自动处理下载、直播录制、平台解析与影视搜索。
+
 ## 🧩 全部功能
 
 ### 下载

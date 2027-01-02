@@ -150,6 +150,30 @@ docker run -d --name m3u8dl \
 
 See [Docker](#-docker) for full configuration.
 
+### Option 5: AI agents (Skill)
+
+This repo ships an Agent Skill [`m3u8-media-downloader`](skills/m3u8-media-downloader/SKILL.md) (included in the npm package). AI agents that follow the Skills convention (Claude Code, Codex, OpenClaw, etc.) can drive downloads, parsing and search with natural language once it is installed.
+
+Install with the [skills](https://skills.sh) CLI:
+
+```bash
+npx skills add https://github.com/lzwme/m3u8-dl --skill m3u8-media-downloader
+```
+
+Or use the skill without installing it:
+
+```bash
+npx skills use "https://github.com/lzwme/m3u8-dl" --skill "m3u8-media-downloader"
+```
+
+After installation, just ask in natural language, for example:
+
+> Use m3u8-media-downloader to download this video: https://example.com/video.m3u8
+>
+> Use m3u8-media-downloader to get the info of this video and download it in the best quality: https://www.bilibili.com/video/BV1x411c7mD
+
+The skill runs `m3u8dl` at the version pinned in the skill (installing it as described in the skill if missing) and handles downloads, live recording, platform parsing and video search.
+
 ## 🧩 Features
 
 ### Downloading
