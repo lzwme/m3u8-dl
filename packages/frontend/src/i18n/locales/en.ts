@@ -526,6 +526,7 @@ export default {
     detectFailed: 'Ad detection failed',
     status: {
       filtered: 'Filtered {count} suspected ad segments (~{duration}s)',
+      manual: 'Filtered {count} segments by selected ranges (~{duration}s)',
       none: 'No suspected ad segments detected',
       disabled: 'Automatic filtering is disabled',
       'skipped-not-vod': 'Non-VOD playlist; automatic filtering skipped',

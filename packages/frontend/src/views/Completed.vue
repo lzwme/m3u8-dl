@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Layout from '@/components/Layout.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -61,7 +61,8 @@ const showDetailModal = ref(false);
 const showDeleteDialog = ref(false);
 const showPlayConfirmDialog = ref(false);
 const showVideoPlayer = ref(false);
-const selectedTask = ref<DownloadTask | null>(null);
+const selectedTaskUrl = ref('');
+const selectedTask = computed<DownloadTask | null>(() => tasksStore.tasks[selectedTaskUrl.value] || null);
 const deleteUrls = ref<string[]>([]);
 const pendingPlayData = ref<{ task: DownloadTask; url: string } | null>(null);
 const playConfirmMessage = ref('');
@@ -70,7 +71,7 @@ const playUrl = ref('');
 const playTask = ref<DownloadTask | null>(null);
 
 function showTaskDetail(task: DownloadTask) {
-  selectedTask.value = task;
+  selectedTaskUrl.value = task.url;
   showDetailModal.value = true;
 }
 

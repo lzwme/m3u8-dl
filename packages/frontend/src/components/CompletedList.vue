@@ -160,7 +160,7 @@
                   </p>
                   <p v-if="task.status === 'error' && task.errmsg" class="text-xs text-red-600">{{ task.errmsg }}</p>
                   <span
-                    v-if="task.adFilter?.status === 'filtered' && task.adFilter.removedDuration > 0"
+                    v-if="(task.adFilter?.status === 'filtered' || task.adFilter?.status === 'manual') && task.adFilter.removedDuration > 0"
                     class="badge badge-success"
                     :title="$t('adFilter.title')"
                   >

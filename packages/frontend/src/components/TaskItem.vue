@@ -96,7 +96,7 @@
             {{ $t(`diagnosis.category.${task.diagnosis.category}`) }}
           </span>
           <span
-            v-if="task.adFilter?.status === 'filtered' && task.adFilter.removedDuration > 0"
+            v-if="(task.adFilter?.status === 'filtered' || task.adFilter?.status === 'manual') && task.adFilter.removedDuration > 0"
             class="ad-badge"
             :title="$t('adFilter.title')"
           >

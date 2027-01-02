@@ -73,7 +73,8 @@ const showDeleteDialog = ref(false);
 const showClearQueueDialog = ref(false);
 const showPlayConfirmDialog = ref(false);
 const showVideoPlayer = ref(false);
-const selectedTask = ref<DownloadTask | null>(null);
+const selectedTaskUrl = ref('');
+const selectedTask = computed<DownloadTask | null>(() => tasksStore.tasks[selectedTaskUrl.value] || null);
 const deleteUrls = ref<string[]>([]);
 const pendingPlayData = ref<{ task: DownloadTask; url: string } | null>(null);
 const playConfirmMessage = ref('');
@@ -207,7 +208,7 @@ async function confirmClearQueue() {
 }
 
 function showTaskDetail(task: DownloadTask) {
-  selectedTask.value = task;
+  selectedTaskUrl.value = task.url;
   showDetailModal.value = true;
 }
 

@@ -522,6 +522,7 @@ export default {
     detectFailed: '广告检测失败',
     status: {
       filtered: '已过滤 {count} 个疑似广告分片（约 {duration} 秒）',
+      manual: '已按所选区间过滤 {count} 个分片（约 {duration} 秒）',
       none: '未检测到疑似广告分片',
       disabled: '自动过滤未启用',
       'skipped-not-vod': '非点播列表，已跳过自动过滤',

@@ -152,7 +152,10 @@
           <div v-if="task.adFilter" class="detail-block">
             <span class="k">{{ $t('adFilter.title') }}</span>
             <AdFilterSummary :stats="task.adFilter" />
-            <div v-if="task.adFilter.status === 'filtered' && task.adFilter.ranges.length" class="ad-filter-actions">
+            <div
+              v-if="(task.adFilter.status === 'filtered' || task.adFilter.status === 'manual') && task.adFilter.ranges.length"
+              class="ad-filter-actions"
+            >
               <button type="button" class="btn btn-secondary btn-sm" @click="redownloadAdOption(false)">
                 {{ $t('adFilter.redownloadDetected') }}
               </button>

@@ -7,7 +7,7 @@ import { formatByteSize } from '@lzwme/fe-utils/cjs/common/helper';
 import { blueBright, cyan, cyanBright, green, greenBright, magenta, magentaBright, yellowBright } from 'console-log-colors';
 import type { AdFilterStats } from '../types/contract.js';
 import type { M3u8DLOptions, M3u8DLProgressStats, M3u8DLResult, M3u8WorkerPool, TsItemInfo } from '../types/m3u8.js';
-import { AD_MAX_REMOVE_RATIO, buildAdFilterStats, emptyAdFilterStats, filterAdSegments } from './ad-filter.js';
+import { AD_MAX_REMOVE_RATIO, buildAdFilterStats, buildManualAdFilterStats, emptyAdFilterStats, filterAdSegments } from './ad-filter.js';
 import { VIDEO_EXT_RE } from './container.js';
 import { formatOptions } from './format-options.js';
 import { getLang, t } from './i18n.js';
@@ -206,6 +206,8 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
 
     if (options.ignoreSegments) {
       const totalDuration = m3u8Info.duration;
+      const originalData = m3u8Info.data;
+      const ignoredItems: TsItemInfo[] = [];
       const timeSegments = options.ignoreSegments
         .split(',')
         .map(d => {
@@ -230,6 +232,7 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
           for (let [start, end] of timeSegments) {
             if (start > end) [start, end] = [end, start];
             if (item.timeline + item.duration / 2 >= start && item.timeline + item.duration / 2 <= end) {
+              ignoredItems.push(item);
               m3u8Info.duration -= item.duration;
               return false;
             }
@@ -243,6 +246,10 @@ async function m3u8InfoParse(u: string, o: M3u8DLOptions = {}) {
           m3u8Info.tsCount = m3u8Info.data.length;
           logger.info(t('download.status.segmentsIgnored', lang, { count: cyanBright(ignoredCount) }));
           m3u8Info.duration = +Number(m3u8Info.duration).toFixed(2);
+          if (!options.filterAds && !options.live) {
+            const detected = filterAdSegments(originalData);
+            result.adFilter = buildManualAdFilterStats(originalData, ignoredItems, detected.removedReasons);
+          }
         }
       }
     }

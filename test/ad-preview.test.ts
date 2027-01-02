@@ -203,6 +203,58 @@ describe('广告过滤统计与下载前预检', () => {
     assert.equal(task?.warnings, undefined);
   });
 
+  it('预检后按所选区间下载（filterAds:false + ignoreSegments）仍保留过滤统计', async () => {
+    const url = `${mediaUrl}/vod/index.m3u8?manual=1`;
+    const authHeaders = { authorization: hashToken(TOKEN), 'content-type': 'application/json' };
+    const submit = await fetch(`${baseUrl}/api/download`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        list: [
+          {
+            url,
+            convert: false,
+            threadNum: 2,
+            saveDir: join(tmpDir, 'out'),
+            filename: 'manual-ad-test.mp4',
+            filterAds: false,
+            ignoreSegments: '72-78',
+          },
+        ],
+      }),
+    });
+    assert.equal(submit.status, 200);
+
+    let task:
+      | {
+          status?: string;
+          adFilter?: {
+            status: string;
+            removedCount: number;
+            removedDuration: number;
+            ranges: Array<{ start: number; end: number; reasons: string[] }>;
+          };
+          warnings?: string[];
+        }
+      | undefined;
+    const deadline = Date.now() + 10_000;
+    while (Date.now() < deadline) {
+      const tasks = await fetch(`${baseUrl}/api/tasks`, { headers: authHeaders }).then(r => r.json());
+      task = tasks.data?.[url];
+      if (task?.status === 'done' || task?.status === 'error') break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.equal(task?.status, 'done');
+    assert.equal(task?.adFilter?.status, 'manual');
+    assert.equal(task?.adFilter?.removedCount, 2);
+    assert.equal(task?.adFilter?.removedDuration, 6);
+    assert.equal(task?.adFilter?.ranges.length, 1);
+    assert.equal(task?.adFilter?.ranges[0]?.start, 72);
+    assert.equal(task?.adFilter?.ranges[0]?.end, 78);
+    assert.ok(task?.adFilter?.ranges[0]?.reasons.includes('foreign-run'));
+    assert.equal(task?.warnings, undefined);
+  });
+
   it('预检缓存键包含 Cookie 内容指纹', () => {
     const base = { name: 'sid', domain: '.test.com' };
     const a = buildAdPreviewCacheKey('https://cdn.test/v/index.m3u8', 'best', '', '', [{ ...base, value: 'a' }]);

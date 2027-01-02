@@ -3,7 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { AD_MAX_REMOVE_RATIO, filterAdSegments } from '../src/lib/ad-filter.js';
+import { AD_MAX_REMOVE_RATIO, buildAdFilterStats, filterAdSegments } from '../src/lib/ad-filter.js';
 import { formatOptions } from '../src/lib/format-options.js';
 import { m3u8Download } from '../src/lib/m3u8-download.js';
 import { getAdMarkedIndexes, parseM3U8 } from '../src/lib/parseM3u8.js';
@@ -159,6 +159,57 @@ describe('filterAdSegments', () => {
       result.data.map(seg => seg.index),
       Array.from({ length: 105 }, (_, i) => (i < 75 ? i : i + 7))
     );
+  });
+
+  it('识别片头广告（前贴）：开头的异目录短块被 DISCONTINUITY 与正片分隔仍能剔除', () => {
+    // 模拟片头前贴结构：开头 9 片来自另一剧号/清晰度目录，之后以 DISCONTINUITY 切换到正片主目录
+    const headDurations = [5, 2.5, 2.5, 2.5, 2.5, 5, 2.5, 2.5, 1.067];
+    const headNames = ['headaaaa', 'headbbbb', 'headcccc', 'headdddd', 'headeeee', 'headffff', 'headgggg', 'headhhhh', 'headiiii'];
+    const ads = headDurations.map((duration, i) =>
+      makeSegment(i, `https://cdn.test/20260101/other-show/870kb/hls/${headNames[i]}.ts`, duration)
+    );
+    const body = Array.from({ length: 92 }, (_, i) =>
+      makeSegment(9 + i, `https://cdn.test/20260102/main-show/1500kb/hls/x${String(i).padStart(6, '0')}z.ts`, 2.5, {
+        discontinuity: i === 0,
+      })
+    );
+    const list = [...ads, ...body];
+    let timeline = 0;
+    for (const seg of list) {
+      seg.timeline = timeline;
+      timeline += seg.duration;
+    }
+
+    const result = filterAdSegments(list);
+    assert.equal(result.aborted, false);
+    assert.equal(result.removed.length, 9);
+    assert.equal(result.data.length, 92);
+    assert.ok(result.removed.every(seg => seg.uri.includes('/other-show/')));
+    assert.ok(result.reasons.includes('foreign-directory'));
+    assert.ok(result.reasons.includes('foreign-run'));
+
+    const stats = buildAdFilterStats(list, result);
+    assert.equal(stats.status, 'filtered');
+    assert.equal(stats.removedCount, 9);
+    assert.equal(stats.ranges.length, 1);
+    assert.equal(stats.ranges[0].start, 0);
+    assert.equal(stats.ranges[0].end, 26.067);
+    assert.equal(stats.ranges[0].count, 9);
+  });
+
+  it('识别片尾广告（后贴）：末尾的异目录短块以 DISCONTINUITY 与正片分隔', () => {
+    const body = Array.from({ length: 30 }, (_, i) =>
+      makeSegment(i, `https://cdn.test/20260101/movie/1080p/x${String(i).padStart(6, '0')}z.ts`, 6)
+    );
+    const tail = Array.from({ length: 2 }, (_, i) =>
+      makeSegment(30 + i, `https://cdn.test/20250830/promo/hls/pxyz${i}.ts`, 3, { discontinuity: i === 0 })
+    );
+
+    const result = filterAdSegments([...body, ...tail]);
+    assert.equal(result.aborted, false);
+    assert.equal(result.removed.length, 2);
+    assert.equal(result.data.length, 30);
+    assert.ok(result.reasons.includes('foreign-run'));
   });
 
   it('拟删除时长超过总时长 15% 时整批放弃', () => {

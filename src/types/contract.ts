@@ -28,7 +28,7 @@ export type AdFilterReason =
 
 /** 广告过滤结果状态 */
 export type AdFilterStatus =
-  'filtered' | 'none' | 'disabled' | 'skipped-not-vod' | 'skipped-external-tracks' | 'aborted-few-segments' | 'aborted-ratio';
+  'filtered' | 'manual' | 'none' | 'disabled' | 'skipped-not-vod' | 'skipped-external-tracks' | 'aborted-few-segments' | 'aborted-ratio';
 
 /** 一个连续疑似广告区间，时间为过滤前的原始播放列表时间轴（秒） */
 export interface AdFilterRange {

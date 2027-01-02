@@ -205,6 +205,13 @@ function hasBoundaryWrap(segments: Prepared[], start: number, end: number): bool
   return leading && trailing;
 }
 
+/** 播放列表首/尾的分组，且与相邻正片以 DISCONTINUITY 分隔（片头/片尾广告的边界形态） */
+function isEdgeSeparatedGroup(segments: Prepared[], start: number, end: number): boolean {
+  const atHead = start === 0 && end + 1 < segments.length && Boolean(segments[end + 1].info.discontinuity);
+  const atTail = end + 1 === segments.length && start > 0 && Boolean(segments[start].info.discontinuity);
+  return atHead || atTail;
+}
+
 /** 块内文件名长度中位数 */
 function medianNameLen(items: Prepared[]): number {
   return median(items.map(item => item.nameLen));
@@ -483,6 +490,9 @@ export function filterAdSegments(segments: TsItemInfo[]): AdFilterResult {
         reasons.push('key-mismatch');
       }
 
+      // 片头/片尾分组没有两侧正片可做编号无缝佐证，列表边缘 + DISCONTINUITY 边界补一条弱佐证
+      if (isEdgeSeparatedGroup(prepared, group.start, group.end)) score += 1;
+
       if (score >= AD_SCORE_THRESHOLD) markRange(group.start, group.end, reasons);
     }
   }
@@ -544,7 +554,13 @@ export function filterAdSegments(segments: TsItemInfo[]): AdFilterResult {
       const reasons: AdFilterReason[] = ['foreign-run'];
 
       if (prevIsMain && nextIsMain) score += 1; // 被正片前后夹住
-      if (hasBoundaryWrap(prepared, start, end) && start !== 0 && end + 1 < prepared.length) score += 1;
+      const edgeWrapped = isEdgeSeparatedGroup(prepared, start, end) && (start === 0 ? nextIsMain : prevIsMain);
+      if (edgeWrapped) {
+        // 片头/片尾异前缀短块：列表边缘 + DISCONTINUITY 边界，等价于被两侧正片夹住的强佐证
+        score += 2;
+      } else if (hasBoundaryWrap(prepared, start, end) && start !== 0 && end + 1 < prepared.length) {
+        score += 1;
+      }
       if (runItems.some(item => item.keyword)) {
         score += 2;
         reasons.push('ad-keyword');
@@ -670,4 +686,35 @@ export function buildAdFilterStats(
 /** 未执行过滤（关闭、非点播、外挂轨道等）时的统计占位 */
 export function emptyAdFilterStats(segments: TsItemInfo[], status: AdFilterStatus): AdFilterStats {
   return buildAdFilterStats(segments, { data: segments, removed: [], removedDuration: 0, reasons: [], aborted: false }, status);
+}
+
+/**
+ * 手动按时间区间（ignoreSegments）跳过时的统计。
+ * 若跳过区间来自预检识别结果，可传入 `detectedReasons` 保留命中的规则标签。
+ */
+export function buildManualAdFilterStats(
+  segments: TsItemInfo[],
+  removed: TsItemInfo[],
+  detectedReasons?: Map<number, Set<AdFilterReason>>
+): AdFilterStats {
+  const removedSet = new Set(removed);
+  const removedReasons = new Map<number, Set<AdFilterReason>>();
+  const reasons = new Set<AdFilterReason>();
+  segments.forEach((seg, index) => {
+    if (!removedSet.has(seg)) return;
+    const hit = detectedReasons?.get(index);
+    if (!hit?.size) return;
+    removedReasons.set(index, new Set(hit));
+    for (const reason of hit) reasons.add(reason);
+  });
+  const removedDuration = Number(removed.reduce((sum, item) => sum + (Number(item.duration) || 0), 0).toFixed(2));
+  const result: AdFilterResult = {
+    data: segments.filter(seg => !removedSet.has(seg)),
+    removed,
+    removedDuration,
+    reasons: [...reasons],
+    aborted: false,
+    removedReasons,
+  };
+  return buildAdFilterStats(segments, result, 'manual');
 }
