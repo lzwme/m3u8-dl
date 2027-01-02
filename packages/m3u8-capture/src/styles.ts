@@ -637,6 +637,14 @@ button { -webkit-tap-highlight-color: transparent; }
   to { opacity: 1; transform: translateY(0); }
 }
 
+@media (max-width: 600px) {
+  #m3u8-capture-swal-container .swal2-container { padding: 4px !important; }
+  #m3u8-capture-swal-container .swal2-popup { padding: 14px 10px !important; }
+  #m3u8-capture-swal-container .swal2-html-container { padding: 0.2em 0 0 !important; }
+  .mc-details summary { padding: 9px 10px; }
+  .mc-details-body { padding: 2px 10px 10px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
