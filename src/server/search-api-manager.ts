@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { normalizeCollectionApiInput, probeCollectionApi } from '../lib/collection-search.js';
+import { checkCollectionApi, normalizeCollectionApiInput, probeCollectionApi } from '../lib/collection-search.js';
 import { getLang, t } from '../lib/i18n.js';
 import { logger } from '../lib/utils.js';
-import type { CollectionApiImportResult, CollectionApiProbeResult, CollectionApiSite, CollectionApiSiteInput } from '../types/contract.js';
+import type { CollectionApiCheckResult, CollectionApiImportResult, CollectionApiProbeResult, CollectionApiSite, CollectionApiSiteInput } from '../types/contract.js';
 import { readJsonFileSync, writeJsonFileSyncAtomic } from './json-file.js';
 
 export type CollectionApiSitePatch = Partial<CollectionApiSiteInput>;
@@ -151,5 +151,41 @@ export class SearchApiManager {
 
   probe(input: string): Promise<CollectionApiProbeResult> {
     return probeCollectionApi(input);
+  }
+
+  /**
+   * 一键健康检测：对指定站点（缺省为全部）并行实测列表与搜索能力。
+   * 异常信息按「配置声明了但实测不可用」的维度汇总，未声明的能力失败不影响结果。
+   */
+  async checkSites(ids?: string[]): Promise<CollectionApiCheckResult[]> {
+    const targets = ids?.length
+      ? ids.map(id => this.items.get(id)).filter((site): site is CollectionApiSite => Boolean(site))
+      : this.list();
+    return Promise.all(targets.map(site => this.checkSite(site)));
+  }
+
+  private async checkSite(site: CollectionApiSite): Promise<CollectionApiCheckResult> {
+    const lang = getLang();
+    try {
+      const detail = await checkCollectionApi(site.api);
+      const problems: string[] = [];
+      if (site.supportsCollection && !detail.list.ok) {
+        problems.push(detail.list.error || t('search.check.listFailed', lang));
+      }
+      if (site.supportsSearch && !detail.search.ok) {
+        problems.push(detail.search.error || t('search.check.searchFailed', lang));
+      }
+      return {
+        id: site.id,
+        ok: problems.length === 0,
+        latencyMs: detail.latencyMs,
+        apiType: detail.apiType,
+        list: detail.list,
+        search: detail.search,
+        error: problems.length ? [...new Set(problems)].join('; ') : undefined,
+      };
+    } catch (error) {
+      return { id: site.id, ok: false, latencyMs: 0, list: { ok: false }, search: { ok: false }, error: (error as Error).message };
+    }
   }
 }

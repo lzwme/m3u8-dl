@@ -109,6 +109,18 @@ export function registerSearchRouters(app: Express, options: SearchRouterOptions
     }
   });
 
+  /** 一键健康检测：默认检测全部，传入 ids 时仅检测指定站点 */
+  app.post('/api/search/apis/check', async (req, res) => {
+    try {
+      const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.map((id: unknown) => String(id)) : [];
+      const data = await searchApiManager.checkSites(ids);
+      res.json({ code: 0, data });
+    } catch (error) {
+      logger.error('[search-api:check]', error);
+      res.status(400).json({ code: 1, message: (error as Error).message });
+    }
+  });
+
   app.post('/api/search/apis', (req, res) => {
     try {
       const data = searchApiManager.add(req.body || {});

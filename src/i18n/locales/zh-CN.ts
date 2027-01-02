@@ -127,6 +127,10 @@ export default {
     idRequired: '缺少视频 ID',
     siteNotFound: '未找到指定的采集 API',
     apiExists: '该采集 API 已存在',
+    check: {
+      listFailed: '列表采集接口不可用',
+      searchFailed: '关键字搜索接口不可用',
+    },
     import: {
       urlRequired: '请输入远程配置地址',
       urlInvalid: '远程配置地址必须是有效的 HTTP/HTTPS URL',

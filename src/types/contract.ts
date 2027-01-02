@@ -416,6 +416,30 @@ export interface CollectionApiProbeResult {
   supportsCollection: boolean;
 }
 
+/** 健康检测中单个请求维度的实测结果 */
+export interface CollectionApiCheckProbe {
+  ok: boolean;
+  /** 失败原因；成功时为空 */
+  error?: string;
+}
+
+/** 采集站一键健康检测结果（`POST /api/search/apis/check`） */
+export interface CollectionApiCheckResult {
+  id: string;
+  /** 配置声明的能力是否全部实测可用 */
+  ok: boolean;
+  /** 实测总耗时（毫秒，并行请求） */
+  latencyMs: number;
+  /** 实测响应格式 */
+  apiType?: CollectionApiType;
+  /** 列表采集接口（`ac=list`）实测结果 */
+  list: CollectionApiCheckProbe;
+  /** 关键字搜索接口（`wd=`）实测结果 */
+  search: CollectionApiCheckProbe;
+  /** 异常摘要（各失败维度原因去重合并）；ok 为 true 时为空 */
+  error?: string;
+}
+
 /** 远程配置导入时解析出的单个站点（`POST /api/search/apis/import/preview`） */
 export interface CollectionApiImportSite {
   name: string;

@@ -30,6 +30,16 @@
             </button>
             <button
               type="button"
+              class="btn btn-secondary btn-sm"
+              :disabled="checkingSites || !apiSites.length"
+              :title="$t('search.sources.checkTitle')"
+              @click="checkSites"
+            >
+              <AppIcon icon="fa-heart-pulse" />
+              {{ checkingSites ? $t('search.sources.checking') : $t('search.sources.checkSites') }}
+            </button>
+            <button
+              type="button"
               class="btn btn-primary btn-sm"
               @click="openAddEditor"
             >
@@ -118,6 +128,16 @@
                 </span>
                 <span v-if="!site.enabled" class="badge badge-neutral">{{ $t('search.sources.disabled') }}</span>
                 <span v-if="browseSiteId === site.id" class="badge badge-active">{{ $t('search.sources.currentBrowsing') }}</span>
+              </div>
+              <!-- 一键检测结果：异常信息显示在项底部 -->
+              <div
+                v-if="siteCheckResults[site.id]"
+                class="flex items-start gap-1.5 pl-[25px] text-xs leading-relaxed break-all"
+                :class="siteCheckResults[site.id].ok ? 'text-green-600' : 'text-red-600'"
+              >
+                <AppIcon :icon="siteCheckResults[site.id].ok ? 'fa-circle-check' : 'fa-circle-exclamation'" class="mt-0.5 shrink-0" />
+                <span v-if="siteCheckResults[site.id].ok">{{ $t('search.sources.checkOk', { latency: siteCheckResults[site.id].latencyMs }) }}</span>
+                <span v-else>{{ $t('search.sources.checkFailedPrefix') }}{{ siteCheckResults[site.id].error }}</span>
               </div>
             </div>
           </div>
@@ -779,6 +799,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type {
+  CollectionApiCheckResult,
   CollectionApiProbeResult,
   CollectionApiSite,
   CollectionCategory,
@@ -827,6 +848,9 @@ const apisLoading = ref(false);
 const selectedIds = ref<string[]>([]);
 const sourcesExpanded = ref(false);
 const importingPreset = ref(false);
+// 一键检测结果：站点 id → 检测结果
+const checkingSites = ref(false);
+const siteCheckResults = ref<Record<string, CollectionApiCheckResult>>({});
 
 const editorVisible = ref(false);
 const editorPanelRef = ref<HTMLElement | null>(null);
@@ -1083,6 +1107,25 @@ function readStoredSelection(): string[] {
 
 // ---------- 源管理逻辑 ----------
 let initialLoadDone = false;
+
+/** 一键检测：选中项优先，未选中时检测全部 */
+async function checkSites() {
+  if (checkingSites.value) return;
+  const ids = selectedIds.value.length ? [...selectedIds.value] : apiSites.value.map(site => site.id);
+  if (!ids.length) return;
+  checkingSites.value = true;
+  try {
+    const result = await post<CollectionApiCheckResult[]>('/api/search/apis/check', { ids });
+    if (result.code || !result.data) {
+      toast({ text: result.message || t('search.sources.checkRequestFailed'), type: 'error' });
+      return;
+    }
+    siteCheckResults.value = { ...siteCheckResults.value, ...Object.fromEntries(result.data.map(item => [item.id, item])) };
+  } finally {
+    checkingSites.value = false;
+  }
+}
+
 async function loadApis() {
   apisLoading.value = true;
   try {
@@ -1092,6 +1135,11 @@ async function loadApis() {
       return;
     }
     apiSites.value = result.data;
+    // 清理已不存在站点的检测结果
+    const validIds = new Set(result.data.map(site => site.id));
+    for (const id of Object.keys(siteCheckResults.value)) {
+      if (!validIds.has(id)) delete siteCheckResults.value[id];
+    }
     const enabledIds = result.data.filter(site => site.enabled).map(site => site.id);
     const stored = readStoredSelection().filter(id => enabledIds.includes(id));
     if (stored.length) selectedIds.value = stored;
@@ -1277,6 +1325,7 @@ async function saveSite() {
       return;
     }
     const savedId = result.data?.id;
+    if (savedId) delete siteCheckResults.value[savedId];
     closeEditor();
     toast({ text: t('search.sources.saved'), type: 'success' });
     await loadApis();

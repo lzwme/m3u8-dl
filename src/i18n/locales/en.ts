@@ -132,6 +132,10 @@ export default {
     idRequired: 'Missing video ID',
     siteNotFound: 'Collection API not found',
     apiExists: 'This collection API already exists',
+    check: {
+      listFailed: 'Collection list API unavailable',
+      searchFailed: 'Keyword search API unavailable',
+    },
     import: {
       urlRequired: 'Please enter a remote config URL',
       urlInvalid: 'The remote config URL must be a valid HTTP/HTTPS URL',

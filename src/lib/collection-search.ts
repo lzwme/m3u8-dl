@@ -413,6 +413,36 @@ function normalizeProbeKeyword(params: Record<string, string>) {
   return { ...params, wd: PROBE_SEARCH_KEYWORD };
 }
 
+/** 采集站健康检测的实测明细 */
+export interface CollectionApiCheckDetail {
+  latencyMs: number;
+  apiType?: CollectionApiType;
+  list: { ok: boolean; error?: string };
+  search: { ok: boolean; error?: string };
+}
+
+/**
+ * 采集站健康检测：并行实测 `ac=list` 列表与 `wd=` 关键字搜索两个请求维度。
+ * 单个维度失败不影响另一个，请求错误信息原样保留供展示。
+ */
+export async function checkCollectionApi(api: string): Promise<CollectionApiCheckDetail> {
+  const start = Date.now();
+  const [listResult, searchResult] = await Promise.all([
+    requestCollection(api, { ac: 'list' }, PROBE_TIMEOUT)
+      .then(parsed => ({ ok: parsed.hasList || parsed.hasClass, apiType: parsed.apiType, error: undefined as string | undefined }))
+      .catch((error: Error) => ({ ok: false, apiType: undefined as CollectionApiType | undefined, error: error.message })),
+    requestCollection(api, { wd: PROBE_SEARCH_KEYWORD }, PROBE_TIMEOUT)
+      .then(parsed => ({ ok: parsed.hasList, apiType: parsed.apiType, error: undefined as string | undefined }))
+      .catch((error: Error) => ({ ok: false, apiType: undefined as CollectionApiType | undefined, error: error.message })),
+  ]);
+  return {
+    latencyMs: Date.now() - start,
+    apiType: listResult.apiType || searchResult.apiType,
+    list: { ok: listResult.ok, error: listResult.error },
+    search: { ok: searchResult.ok, error: searchResult.error },
+  };
+}
+
 async function probeSearchSupport(api: string) {
   const variants: Record<string, string>[] = [
     normalizeProbeKeyword({ ac: 'videolist' }),
